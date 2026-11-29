@@ -97,4 +97,89 @@ await test("the slip generator: options as in the design, and building a slip ne
   assert.equal(upgrades, 1, "Generate opens Premium for a free account");
 });
 
+
+// ---- bug fixes ------------------------------------------------------------------------------------------------
+const stubPredicted = (mode) => {
+  const soon = (h) => new Date(Date.now() + h * 3600000).toISOString();
+  const matches = [1, 2, 3, 4].map((id) => ({
+    id: 100 + id, kickoff: soon(2 + id), league: { id: 7 + (id % 2), name: "League " + (7 + (id % 2)), logo: "" }, home: { id: id * 2, name: "Home " + id, logo: "" }, away: { id: id * 2 + 1, name: "Away " + id, logo: "" },
+    ...(mode === "locked" ? { locked: { confidence: "high", order: id } } : { prediction: { probs: { home: 70 + id, draw: 18, away: 12 - id }, over25: 55, btts: 50, xg: { home: 1.7, away: 0.9 } } }),
+  }));
+  globalThis.fetch = async (url) => { if (String(url).startsWith("/api/predicted")) return { ok: true, json: async () => ({ matches, enforced: mode === "locked", days: 3 }) }; throw new Error("unexpected " + url); };
+};
+const { store } = await import("../src/store.js");
+const fresh = () => { localStorage.removeItem("scoutwave.slip.v1"); store.setState({ authUser: { id: "t" + Math.random() } }); }; // a new person: the earlier answers are not reused
+const settle = (ms = 120) => new Promise((r) => setTimeout(r, ms));
+const clickText = (gen, re) => all(gen).find((n) => n.tag === "button" && re.test(words(n)) && !n.disabled).click();
+const toggleToday = (gen, on) => { const sw = all(gen).find((n) => n.attrs.role === "switch"); sw.checked = on; sw.listeners.change.forEach((f) => f({ target: sw })); };
+
+await test("a free account still sees the leagues that have predicted matches (the matches are only locked)", async () => {
+  stubPredicted("locked"); fresh(); let upgrades = 0;
+  const gen = SlipGenerator({ isVip: false, onRequestUpgrade: () => upgrades++ });
+  await settle(200);
+  const t = words(gen);
+  assert.match(t, /League 7/); assert.match(t, /League 8/); assert.doesNotMatch(t, /No predicted matches yet/);
+  clickText(gen, /Generate slip/); assert.equal(upgrades, 1);
+});
+await test("the slip says how many games it was built for, even after the number is changed", async () => {
+  stubPredicted("open"); fresh();
+  const gen = SlipGenerator({ isVip: true });
+  await settle();
+  all(gen).find((n) => n.attrs["aria-label"] === "7 games").click();
+  clickText(gen, /Generate slip/); await settle(250);
+  assert.match(words(gen), /4 selections \(3 short of 7\)/, words(gen).slice(0, 400));
+  all(gen).find((n) => n.attrs["aria-label"] === "2 games").click();
+  assert.match(words(gen), /3 short of 7/, "unchanged by the later choice");
+});
+await test("removing a pick is your choice: no \"short\" warning and no fix button afterwards", async () => {
+  stubPredicted("open"); fresh();
+  const gen = SlipGenerator({ isVip: true });
+  await settle();
+  all(gen).find((n) => n.attrs["aria-label"] === "4 games").click();
+  clickText(gen, /Generate slip/); await settle(250);
+  assert.match(words(gen), /4 selections/);
+  clickText(gen, /Remove/);
+  const t = words(gen); assert.match(t, /3 selections/); assert.doesNotMatch(t, /short of/); assert.doesNotMatch(t, /and build again/);
+});
+await test("changing \"Today's matches only\" clears a slip that no longer fits, and a build still loading is dropped", async () => {
+  stubPredicted("open"); fresh();
+  const gen = SlipGenerator({ isVip: true });
+  await settle();
+  clickText(gen, /Generate slip/); await settle(250);
+  assert.match(words(gen), /Your slip/);
+  toggleToday(gen, true);
+  assert.doesNotMatch(words(gen), /Your slip/, "the old slip is gone");
+  clickText(gen, /Generate slip/); toggleToday(gen, false); // changed while loading
+  await settle(250);
+  assert.doesNotMatch(words(gen), /Your slip/, "the slip that was loading is not shown");
+  assert.ok(!all(gen).find((n) => n.tag === "button" && /Generate slip/.test(words(n))).disabled, "Generate is usable again");
+});
+
+await test("build by target odds: pick a target, get a slip aimed at it, and the advanced options are there", async () => {
+  stubPredicted("open"); fresh();
+  const gen = SlipGenerator({ isVip: true });
+  await settle();
+  const t0 = words(gen);
+  for (const label of ["Build by", "Target odds", "Advanced", "Minimum chance per pick", "Spread bet types"]) assert.ok(t0.includes(label), label + " is on the screen");
+  const radio = (label) => all(gen).find((n) => n.attrs.role === "radio" && words(n) === label);
+  radio("Target odds").click();
+  assert.ok(all(gen).find((n) => n.tag === "button" && words(n) === "About 3"), "target choices are shown");
+  assert.ok(all(gen).find((n) => n.className === "slip-group" && words(n).startsWith("Number of games 2 3"))?.hidden, "the games choice is hidden in this mode");
+  clickText(gen, /About 3/); clickText(gen, /Generate slip/); await settle(250);
+  const t = words(gen);
+  assert.match(t, /Your slip/); assert.ok(/aiming for about 3/.test(t) || /Closest possible|can't be reached|Nothing reaches/.test(t), "a slip aimed at the target, or an honest reason it can't: " + t.slice(0, 300));
+  radio("Number of games").click();
+  assert.doesNotMatch(words(gen), /Your slip/, "changing how it is built clears the slip");
+});
+await test("strengthen replaces the weakest pick with a likelier one and keeps the slip's size", async () => {
+  stubPredicted("open"); fresh();
+  const gen = SlipGenerator({ isVip: true });
+  await settle();
+  all(gen).find((n) => n.attrs["aria-label"] === "3 games").click();
+  clickText(gen, /Generate slip/); await settle(250);
+  const picks = () => all(gen).filter((n) => n.className.startsWith("vip-card slip-pick")).length;
+  assert.equal(picks(), 3);
+  const button = all(gen).find((n) => n.tag === "button" && /Strengthen slip/.test(words(n)));
+  if (button) { const before = words(gen).match(/Slip win chance (\d+\.\d)%/)?.[1]; button.click(); assert.equal(picks(), 3); assert.ok(Number(words(gen).match(/Slip win chance (\d+\.\d)%/)?.[1]) >= Number(before), "never weaker than before"); }
+});
 console.log(`\n${passed} passed`);

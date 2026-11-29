@@ -34,7 +34,7 @@ await test("every address the app or admin calls resolves to a function or a rew
   const lost = [...called].filter((n) => !fnFiles.has(n) && !rewritten.has(n));
   assert.deepEqual(lost, [], "addresses with nothing behind them: " + lost.join(", "));
   for (const n of ["config", "me", "spend", "checkout", "predictions", "accuracy", "usage", "news", "feedback", "push", "placement-event", "csp-report"]) assert.ok(rewritten.has(n), n);
-  for (const n of ["football", "mingt", "polar-webhook", "cron", "image-proxy"]) assert.ok(fnFiles.has(n), n);
+  for (const n of ["football", "mingt", "polar-webhook", "paystack-webhook", "cron", "image-proxy"]) assert.ok(fnFiles.has(n), n);
 });
 await test("every rewrite points at a function that exists and a route it knows", () => {
   const fnFiles = new Set(functions().map((f) => path.basename(f).replace(/\.js$/, "")));
@@ -80,5 +80,7 @@ await test("every module in api/ and server/ loads (no broken import path after 
 await test("the payment webhook stays its own function and keeps its raw-body setting", () => {
   assert.ok(functions().includes(path.join("api", "polar-webhook.js")));
   assert.match(read("api/polar-webhook.js"), /bodyParser:\s*false/);
+  assert.ok(functions().includes(path.join("api", "paystack-webhook.js")));
+  assert.match(read("api/paystack-webhook.js"), /bodyParser:\s*false/);
 });
 console.log(`\n${passed} tests passed`);

@@ -1,6 +1,6 @@
 import { assignGoals } from "../utils/matchEvents.js";
 import { isLowEnd, isUltraLow } from "../perf.js";
-import { roundRectPath, fillRoundRect, loadImage, drawImageCover, drawImageContain, fitText, drawTextCenter, wrapText, font, ensureFontsReady } from "./canvas.js";
+import { fillRoundRect, loadImage, drawImageCover, drawImageContain, drawTextCenter, wrapText, font, ensureFontsReady } from "./canvas.js";
 
 export const CARD_W = 1080;
 export const CARD_H = 1920;
@@ -52,7 +52,7 @@ async function drawChrome(ctx, markImg) {
   const panel = { x: PAD, y: 280, w: CARD_W - PAD * 2, h: CARD_H - 280 - 200 };
   fillRoundRect(ctx, panel.x, panel.y, panel.w, panel.h, 40, "#fff");
 
-  drawTextCenter(ctx, "Scoutwave \u00b7 myscoutwave.com", CARD_W / 2, CARD_H - 90, "600", 28, "rgba(255,255,255,.85)");
+  drawTextCenter(ctx, "Scoutwave, myscoutwave.com", CARD_W / 2, CARD_H - 90, "600", 28, "rgba(255,255,255,.85)");
   return panel;
 }
 
@@ -202,7 +202,7 @@ export async function drawPlayerCard(entry) {
   let y = photoY + photoSize + 90;
   drawTextCenter(ctx, player.name || "Player", cx, y, "700", 56, INK, panel.w - 120);
   y += 54;
-  const meta = [player.nationality, current?.games?.position].filter(Boolean).join("  \u00b7  ");
+  const meta = [player.nationality, current?.games?.position].filter(Boolean).join(", ");
   if (meta) drawTextCenter(ctx, meta, cx, y, "500", 30, INK_DIM, panel.w - 120);
 
   if (current?.team?.name) {
@@ -241,7 +241,7 @@ export async function drawClubCard(entry) {
   drawTextCenter(ctx, team.name || "Club", cx, y, "700", 60, INK, panel.w - 120);
 
   y += 60;
-  const meta = [team.country, team.founded ? "Founded " + team.founded : null].filter(Boolean).join("  \u00b7  ");
+  const meta = [team.country, team.founded ? "Founded " + team.founded : null].filter(Boolean).join(", ");
   if (meta) drawTextCenter(ctx, meta, cx, y, "500", 30, INK_DIM, panel.w - 120);
 
   y += 110;

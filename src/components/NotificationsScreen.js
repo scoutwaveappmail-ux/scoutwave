@@ -8,10 +8,7 @@ const PREFS = [
   ["kickoff","Match kickoff","Get notified when a followed match starts.","bell"],
   ["goals","Goal alerts","Stay updated when the score changes.","trophy"],
   ["players","Followed players","Goals, assists and cards for players you've starred, in the app and by push.","user-round"],
-  ["lineups","Lineup alerts","A push about an hour before kick-off, when the team sheets are out, for starred matches and clubs.","users"],
-  ["vipTips","New VIP tips","Know when new predictions are published.","sparkles"],
-  ["favourites","Favourite team updates","Updates from clubs you follow.","star"],
-  ["priceDrops","Odds price drops","Alerts for tracked market movement.","trending-down"]
+  ["lineups","Lineup alerts","A push about an hour before kick-off, when the team sheets are out, for starred matches and clubs.","users"]
 ];
 const LIVE_PREFS = [
   ["goalVibration","Goal vibration","Vibrate when a goal goes in on a match you're watching or have starred.","vibrate"],
@@ -74,8 +71,6 @@ export function NotificationsScreen({prefs,onTogglePref,onBack}) {
  return h("main",{className:"screen notifications-screen"},[
   PageHeader({title:"Notifications",onBack}),
   h("section",{className:"settings-intro"},[
-   text("span",{className:"section-kicker"},"Alerts"),
-   text("h1",{},"Notifications"),
    text("p",{},"Choose which alerts you get.")
   ]),
   pushCard(),

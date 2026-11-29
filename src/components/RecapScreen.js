@@ -8,7 +8,7 @@ import { safeMessage } from "../utils/errors.js";
 import { hubClubs } from "../hub.js";
 import { loadRecap, seasonLabel, ordinal } from "../recap.js";
 import { seasonFor } from "../myClub.js";
-import { clubById, CLUBS } from "../clubs.js";
+import { CLUBS } from "../clubs.js";
 import { openShareSheet } from "./ShareSheet.js";
 
 const stat = (value, label) => h("div", { className: "rc-stat" }, [text("strong", {}, String(value)), text("span", {}, label)]);

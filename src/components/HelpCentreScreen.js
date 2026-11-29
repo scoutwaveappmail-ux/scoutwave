@@ -5,7 +5,6 @@ export function HelpCentreScreen({onBack}){
  return h("main",{className:"screen help-screen"},[
   PageHeader({title:"Help centre",onBack}),
   h("section",{className:"settings-intro"},[
-   text("span",{className:"section-kicker"},"Support"),
    text("h1",{},"How can we help?"),
    text("p",{},"Answers to common questions about Scoutwave.")
   ]),

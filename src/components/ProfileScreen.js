@@ -29,7 +29,7 @@ function stat({ name, value, label, onClick, tone }) {
 
 const THEME_LABEL = { system: "System", light: "Light", dark: "Dark" };
 
-export function ProfileScreen({ isVip, coins, favoritesCount, onOpenFavorites, onRequestUpgrade, onOpenCoins, currentLanguage, theme, fxThemeName, clubName, club, showClubPrompt, onPickClub, onNavigate, avatarSrc, authUser, onOpenAuth, onSignOut }) {
+export function ProfileScreen({ isVip, coins, favoritesCount, onOpenFavorites, onRequestUpgrade, onOpenCoins, theme, fxThemeName, clubName, club, showClubPrompt, onPickClub, onNavigate, avatarSrc, authUser, onOpenAuth, onSignOut }) {
  const status = isVip ? "VIP member" : authUser ? "Signed in" : "Guest";
  return h("main", { className: "screen profile-screen" }, [
   h("header", { className: "pf-hero" }, [
@@ -56,10 +56,11 @@ export function ProfileScreen({ isVip, coins, favoritesCount, onOpenFavorites, o
    h("div", { className: "club-prompt-copy" }, [text("strong", {}, "Which club do you support?"), text("p", {}, "Pick yours and the whole app wears its colours and crest.")]),
    ClubTiles({ onSelect: onPickClub, variant: "row" })
   ]),
-  ...group("tone-red", [
+  // Only for someone who is signed in: a guest has no profile or password to change.
+  ...(authUser ? group("tone-red", [
    row({ icon: "user", label: "Edit profile", onClick: () => onNavigate("edit-profile") }),
    row({ icon: "key-round", label: "Change password", onClick: () => onNavigate("change-password") })
-  ], "Account"),
+  ], "Account") : []),
   ...group("tone-red", [
    row({ icon: "calendar", label: "Match diary", onClick: () => onNavigate("diary") }),
    row({ icon: "arrow-right-left", label: "Transfers & injuries", onClick: () => onNavigate("hub") }),
@@ -68,14 +69,13 @@ export function ProfileScreen({ isVip, coins, favoritesCount, onOpenFavorites, o
   ...group("tone-orange", [
    row({ icon: "bell", label: "Notifications", onClick: () => onNavigate("notifications") }),
    row({ icon: "moon", label: "Appearance", trailing: clubName || THEME_LABEL[theme] || "System", onClick: () => onNavigate("appearance") }),
-   row({ icon: "palette", label: "Advanced themes", trailing: fxThemeName, onClick: () => onNavigate("themes") }),
-   row({ icon: "globe", label: "Language", trailing: currentLanguage, onClick: () => onNavigate("language") })
+   row({ icon: "palette", label: "Advanced themes", trailing: fxThemeName, onClick: () => onNavigate("themes") })
   ], "Preferences"),
   ...group("tone-gray", [
    row({ icon: "circle-help", label: "Help centre", onClick: () => onNavigate("help-centre") }),
    row({ icon: "message-square", label: "Send feedback", onClick: () => onNavigate("feedback") }),
    row({ icon: "triangle-alert", label: "Report issue", onClick: () => onNavigate("report-issue") }),
-   row({ icon: "phone", label: "Contact us", onClick: () => onNavigate("contact-us") })
+   row({ icon: "mail", label: "Contact us", onClick: () => onNavigate("contact-us") })
   ], "Help"),
   ...group("tone-gray", [
    row({ icon: "shield", label: "Privacy policy", onClick: () => onNavigate("privacy-policy") }),

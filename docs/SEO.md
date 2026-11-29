@@ -31,7 +31,7 @@ These are the two searches that matter most, so each has its own address and a p
 - Dates are limited to 30 days back and 14 ahead; anything else is a real 404, so a crawler can't wander into endless empty pages.
 - `/vip` (the in-app name) moves permanently to `/predictions` for search engines. People still use `/vip` in the app.
 - Upcoming match pages are titled "X vs Y Prediction, Kick-off Time & Lineups" and link to their day's pages.
-- The sitemap has a `days` part (last 7 days, next 7 days, both page kinds). Each page costs one football API request per day, cached at the edge (2 minutes today, 15 minutes for coming days, 6 hours for past days).
+- The sitemap has a `days` part (last 7 days, next 7 days, both page kinds). A livescores page costs one football API request per day, cached at the edge (2 minutes today, 15 minutes for coming days, 6 hours for past days). A predictions page for a **coming day** lists the matches the model has predicted straight from the predictions table and costs no football API request (it falls back to the data service only if the database can't answer or has no rows for that day); today's and past days' predictions pages still use the data service, because they show live scores and results.
 
 ## The football API budget
 Club, player, venue, league and match pages each need football API requests. Search engines can ask for thousands of pages, so the total spent on crawlers is capped at `SEO_MAX_CALLS_PER_DAY` (400 by default). Past the cap pages are still served (without the data, cached for a minute), so a crawl can never use up the quota the app needs. Pages are cached at the edge: 6 hours for clubs and players, a day for stadiums, an hour for finished matches and leagues. admin > SEO shows today's use.

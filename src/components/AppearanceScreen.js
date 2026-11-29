@@ -5,10 +5,15 @@ import { ClubTiles, ClubCrest } from "./ClubPicker.js";
 import { ClubSearch } from "./ClubSearch.js";
 
 const OPTIONS = [
-  { id: "system", icon: "smartphone", title: "System", subtitle: "Matches your device setting" },
-  { id: "light", icon: "sun", title: "Light", subtitle: "Always use the light theme" },
-  { id: "dark", icon: "moon", title: "Dark", subtitle: "Always use the dark theme" },
+  { id: "system", title: "System", subtitle: "Follows your phone" },
+  { id: "light", title: "Light", subtitle: "Always light" },
+  { id: "dark", title: "Dark", subtitle: "Always dark" },
 ];
+
+// A little picture of the app in that mode (System shows both halves), so the choice is seen, not read.
+const swatch = (id) => h("span", { className: "mode-swatch mode-" + id, "aria-hidden": "true" }, [
+  h("span", { className: "mode-bar" }), h("span", { className: "mode-line" }), h("span", { className: "mode-line short" }), h("span", { className: "mode-pill" }),
+]);
 
 const PERF_OPTIONS = [
   { id: "auto", icon: "smartphone", title: "Automatic", subtitle: "Lighter mode on low-memory phones and data saver" },
@@ -43,16 +48,15 @@ export function AppearanceScreen({ current, club, perfMode = "auto", onPerfMode 
 
   return h("main", { className: "screen language-screen" }, [
     PageHeader({ title: "Appearance", onBack }),
-    ...clubSection,
     text("div", { className: "profile-section-label" }, "Mode"),
-    h("section", { className: "selection-list card" }, OPTIONS.map((opt) =>
-      h("button", { type: "button", className: "selection-row appearance-row", onClick: () => onSelect(opt.id) }, [
-        h("i", { "data-lucide": opt.icon }),
-        h("span", { className: "appearance-copy" }, [text("span", {}, opt.title), text("small", {}, opt.subtitle)]),
-        opt.id === current ? h("i", { "data-lucide": "check" }) : null,
+    h("div", { className: "mode-grid", role: "radiogroup", "aria-label": "Mode" }, OPTIONS.map((opt) =>
+      h("button", { type: "button", role: "radio", "aria-checked": String(opt.id === current), className: "mode-card" + (opt.id === current ? " selected" : ""), onClick: () => onSelect(opt.id) }, [
+        swatch(opt.id),
+        text("strong", {}, opt.title),
+        text("small", {}, opt.subtitle),
       ])
     )),
-    text("p", { className: "screen-note" }, "System follows your phone's Light/Dark setting and switches automatically."),
+    ...clubSection,
 
     text("div", { className: "profile-section-label" }, "Performance"),
     h("section", { className: "selection-list card" }, PERF_OPTIONS.map((opt) =>
@@ -62,6 +66,6 @@ export function AppearanceScreen({ current, club, perfMode = "auto", onPerfMode 
         opt.id === perfMode ? h("i", { "data-lucide": "check" }) : null,
       ])
     )),
-    text("p", { className: "screen-note" }, "Lighter mode removes blur and animated theme effects, keeps smaller caches and refreshes less often. It is what phones with 2 GB of memory or less need to stay smooth."),
+    text("p", { className: "screen-note" }, "Lighter mode removes blur and animated effects and refreshes less often. Phones with 2 GB of memory or less need it to stay smooth."),
   ]);
 }

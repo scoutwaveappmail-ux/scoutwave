@@ -1,3 +1,56 @@
+# Changes: Paystack payments (v0.44.0)
+
+**Premium and coins can now be bought with Paystack** (`docs/PAYMENTS.md`). Polar still works; Paystack is used when `PAYSTACK_SECRET_KEY` is set, or force either with `PAYMENT_PROVIDER`.
+- `api/_paystack.js`: server-side prices (`PAYSTACK_PRICES`, `PAYSTACK_CURRENCY`), starting a payment, looking one up, signature check (HMAC-SHA512), granting once, refunds.
+- `api/paystack-webhook.js`: new function (9 of the 12 the free plan allows). Handles `charge.success` (re-checked with Paystack before granting) and `refund.processed` (full refunds only; partial refunds are logged for a human).
+- `server/checkout.js`: picks the provider; `GET` returns the prices to show; `POST {reference}` confirms a payment as the buyer comes back, so Premium and coins appear without waiting for the webhook. Only the person who paid can confirm.
+- The Premium and Coins screens show the prices the server will actually charge (so a naira or cedi price never disagrees with the charge) and name the provider. Loaded on demand (`src/paymentInfo.js`), so startup stays inside its size budget.
+- Reuses `payment_events` for once-only grants: **no new migration**. Ledger entries carry the actor `paystack`.
+- Privacy policy and Terms name Paystack alongside Polar.
+- New `tests/paystack.test.mjs` (16 cases: prices, signatures, under-payment, wrong currency, replays, forged webhooks, failed grants, strangers confirming, refunds). `tests/deploy.test.mjs` now guards the new function and its raw-body setting.
+
+---
+
+# Changes — settings clean-up, smarter Slip Generator, SEO, bug scan
+
+**Settings: removed what didn't work or didn't belong**
+- **Language** is gone (the screen only said translations weren't available, and nothing read the setting). Removed the row, route, screen, store key and sample list.
+- **Notifications**: removed three switches nothing ever read (New VIP tips, Favourite team updates, Odds price drops). Every switch left controls something real.
+- **Guests no longer see Account** (Edit profile, Change password) since they have neither. "Contact us" has a mail icon, not a phone.
+- The page title was shown twice (header and a big heading) on **Notifications** and **Advanced themes**; kept once. The "Unlock · 50" label is now "Unlock for 50". Middle-dot joined text (league and search subtitles, round names, share cards) now uses commas.
+
+**Appearance, polished**
+- Mode is now three picture cards (System shows both halves, Light, Dark) at the top, then club, then Performance. Redundant notes removed.
+
+**Slip Generator: more intelligent** (`src/predictions/slip.js`, `src/components/SlipGenerator.js`)
+- **Build by target odds**: choose "About 3 / 5 / 10 / 20 / 50" and it searches (beam search, checked against trying every combination in a test) for the most likely slip that pays that, using as many games as needed (up to 7). If the target can't be reached with your settings it says so, shows the closest slip, and offers the one change most likely to reach it.
+- **Minimum chance per pick** (Advanced): overrides the risk level's own floor. **Spread bet types**: stops a slip being six of the same bet.
+- **Weakest pick** is marked, and **Strengthen slip** replaces it with the likeliest pick from another match, only offered when one exists.
+- Keep, Swap, Remove, Build another all work in target mode too. New settings are remembered.
+
+**SEO**
+- The predictions page for a **coming day** (`/predictions/2026-..`) now lists the matches the model has predicted straight from the predictions table, so it costs no football API request and shows only matches that have a prediction. It falls back to the data service if the database can't answer; today's and past days are unchanged (they need live scores and results). The sitemap already lists these pages. `docs/SEO.md` updated; new test `seo-predicted-days`.
+
+**Bug scan**
+- Unused imports removed (`api/mingt.js`, `LeaguePage`, `RecapScreen`, `share/cards`). Checked: no component throws a ReferenceError when built, every icon used exists in the icon set, every CSS variable used is defined.
+- Slip screen: day-count buttons are now 44 px wide on a 360 px phone; large total odds no longer overflow.
+
+---
+
+# Changes — Slip Generator bug fixes (`src/components/SlipGenerator.js`)
+
+- **Wrong "short of N" count.** The heading counted against the *current* games button, so changing 7 to 2 after building turned "3 short of 7" into "3 short of 2". The slip now remembers how many games it was built for.
+- **Removing a pick looked like a failure.** It showed "1 short" and offered a "build again" fix. Removing is your choice, so the slip now counts as built for the picks you kept.
+- **Removed or swapped-away matches came back** when you pressed "Build another". They now stay out until you generate afresh.
+- **Free accounts saw "No predicted matches yet"** in Leagues even when matches existed (they were only locked). The leagues now show for everyone; only building a slip needs Premium.
+- **Old slip left on screen after switching "Today's matches only"**, and swap/rebuild then drew from the other period's matches. The slip is cleared, and a build that was still loading when you switched is dropped (Generate is usable again).
+- **League chips could be overwritten by a slower, older answer** when "Today's matches only" was flipped quickly. Lookups are now numbered.
+- **The match list was never refreshed** while the screen stayed open. It is asked for again after two minutes.
+- **Turning off the last bet type did nothing, silently.** It now says "Keep at least one bet type".
+- Tests: four new cases in `slip-ui`, one per behaviour above.
+
+---
+
 # Changes — predicted matches load from our own server
 
 **No football API call to list predicted matches** (`server/predicted.js`, `src/predictions/engine.js`)

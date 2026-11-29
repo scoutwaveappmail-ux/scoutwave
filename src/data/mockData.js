@@ -174,5 +174,4 @@ export const faqItems = [
   { q: "Why is a match missing odds from a bookmaker?", a: "We only show a bookmaker once they've published a firm price for that market. Some markets open later than others." },
 ];
 
-export const languages = ["English", "Español", "Français", "Português", "Deutsch", "Italiano"];
 

@@ -73,7 +73,7 @@ function lazyScreen(key, loader, props = {}) {
 const PROFILE_SUBPAGES = [
   "favorites", "edit-profile", "change-password", "notifications",
   "help-centre", "report-issue", "feedback", "contact-us", "privacy-policy",
-  "terms-of-use", "about", "language", "appearance", "themes", "premium", "coins", "avatar", "diary", "hub", "recap",
+  "terms-of-use", "about", "appearance", "themes", "premium", "coins", "avatar", "diary", "hub", "recap",
 ];
 // Screens that only need onBack (and the signed-in user): tab -> component file. Loaded on demand.
 const PLAIN = { "help-centre": "HelpCentreScreen", "report-issue": "ReportIssueScreen", feedback: "FeedbackScreen", "contact-us": "ContactUsScreen", "privacy-policy": "PrivacyPolicyScreen", "terms-of-use": "TermsOfUseScreen", about: "AboutScreen", diary: "DiaryScreen", hub: "HubScreen", recap: "RecapScreen", "my-club": "MyClubScreen" };
@@ -147,10 +147,6 @@ const actions = {
   selectDay: (offset) => store.setState({ selectedDayOffset: offset }),
   toggleNotificationPref: (key) =>
     store.setState((state) => ({ notificationPrefs: { ...state.notificationPrefs, [key]: !state.notificationPrefs[key] } })),
-  setLanguage: (lang) => {
-    store.setState({ language: lang });
-    showToast(`Language set to ${lang}`);
-  },
   // Not silent: theme.js's store subscriber needs to run so the new theme is
   // applied immediately, and the Appearance screen needs to re-render so its
   // checkmark moves to the new choice.
@@ -295,8 +291,6 @@ function App(state) {
     content = lazyScreen(PLAIN[state.tab], () => import(`./components/${PLAIN[state.tab]}.js`), { onBack, authUser: state.authUser });
   } else if (state.tab === "notifications") {
     content = lazyScreen("NotificationsScreen", () => import("./components/NotificationsScreen.js"), { prefs: state.notificationPrefs, onTogglePref: actions.toggleNotificationPref, onBack });
-  } else if (state.tab === "language") {
-    content = lazyScreen("LanguageScreen", () => import("./components/LanguageScreen.js"), { current: state.language, onSelect: actions.setLanguage, onBack });
   } else if (state.tab === "appearance") {
     content = lazyScreen("AppearanceScreen", () => import("./components/AppearanceScreen.js"), { current: state.theme, club: state.clubTheme, perfMode: state.perfMode, onPerfMode: actions.setPerfMode, fxActive: fxThemeById(activeFxTheme(state))?.name || "", onSelect: actions.setTheme, onSelectClub: actions.setClubTheme, onBack });
   } else if (state.tab === "themes") {
@@ -312,9 +306,9 @@ function App(state) {
       onBack,
     });
   } else if (state.tab === "premium") {
-    content = lazyScreen("PremiumScreen", () => import("./components/PremiumScreen.js"), { isVip: state.isVip, live: serverMode(), onSubscribe: actions.subscribe, onOpenThemes: () => actions.goTo("themes"), onBack });
+    content = lazyScreen("PremiumScreen", () => import("./components/PremiumScreen.js"), { isVip: state.isVip, live: serverMode(), payment: state.paymentInfo, onSubscribe: actions.subscribe, onOpenThemes: () => actions.goTo("themes"), onBack });
   } else if (state.tab === "coins") {
-    content = lazyScreen("CoinsScreen", () => import("./components/CoinsScreen.js"), { coins: state.coins, live: serverMode(), onBuy: actions.buyCoins, onBack });
+    content = lazyScreen("CoinsScreen", () => import("./components/CoinsScreen.js"), { coins: state.coins, live: serverMode(), payment: state.paymentInfo, onBuy: actions.buyCoins, onBack });
   } else {
     content = lazyScreen("ProfileScreen", () => import("./components/ProfileScreen.js"), {
       isVip: state.isVip,
@@ -323,7 +317,6 @@ function App(state) {
       onOpenFavorites: actions.openFavorites,
       onRequestUpgrade: actions.openPremium,
       onOpenCoins: actions.openCoins,
-      currentLanguage: state.language,
       theme: state.theme,
       fxThemeName: fxThemeById(activeFxTheme(state))?.name || "",
       clubName: clubFromSaved(state.clubTheme)?.name || "",

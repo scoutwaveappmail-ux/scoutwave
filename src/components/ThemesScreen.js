@@ -39,7 +39,7 @@ function actionFor(theme, owned, isActive, props) {
   }
   return h("button", { type: "button", className: "primary-button fx-action", onClick: () => props.onUnlock(theme.id) }, [
     h("i", { "data-lucide": "lock" }),
-    text("span", {}, "Unlock \u00b7 " + fxPriceOf(theme)),
+    text("span", {}, "Unlock for " + fxPriceOf(theme)),
     h("i", { "data-lucide": "coins" }),
   ]);
 }
@@ -71,8 +71,6 @@ export function ThemesScreen(props) {
   return h("main", { className: "screen themes-screen" }, [
     PageHeader({ title: "Advanced themes", onBack: props.onBack }),
     h("section", { className: "settings-intro" }, [
-      text("span", { className: "section-kicker" }, "Liquid glass"),
-      text("h1", {}, "Advanced themes"),
       text("p", {}, "A theme restyles the whole app: animated backdrop, glass cards and headers, themed buttons and tap effects, plus the bottom bar. Press and glide across a preview to try it."),
     ]),
     h("button", { type: "button", className: "fx-balance", onClick: props.onOpenCoins }, [

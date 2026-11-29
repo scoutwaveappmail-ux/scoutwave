@@ -172,5 +172,5 @@ export function roundLabel(round) {
   const stage = numbered[1].trim();
   const n = numbered[2];
   if (/^regular season$/i.test(stage) || !stage) return "Matchday " + n;
-  return stage + " \u00b7 Matchday " + n;
+  return stage + ", matchday " + n;
 }

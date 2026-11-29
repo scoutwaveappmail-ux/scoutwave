@@ -80,7 +80,7 @@ export async function spendCoins(item) {
   return entitlements;
 }
 
-// Open a Polar checkout for "premium:1m", "premium:12m" or "coins:<pack>". Leaves the app for the hosted payment page.
+// Open a hosted checkout for "premium:1m", "premium:12m" or "coins:<pack>". Leaves the app for the hosted payment page.
 export async function startCheckout(item) {
   const { url } = await call("/api/checkout", { method: "POST", body: { item } });
   if (typeof url !== "string" || !/^https:\/\//.test(url)) throw new Error("Couldn't start the checkout. Try again.");
@@ -93,12 +93,16 @@ async function finishCheckoutReturn() {
   let params;
   try { params = new URLSearchParams(window.location.search); } catch { return; }
   if (params.get("checkout") !== "success") return;
-  params.delete("checkout"); params.delete("checkout_id");
+  // Paystack adds its own reference to the return address; Polar adds checkout_id.
+  const reference = params.get("reference") || params.get("trxref") || "";
+  params.delete("checkout"); params.delete("checkout_id"); params.delete("reference"); params.delete("trxref");
   const query = params.toString();
   window.history.replaceState(window.history.state, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
   const before = store.getState();
   const showToast = (await import("./toast.js")).showToast;
   showToast("Thanks! Confirming your payment…", "default", 4000);
+  // With a reference the server can look the payment up itself, so Premium and coins appear without waiting for the webhook.
+  if (/^sw_[A-Za-z0-9_-]{4,100}$/.test(reference)) { try { await call("/api/checkout", { method: "POST", body: { reference } }); } catch { /* the webhook will still deliver it */ } }
   for (let attempt = 0; attempt < 8; attempt++) {
     await new Promise((resolve) => window.setTimeout(resolve, attempt === 0 ? 1500 : 3000));
     await syncEntitlements();
@@ -127,4 +131,5 @@ export function initEntitlements() {
   window.setInterval(() => { if (!document.hidden) syncEntitlements(); }, REFRESH_MS);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncEntitlements(); });
   syncEntitlements().then(finishCheckoutReturn);
+  import("./paymentInfo.js").then((m) => m.loadPaymentInfo()).catch(() => {}); // not needed for the first screen
 }

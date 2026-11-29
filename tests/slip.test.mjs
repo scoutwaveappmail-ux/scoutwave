@@ -2,7 +2,7 @@
 // The Slip Generator's rules: which picks exist, what each risk level allows, and the slip's odds and win chance.
 import assert from "node:assert/strict";
 let passed = 0; const test = async (name, fn) => { await fn(); passed++; console.log("ok  " + name); };
-const { BET_TYPES, RISKS, MARGIN, totalsFrom, candidatesFor, buildSlip, buildDifferent, swapPick, relaxSuggestion, summarise, returnsFor, slipTier } = await import("../src/predictions/slip.js");
+const { BET_TYPES, RISKS, MARGIN, totalsFrom, candidatesFor, buildSlip, buildDifferent, swapPick, relaxSuggestion, summarise, returnsFor, slipTier, buildForTarget, strengthen, weakestIndex, TARGET_ODDS } = await import("../src/predictions/slip.js");
 
 const inHours = (h) => new Date(Date.now() + h * 3600000).toISOString(); // dates relative to now, so the tests never go stale
 const match = (id, league, h, d, a, over, btts, date) => ({
@@ -122,5 +122,60 @@ await test("exact markets from the stored grid are used when the server sent the
   assert.equal(find("ou15", "over").p, 0.62); assert.equal(Math.round(find("ou35", "under").p * 100), 90);
   assert.equal(find("winner", "home").p, 0.5, "the grid's own win figure");
   const old = totalsFrom(pool[0].prediction); assert.ok(old.over15 > old.over25, "older rows still work");
+});
+const bigPool = [
+  [1, 1, 78, 14, 8, 66, 44], [2, 1, 70, 18, 12, 58, 50], [3, 2, 20, 22, 58, 52, 55], [4, 2, 62, 24, 14, 49, 47], [5, 3, 55, 25, 20, 61, 57], [6, 3, 15, 25, 60, 45, 41], [7, 4, 45, 30, 25, 57, 52],
+].map(([id, lg, h, d, a, o, b], i) => match(id, lg, h, d, a, o, b, inHours(3 + i)));
+
+await test("target odds: the most likely slip that reaches the target, checked against trying every combination", () => {
+  const opts = { risk: "risky", minOdds: 1.1, minChance: 0.3 };
+  for (const target of [3, 5, 10]) {
+    const got = buildForTarget(bigPool, { ...opts, targetOdds: target });
+    assert.ok(got.picks.length >= 2 && got.picks.length <= 7);
+    assert.ok(got.totalOdds >= target * 0.9 - 0.02 && got.totalOdds <= target * 1.4 + 0.02, `odds ${got.totalOdds} for target ${target}`);
+    assert.equal(new Set(got.picks.map((c) => c.fixtureId)).size, got.picks.length, "one pick per match");
+    // brute force: every subset of matches, every candidate for each
+    const per = bigPool.map((m) => candidatesFor(m.prediction, m.fx, all).filter((c) => c.p >= 0.3 && c.odds >= 1.1));
+    let best = 0;
+    const walk = (i, n, odds, p) => {
+      if (i === per.length) { if (n >= 2 && odds >= target * 0.9 && odds <= target * 1.4 && p > best) best = p; return; }
+      walk(i + 1, n, odds, p);
+      if (n < 7) for (const c of per[i]) walk(i + 1, n + 1, odds * c.odds, p * c.p);
+    };
+    walk(0, 0, 1, 1);
+    assert.ok(got.winChance >= best * 0.999, `beam ${got.winChance} vs best ${best} for target ${target}`);
+  }
+  assert.ok(TARGET_ODDS.includes(10));
+  assert.equal(buildForTarget([], { targetOdds: 10 }).picks.length, 0, "nothing to build from");
+});
+await test("target odds honours locked picks, skipped matches and the started-match rule", () => {
+  const keep = buildSlip(bigPool, { games: 2, risk: "safe", minOdds: 1.1 }).picks[0];
+  const got = buildForTarget(bigPool, { targetOdds: 5, risk: "risky", minOdds: 1.1, minChance: 0.3, locked: [keep], skip: new Set([2]) });
+  assert.ok(got.picks.some((c) => c.fixtureId === keep.fixtureId && c.pick === keep.pick), "kept");
+  assert.ok(!got.picks.some((c) => c.fixtureId === 2), "skipped match stays out");
+  const started = bigPool.map((m) => ({ ...m, fx: { ...m.fx, fixture: { ...m.fx.fixture, date: inHours(-1) } } }));
+  assert.equal(buildForTarget(started, { targetOdds: 5 }).picks.length, 0);
+});
+await test("a minimum chance per pick overrides the risk level's floor", () => {
+  const strict = buildSlip(bigPool, { games: 3, risk: "risky", minOdds: 1.1, minChance: 0.7 });
+  assert.ok(strict.picks.every((c) => c.p >= 0.7));
+  const loose = buildSlip(bigPool, { games: 3, risk: "safe", minOdds: 1.1, minChance: 0.4 });
+  assert.ok(loose.picks.every((c) => c.p >= 0.4));
+});
+await test("spreading bet types keeps one market from filling the slip", () => {
+  const types = (s) => s.picks.map((c) => c.type);
+  const plain = buildSlip(bigPool, { games: 5, risk: "safe", minOdds: 1.1 }), spread = buildSlip(bigPool, { games: 5, risk: "safe", minOdds: 1.1, spread: true });
+  const most = (s) => Math.max(...Object.values(types(s).reduce((m, t) => ({ ...m, [t]: (m[t] || 0) + 1 }), {})));
+  assert.ok(most(spread) <= most(plain), "no more of one market than without spreading");
+  assert.equal(spread.picks.length, plain.picks.length);
+});
+await test("weakest pick and strengthen: swaps the least likely pick for a likelier one, or says there is none", () => {
+  const slip = buildSlip(bigPool, { games: 3, risk: "risky", minOdds: 1.1, minChance: 0.3 });
+  const w = weakestIndex(slip.picks); assert.ok(w >= 0 && slip.picks.every((c) => c.p >= slip.picks[w].p));
+  assert.equal(weakestIndex(slip.picks.slice(0, 2)), -1, "needs three picks to compare");
+  const better = strengthen(bigPool, slip.picks, { risk: "risky", minOdds: 1.1, minChance: 0.3 });
+  if (better) { assert.ok(better.winChance > slip.winChance, "likelier overall"); assert.equal(better.picks.length, 3); assert.equal(new Set(better.picks.map((c) => c.fixtureId)).size, 3); }
+  const best = buildSlip(bigPool, { games: 7, risk: "safe", minOdds: 1.1, minChance: 0.3 });
+  assert.equal(strengthen([], best.picks, {}), null, "nothing else to bring in");
 });
 console.log(`\n${passed} passed`);

@@ -1,11 +1,11 @@
 # Deployment and the 12-function limit
 
-Vercel's free (Hobby) plan allows **at most 12 serverless functions per deployment**, and every file in `api/` whose name doesn't start with an underscore counts as one. Past 12 the whole deployment fails with "No more than 12 Serverless Functions can be added to a Deployment on the Hobby plan". The project had grown to 22; it is now **8**, with room for a few more.
+Vercel's free (Hobby) plan allows **at most 12 serverless functions per deployment**, and every file in `api/` whose name doesn't start with an underscore counts as one. Past 12 the whole deployment fails with "No more than 12 Serverless Functions can be added to a Deployment on the Hobby plan". The project had grown to 22; it is now **9**, with room for a few more.
 
 ## How it is organised
 | Where | What |
 |---|---|
-| `api/*.js` (no underscore) | The 8 functions: `football`, `mingt` (admin), `cron`, `polar-webhook` (needs the raw request body, so it stays alone), `image-proxy`, `seo` (crawler pages and sitemap/feed/robots/llms), `public` and `account` |
+| `api/*.js` (no underscore) | The 9 functions: `football`, `mingt` (admin), `cron`, `polar-webhook` and `paystack-webhook` (each needs the raw request body to check the signature, so they stay alone), `image-proxy`, `seo` (crawler pages and sitemap/feed/robots/llms), `public` and `account` |
 | `api/_*.js` | Shared helpers (database access, accounts, jobs). The underscore keeps Vercel from turning them into functions |
 | `server/*.js` | The actual handlers for the small endpoints: config, news, predictions, accuracy, usage, placement-event, csp-report, feedback, push, me, spend, checkout, sitemap, feed, robots, llms |
 
@@ -18,8 +18,8 @@ Check and fix it from the project folder:
 ```
 node scripts/clean-stale-functions.mjs --dry     # shows the old files it would remove
 node scripts/clean-stale-functions.mjs           # removes them (only when the same handler exists in server/)
-ls api | grep -v '^_'                            # should list exactly 8 files:
-                                                 # account.js cron.js football.js image-proxy.js mingt.js polar-webhook.js public.js seo.js
+ls api | grep -v '^_'                            # should list exactly 9 files:
+                                                 # account.js cron.js football.js image-proxy.js mingt.js paystack-webhook.js polar-webhook.js public.js seo.js
 ```
 Then commit the deletions and push (`git add -A`, `git commit`, `git push`). `npm test` also fails with the list of old files if any are left, and a `.vercelignore` lists them so command-line deploys skip them.
 

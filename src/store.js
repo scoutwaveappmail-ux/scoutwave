@@ -3,7 +3,7 @@ import { clubFromSaved, clubSnapshot } from "./clubs.js";
 const STORAGE_KEY = "scoutwave.app.state.v2";
 const PERSISTED_KEYS = [
   "isVip", "coins", "unlockedMatchIds", "favorites",
-  "selectedDayOffset", "language", "avatarId", "notificationPrefs", "theme",
+  "selectedDayOffset", "avatarId", "notificationPrefs", "theme",
   "unlockedThemes", "fxTheme", "clubTheme", "clubPromptUntil", "perfMode"
 ];
 const THEME_VALUES = new Set(["system", "light", "dark"]);
@@ -17,9 +17,6 @@ export const COIN_THEME_IDS = ["fire", "ice", "bubbles"];
 export const DEFAULT_NOTIFICATION_PREFS = {
   kickoff: true,
   goals: true,
-  vipTips: true,
-  favourites: true,
-  priceDrops: false,
   goalVibration: true,
   whistles: true,
   goalCelebration: true,
@@ -69,7 +66,6 @@ function readPersisted() {
       safe.favorites.match = sanitizeFavoriteList("match", parsed.favoriteMatchIds);
     }
     if (Number.isInteger(parsed.selectedDayOffset)) safe.selectedDayOffset = Math.max(-3, Math.min(3, parsed.selectedDayOffset));
-    if (typeof parsed.language === "string" && parsed.language.trim()) safe.language = parsed.language;
     if (THEME_VALUES.has(parsed.theme)) safe.theme = parsed.theme;
     if (typeof parsed.avatarId === "string" || parsed.avatarId === null) safe.avatarId = parsed.avatarId;
     if (parsed.notificationPrefs && typeof parsed.notificationPrefs === "object") {
@@ -145,6 +141,7 @@ export const store = createStore({
   tab: "home",
   authUser: null,
   authMode: "login",
+  paymentInfo: null, // how checkout works right now (provider name, prices to show); filled by entitlements.js, never saved
   openFixtureId: null,
   matchTab: "summary",
   isVip: false,
@@ -153,7 +150,6 @@ export const store = createStore({
   unlockedMatchIds: [],
   favorites: emptyFavorites(),
   selectedDayOffset: 0,
-  language: "English",
   avatarId: null,
   theme: "system",
   openEntity: null,

@@ -13,7 +13,7 @@ const TYPES = [["all", "All"], ["League", "Leagues"], ["Cup", "Cups"]];
 // `detail` is the small line under the name: the country, or the kind of competition inside a country group.
 function leagueRow(entry, detail) {
   const { league, country } = entry;
-  const small = detail === "type" ? (league.type === "Cup" ? "Cup" : "League") : [country?.name, league.type === "Cup" ? "Cup" : ""].filter(Boolean).join(" · ");
+  const small = detail === "type" ? (league.type === "Cup" ? "Cup" : "League") : [country?.name, league.type === "Cup" ? "Cup" : ""].filter(Boolean).join(", ");
   return h("button", { className: "league-row", onClick: () => navigate("/league/" + buildSlug(league.id, league.name)), "aria-label": "Open " + league.name }, [
     h("img", { src: league.logo, alt: "", className: "league-logo", loading: "lazy", decoding: "async" }),
     h("span", { className: "league-row-copy" }, [text("strong", {}, league.name), text("small", {}, small)]),

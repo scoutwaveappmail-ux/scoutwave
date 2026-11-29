@@ -129,8 +129,30 @@ function predictionText(fx, stored) {
   return `Most likely result: ${label}${stored.pickProb != null ? ` (${esc(Math.round(stored.pickProb))}%)` : ""}.${stored.likelyScore ? ` Likely score ${esc(stored.likelyScore.home)}-${esc(stored.likelyScore.away)}.` : ""} ${level}${safe}`.trim();
 }
 
+// The matches predicted for a coming day, read from our own predictions table (kick-off, league and teams are stored with
+// each prediction), shaped like football-service fixtures. null when the database can't say, so the caller falls back.
+async function predictedFixtures(day) {
+  if (!supabaseConfigured()) return null;
+  try {
+    const from = Date.parse(day + "T00:00:00Z");
+    const found = (await sb(`/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&kickoff=gte.${q.iso(from)}&kickoff=lt.${q.iso(from + 86400000)}&select=fixture_id,made_at,kickoff,league_id,league_name,home_id,home_name,away_id,away_name&order=kickoff.asc&limit=400`)) || [];
+    const first = new Map();
+    for (const r of found) { const id = Number(r.fixture_id), have = first.get(id); if (!have || new Date(r.made_at) < new Date(have.made_at)) first.set(id, r); }
+    const crest = (kind, id) => `https://media.api-sports.io/football/${kind}/${id}.png`;
+    return [...first.values()].map((r) => ({
+      fixture: { id: Number(r.fixture_id), date: new Date(r.kickoff).toISOString(), timestamp: Math.floor(Date.parse(r.kickoff) / 1000), status: { short: "NS" } },
+      league: { id: r.league_id, name: r.league_name || "", country: "" },
+      teams: { home: { id: r.home_id, name: r.home_name || "", logo: crest("teams", r.home_id) }, away: { id: r.away_id, name: r.away_name || "", logo: crest("teams", r.away_id) } },
+      goals: { home: null, away: null },
+    }));
+  } catch { return null; }
+}
+
 async function buildDay(kind, day, path, origin, requestedPlain) {
-  const rows = await footballData("fixtures", { date: day });
+  // A predictions page for a coming day lists the matches the model has predicted, straight from our own table: no
+  // football API request. Today and past days need live scores and results, so they still ask the data service.
+  let rows = kind === "predictions" && day > todayUtc() ? await predictedFixtures(day) : null;
+  if (!rows?.length) rows = await footballData("fixtures", { date: day });
   if (rows === null) return null;
   const fixtures = rows.filter((fx) => fx?.fixture?.id).slice(0, 400);
   const nice = prettyDay(day);

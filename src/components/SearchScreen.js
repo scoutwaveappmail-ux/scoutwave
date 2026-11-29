@@ -157,7 +157,7 @@ const SECTION_DEFS = {
     label: "Players", run: searchPlayers, limit: big ? 20 : 5,
     mapResult: (r) => ({
       image: r.player.photo, title: r.player.name,
-      subtitle: [r.player.position, r.player.nationality, r.player.age ? r.player.age + " yrs" : null].filter(Boolean).join(" \u00b7 "),
+      subtitle: [r.player.position, r.player.nationality, r.player.age ? r.player.age + " yrs" : null].filter(Boolean).join(", "),
       onClick: go(`/player/${buildSlug(r.player.id, r.player.name)}`),
     }),
   }),

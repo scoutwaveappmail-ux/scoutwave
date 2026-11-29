@@ -10,7 +10,7 @@ import { getBestSeason, seasonLabel, formatDate, roundLabel } from "../utils/fix
 import { metaLine, entityRow, entityList, segmented, seasonPicker, seasonSlot, favoriteStarButton, headerActions } from "../utils/ui.js";
 import { openShareSheet } from "./ShareSheet.js";
 import { showToast } from "../toast.js";
-import { asyncSection, kvCard, formChips } from "../utils/sections.js";
+import { asyncSection, kvCard } from "../utils/sections.js";
 import { FixtureCard, groupByDay } from "./FixtureCard.js";
 import { navigate } from "../router.js";
 import { setPageSeo } from "../seo.js";

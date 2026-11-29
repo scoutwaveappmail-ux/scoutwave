@@ -4,7 +4,7 @@ import { parseArticleId } from "./newsArticle.js";
 const VALID_TABS = new Set([
   "home","vip","leagues","profile","auth","favorites","edit-profile","change-password",
   "news","notifications","help-centre","report-issue","feedback","contact-us","privacy-policy",
-  "terms-of-use","about","language","appearance","themes","premium","coins","avatar","search","diary","hub","recap","my-club"
+  "terms-of-use","about","appearance","themes","premium","coins","avatar","search","diary","hub","recap","my-club"
 ]);
 
 const AUTH_MODES = ["signup", "reset", "login", "update"];
