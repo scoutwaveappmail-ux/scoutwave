@@ -2407,7 +2407,20 @@ img.img-failed.venue-image,img.img-failed.stadium-image,img.img-failed.article-h
 .slip-odds-row{display:flex;align-items:center;justify-content:space-between}
 .slip-bound{font-size:14px;color:var(--text-muted)}
 .slip-odds-value{padding:6px 18px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text);font-size:22px;font-weight:700}
-.slip-range{width:100%;height:32px;accent-color:var(--accent)}
+/* A drawn range slider: the native one shows no track in some Android browsers, leaving a lone dot. --pct (set by the
+   script) colours the part of the track before the thumb. */
+.slip-range{-webkit-appearance:none;appearance:none;display:block;width:100%;height:32px;margin:0;padding:0;background:transparent;cursor:pointer;touch-action:pan-y;--pct:0%}
+.slip-range:focus{outline:none}
+.slip-range:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:8px}
+.slip-range::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:linear-gradient(to right,var(--accent) var(--pct),var(--separator,#c7c7cc) var(--pct))}
+.slip-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:28px;height:28px;margin-top:-11px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.38),0 0 0 1px rgba(0,0,0,.1)}
+.slip-range::-moz-range-track{height:6px;border-radius:999px;background:var(--separator,#c7c7cc)}
+.slip-range::-moz-range-progress{height:6px;border-radius:999px;background:var(--accent)}
+.slip-range::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.38),0 0 0 1px rgba(0,0,0,.1)}
+.slip-section{display:grid;gap:16px}
+.slip-section+.slip-section{padding-top:18px;border-top:1px solid var(--separator,rgba(128,128,128,.25))}
+.slip-section-title{margin:0;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+.slip-chips-wrap{flex-wrap:wrap;overflow:visible}
 .slip-generate{display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
 .slip-generate svg{width:18px;height:18px}
 .slip-gate{display:flex;align-items:flex-start;gap:12px;padding:14px 16px}
@@ -2484,6 +2497,16 @@ img.img-failed.venue-image,img.img-failed.stadium-image,img.img-failed.article-h
 .slip-advice p{margin:0;font-size:15px}
 .slip-pick{position:relative}
 .slip-weak{position:absolute;top:-8px;right:14px;padding:3px 10px;border-radius:999px;background:#ff9f0a;color:#1c1c1e;font-size:12px;font-weight:700}
+
+/* Predicted matches: day, order and league controls above the list */
+.pred-controls{display:grid;gap:10px;padding:0 16px 12px}
+.pred-controls[hidden],.pred-leagues[hidden]{display:none}
+.pred-leagues{padding-bottom:2px}
+.pred-controls .seg button{min-height:40px;font-size:14px;font-weight:600}
+.pred-controls .slip-chip{min-height:38px;padding:0 14px;font-size:14px}
+.pred-more{width:100%;min-height:46px}
+.vip-list .empty-state{display:grid;gap:6px;justify-items:center;text-align:center}
+.vip-list .empty-state p{margin:0}
 
 /* =====================================================================================================================
    Responsive layout

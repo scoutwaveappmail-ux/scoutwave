@@ -140,10 +140,11 @@ await test("the page policy: no inline scripts or styles, nothing eval-like, fra
   const rule = vercel.headers.find((x) => x.source === "/((?!mingt-t).*)"); // every page except the admin area
   const csp = rule.headers.find((h2) => h2.key === "Content-Security-Policy").value;
   const dir = (name) => (csp.split(";").map((s) => s.trim()).find((s) => s.startsWith(name + " ")) || "");
-  assert.equal(dir("script-src"), "script-src 'self'");
+  assert.equal(dir("script-src"), "script-src 'self' https://js.paystack.co", "the only outside script host is Paystack's payment window");
   assert.ok(!/unsafe-inline|unsafe-eval/.test(csp), "no unsafe-* anywhere");
   assert.ok(!/style-src[^;]*unsafe-inline/.test(csp));
-  for (const d of ["object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "frame-src 'none'"]) assert.ok(csp.includes(d), d);
+  for (const d of ["object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"]) assert.ok(csp.includes(d), d);
+  assert.equal(dir("frame-src"), "frame-src https://checkout.paystack.com https://standard.paystack.co", "the app may frame only Paystack's checkout");
   assert.ok(/form-action 'self'/.test(csp) && /upgrade-insecure-requests/.test(csp));
   assert.ok(rule.headers.some((h2) => h2.key === "X-Frame-Options" && h2.value === "DENY"));
   assert.ok(rule.headers.some((h2) => h2.key === "Strict-Transport-Security"));

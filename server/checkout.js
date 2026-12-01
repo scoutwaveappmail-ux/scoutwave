@@ -1,7 +1,7 @@
 // Checkout for the signed-in person. Works with Paystack or Polar, whichever is set up (see docs/PAYMENTS.md).
 //
 //   GET                       -> { provider, currency?, prices? }   public, shows how checkout works (prices to display)
-//   POST { item }             -> { url }       item: "premium:1m" | "premium:12m" | "coins:10" | "coins:50" | "coins:120" | "coins:300"
+//   POST { item }             -> { url, reference?, accessCode? }   (Paystack: open accessCode in the popup, or go to url)   item: "premium:1m" | "premium:12m" | "coins:10" | "coins:50" | "coins:120" | "coins:300"
 //   POST { reference }        -> { status }    back from Paystack: confirm that payment now instead of waiting for the webhook
 // POST needs  Authorization: Bearer <their Supabase access token>.
 import { HttpError, readConfig } from "../api/_admin.js";
@@ -45,8 +45,8 @@ export default async function handler(req, res) {
     const provider = paymentProvider();
     if (provider === "paystack") {
       // Paystack adds ?trxref=...&reference=... to the return address itself.
-      const { url } = await initializeTransaction({ item, userId: user.id, email: user.email, callbackUrl: `${siteOrigin(req)}/${page}?checkout=success` });
-      return res.status(200).json({ url });
+      const { url, reference, accessCode } = await initializeTransaction({ item, userId: user.id, email: user.email, callbackUrl: `${siteOrigin(req)}/${page}?checkout=success` });
+      return res.status(200).json({ url, reference, accessCode });
     }
     const url = await createCheckout({
       item,

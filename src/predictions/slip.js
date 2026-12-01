@@ -21,7 +21,19 @@ export const RISKS = {
   risky: { label: "Risky", minP: 0.33, rank: (c) => c.odds * Math.sqrt(c.p) },
 };
 export const MIN_GAMES = 2, MAX_GAMES = 7;
-export const ODDS_RANGE = { min: 1.1, max: 3.5, step: 0.05, default: 1.2 };
+export const ODDS_RANGE = { min: 1.1, max: 100, step: 0.05, default: 1.2 };
+
+// A slider from 1.10 to 100 can't be linear (the useful values would crowd into the first few pixels), so its position
+// (0..SLIDER_STEPS) maps to odds on a log scale, and the odds snap to a step that suits their size: 0.05 up to 3.5,
+// then 0.1 up to 10, 0.5 up to 30, whole numbers above.
+export const SLIDER_STEPS = 1000;
+export function snapOdds(odds) {
+  const v = Math.min(ODDS_RANGE.max, Math.max(ODDS_RANGE.min, Number(odds) || ODDS_RANGE.default));
+  const step = v < 3.5 ? 0.05 : v < 10 ? 0.1 : v < 30 ? 0.5 : 1;
+  return Math.min(ODDS_RANGE.max, Math.max(ODDS_RANGE.min, Math.round((Math.round(v / step) * step) * 100) / 100));
+}
+export const oddsFromSlider = (position) => snapOdds(ODDS_RANGE.min * Math.pow(ODDS_RANGE.max / ODDS_RANGE.min, Math.min(1, Math.max(0, position / SLIDER_STEPS))));
+export const sliderFromOdds = (odds) => Math.round((Math.log(snapOdds(odds) / ODDS_RANGE.min) / Math.log(ODDS_RANGE.max / ODDS_RANGE.min)) * SLIDER_STEPS);
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const oddsFor = (p) => Math.max(1.01, r2(MARGIN / p));
@@ -166,7 +178,7 @@ export function relaxSuggestion(pool, options) {
 // skipped or contributes one pick, the best partial slips are kept at each step, and at the end the slip with the highest
 // win chance whose total odds reach the target wins. Odds between 90% and 140% of the target count as reaching it, so a
 // slip is never stretched with a long shot just to land on the exact number.
-export const TARGET_ODDS = [3, 5, 10, 20, 50];
+export const TARGET_ODDS = [3, 5, 10, 20, 50, 100];
 export function buildForTarget(pool, options = {}) {
   const target = Math.max(2, Number(options.targetOdds) || 10), now = options.now ?? Date.now();
   const rule = RISKS[options.risk] || RISKS.safe, floor = Number.isFinite(options.minChance) ? options.minChance : rule.minP;

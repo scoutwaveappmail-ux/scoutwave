@@ -84,7 +84,8 @@ async function paystack(path, { method = "GET", body } = {}) {
   return { res, data };
 }
 
-// Start a payment. Resolves with { url, reference }: send the person to url.
+// Start a payment. Resolves with { url, reference, accessCode }: open accessCode in the in-page popup (Paystack's
+// InlineJS), or send the person to url if the popup can't load.
 export async function initializeTransaction({ item, userId, email, callbackUrl }) {
   if (!paystackConfigured()) throw new HttpError(503, "Payments are unavailable right now.");
   if (!CURRENCIES.includes(currency())) { console.error("paystack: unsupported PAYSTACK_CURRENCY", currency()); throw new HttpError(503, "Payments are unavailable right now."); }
@@ -101,7 +102,8 @@ export async function initializeTransaction({ item, userId, email, callbackUrl }
     console.error("paystack initialize failed:", res.status, JSON.stringify(data)?.slice(0, 500));
     throw new HttpError(502, "Couldn't start the checkout. Try again in a moment.");
   }
-  return { url, reference };
+  const code = String(data.data.access_code || "");
+  return { url, reference, accessCode: /^[A-Za-z0-9]{6,64}$/.test(code) ? code : null };
 }
 
 // Ask Paystack what really happened to a payment. Never trust the browser's word for it.

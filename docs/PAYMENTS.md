@@ -8,7 +8,7 @@ Needs the **Account Premium and coins** flag on (Admin > Remote config), as in `
 
 # Paystack
 
-Flow: app -> `POST /api/checkout` (signed-in users only) -> Paystack's payment page -> payment -> Paystack sends the person back to `/premium` or `/coins` and calls `POST /api/paystack-webhook`. The app confirms the payment straight away with `POST /api/checkout {reference}` (the server asks Paystack, then grants), and the webhook is the safety net if the person closes the tab. Whichever lands first grants; the other is a no-op.
+Flow: app -> `POST /api/checkout` (signed-in users only) -> Paystack's payment **window opens on top of the app** (InlineJS, no redirect) -> payment -> the window closes and Paystack calls `POST /api/paystack-webhook`. If the window can't load (blocked or offline) the app falls back to Paystack's hosted page, which returns to `/premium` or `/coins`. The app confirms the payment as soon as the window reports success with `POST /api/checkout {reference}` (the server asks Paystack, then grants), and the webhook is the safety net if the person closes the tab. Whichever lands first grants; the other is a no-op.
 
 ## Set up (use Paystack's test mode first)
 
@@ -27,6 +27,7 @@ Flow: app -> `POST /api/checkout` (signed-in users only) -> Paystack's payment p
 
 ## Behaviour
 
+- **The page policy allows Paystack, and only Paystack.** For the window, `vercel.json` lets the app load one script (`https://js.paystack.co`), frame `https://checkout.paystack.com` / `https://standard.paystack.co`, and connect to `api.paystack.co`. `tests/security.test.mjs` pins exactly that. Polar users are unaffected.
 - **The server sets the price.** The amount, currency and a unique reference (`sw_...`) are chosen on the server. A payment is honoured only if Paystack reports it `success`, in the configured currency, for at least the item's price, and for an item and account that this app put in the payment's metadata. Anything else on the same Paystack account (other shops, other references) is ignored.
 - **Confirmed twice.** The webhook signature (HMAC-SHA512, `x-paystack-signature`) is checked, and then the payment is looked up with Paystack before anything is granted. A forged or replayed webhook cannot grant anything.
 - **Once only.** Every reference is stored in `payment_events`; repeats, retries and the webhook racing the return page are acknowledged and ignored.

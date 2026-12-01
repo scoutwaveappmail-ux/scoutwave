@@ -1,3 +1,25 @@
+# Changes: Predicted matches (v0.45.0)
+
+The Premium predictions list was only "today's matches that haven't started, best 12", so it was often empty by evening. It is now a proper list (`src/components/PredictionFeed.js`):
+- **Day tabs:** Today, Tomorrow, Later, each with its match count. It opens on the first day that has matches. All three come from one request for the next 3 days, so switching is instant.
+- **League filter** (shown when a day has more than one league), busiest league first.
+- **Order:** Top picks (the model's own ranking) or Kick-off.
+- **Show more** instead of a hard cap of 12, with how many are left.
+- **Empty days** offer the next day that has matches. A failed load has a **Try again** button.
+- Matches that have started are never listed or counted. The model, the picks and who may see them are unchanged.
+- New `tests/prediction-feed.test.mjs`.
+
+---
+
+# Changes: Slip Generator fixes (v0.44.1)
+
+- **Slider bug fixed.** The two sliders (minimum odds, minimum chance) showed only a lone dot, with no track, on some Android browsers. They are now drawn by the app's own styles: a visible track, a filled part up to the thumb, and a larger thumb that's easy to grab.
+- **Minimum odds per match now goes up to 100** (was 3.50). A straight line from 1.10 to 100 would squeeze every useful value into the first few pixels, so the slider speeds up as it goes: steps of 0.05 up to 3.5, 0.1 up to 10, 0.5 up to 30, then whole numbers. The middle of the slider is still an everyday value. Saved settings carry over. **Target odds** also offers "About 100".
+- **Page organised** into three labelled sections (The slip, The matches, The bets), with Advanced below. Bet types now wrap instead of being cut off at the screen edge. Each slider sits with its own label, range and a one-line hint.
+- New tests in `tests/slip.test.mjs` for the slider mapping.
+
+---
+
 # Changes: Paystack payments (v0.44.0)
 
 **Premium and coins can now be bought with Paystack** (`docs/PAYMENTS.md`). Polar still works; Paystack is used when `PAYSTACK_SECRET_KEY` is set, or force either with `PAYMENT_PROVIDER`.
@@ -8,6 +30,8 @@
 - Reuses `payment_events` for once-only grants: **no new migration**. Ledger entries carry the actor `paystack`.
 - Privacy policy and Terms name Paystack alongside Polar.
 - New `tests/paystack.test.mjs` (16 cases: prices, signatures, under-payment, wrong currency, replays, forged webhooks, failed grants, strangers confirming, refunds). `tests/deploy.test.mjs` now guards the new function and its raw-body setting.
+
+**Paystack opens in a window, not a redirect.** `src/paystackPopup.js` (loaded on demand) loads Paystack's InlineJS and opens the payment on top of the app; on success it confirms the payment and refreshes Premium/coins. The server now also returns the payment's access code. If the window can't load, the app falls back to the hosted page. The page policy (`vercel.json`) allows exactly `js.paystack.co` for scripts, `checkout.paystack.com` / `standard.paystack.co` for frames and `api.paystack.co` for connections; `tests/security.test.mjs` pins it.
 
 ---
 

@@ -1,22 +1,10 @@
 import { h, text } from "../utils/h.js";
 import { matches } from "../data/mockData.js";
 import { isFeatureOn } from "../features.js";
-import { listPredicted, serverAccuracy } from "../predictions/engine.js";
+import { serverAccuracy } from "../predictions/engine.js";
 import { accuracySummary } from "../predictions/tracker.js";
-import { PredictionRow } from "./PredictionCard.js";
+import { PredictionFeed } from "./PredictionFeed.js";
 import { SkeletonRow } from "./Skeleton.js";
-import { safeMessage } from "../utils/errors.js";
-
-const MAX_PICKS = 12;
-
-// Today's not-yet-started matches that Scoutwave has predicted, listed by our own server (no football data service).
-function loadModelFeed() {
-  const today = new Date().toDateString();
-  return listPredicted(1).then((items) => items
-    .filter(({ fx }) => new Date(fx.fixture.date).toDateString() === today && Date.parse(fx.fixture.date) > Date.now())
-    // The server ranks every match it was asked about (even locked ones, without a number).
-    .sort((a, b) => (a.prediction.order ?? 999) - (b.prediction.order ?? 999) || (b.prediction.pickProb ?? 0) - (a.prediction.pickProb ?? 0)).slice(0, MAX_PICKS));
-}
 
 // Tracked accuracy: three plain numbers. Server-tracked (all matches, shown once enough are graded) replaces the on-device figure.
 function accuracyCard(rows) {
@@ -41,20 +29,6 @@ function accuracySection() {
   return holder;
 }
 
-function modelFeed(isUnlocked) {
-  const feed = h("div", { className: "vip-list" }, [SkeletonRow({ lines: 2 }), SkeletonRow({ lines: 2 })]);
-  const count = text("span", { className: "muted-count" }, "");
-  loadModelFeed().then((items) => {
-    count.textContent = items.length + (items.length === 1 ? " pick" : " picks");
-    feed.replaceChildren(...(items.length
-      ? items.map(({ fx, prediction }) => PredictionRow(prediction, fx, { locked: prediction.locked === true || !isUnlocked(fx.fixture.id) }))
-      : [h("div", { className: "empty-state" }, "No predictable matches left today. Check back tomorrow.")]));
-  }).catch((error) => {
-    feed.replaceChildren(h("div", { className: "error-state", role: "alert" }, [text("p", {}, safeMessage(error, "Predictions couldn't be loaded. Try again shortly."))]));
-  });
-  return { feed, count };
-}
-
 // Predictions | Slip Generator. The generator loads only when its tab is opened.
 function slipTab({ isVip, onRequestUpgrade }) {
   const slot = h("div", { className: "slip-slot" });
@@ -64,7 +38,7 @@ function slipTab({ isVip, onRequestUpgrade }) {
 
 export function VipTipsScreen({ isUnlocked, isVip = false, onRequestUpgrade = () => {} }) {
   const live = isFeatureOn("predictions");
-  const model = live ? modelFeed(isUnlocked) : null;
+  const model = live ? PredictionFeed({ isUnlocked }) : null;
   const slip = live ? slipTab({ isVip, onRequestUpgrade }) : null;
   const picksPanel = h("div", { className: "vip-panel" }, []);
   const tabs = live ? h("div", { className: "seg seg-wrap vip-tabs", role: "tablist", "aria-label": "Predictions" }, ["Predictions", "Slip Generator"].map((label, i) =>
@@ -78,11 +52,11 @@ export function VipTipsScreen({ isUnlocked, isVip = false, onRequestUpgrade = ()
   picksPanel.append(...[
     live ? accuracySection() : null,
     h("div", { className: "section-heading vip-heading" }, [
-      h("div", {}, [text("span", { className: "section-kicker" }, "Predictions"), text("h2", {}, live ? "Today's model picks" : "Sample picks")]),
+      h("div", {}, [text("span", { className: "section-kicker" }, "Predictions"), text("h2", {}, live ? "Model picks" : "Sample picks")]),
       live ? model.count : text("span", { className: "muted-count" }, matches.length + " picks"),
     ]),
     live
-      ? h("div", {}, [model.feed, h("p", { className: "pred-footnote" }, [h("i", { "data-lucide": "info" }), text("span", {}, "Picks come from Scoutwave's own statistical model, built from this season's league results. They are estimates, not guarantees or betting advice.")])])
+      ? h("div", {}, [model.controls, model.feed, h("p", { className: "pred-footnote" }, [h("i", { "data-lucide": "info" }), text("span", {}, "Picks come from Scoutwave's own statistical model, built from this season's league results. They are estimates, not guarantees or betting advice.")])])
       : h("div", { className: "vip-list" }, matches.map((m) =>
           h("article", { className: "vip-card " + (isUnlocked(m.id) ? "unlocked" : "locked") }, [
             h("div", { className: "vip-card-top" }, [text("span", { className: "eyebrow" }, m.league), text("span", { className: "badge badge-muted" }, m.confidence + "%")]),

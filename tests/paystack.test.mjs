@@ -28,7 +28,7 @@ globalThis.fetch = async (url, opts = {}) => {
   calls.push({ url, method, body, headers: opts.headers });
   if (url.startsWith("https://api.paystack.co/transaction/initialize")) {
     paystackTx.set(body.reference, { reference: body.reference, status: "abandoned", amount: body.amount, requested_amount: body.amount, currency: body.currency, metadata: body.metadata });
-    return json({ status: true, data: { authorization_url: "https://checkout.paystack.com/abc", reference: body.reference } });
+    return json({ status: true, data: { authorization_url: "https://checkout.paystack.com/abc", access_code: "abc123def456", reference: body.reference } });
   }
   if (url.startsWith("https://api.paystack.co/transaction/verify/")) {
     const tx = paystackTx.get(decodeURIComponent(url.split("/verify/")[1]));
@@ -68,6 +68,7 @@ const run = async (handler, { method = "POST", body, headers = {}, query = {} } 
 };
 const sign = (raw) => crypto.createHmac("sha512", SECRET).update(raw).digest("hex");
 const deliver = (event, headersFor = sign) => { const raw = JSON.stringify(event); return run(webhook, { body: raw, headers: { "x-paystack-signature": headersFor(raw) } }); };
+const init0 = () => calls.filter((c) => c.url.endsWith("/transaction/initialize")).pop();
 const pay = (reference, over = {}) => paystackTx.set(reference, { reference, status: "success", amount: 1500000, requested_amount: 1500000, currency: "NGN", metadata: { user_id: UID, item: "premium:1m" }, ...over });
 const flags = { serverEntitlements: true };
 // the admin config is read from the database; make the "accounts" flag on
@@ -117,6 +118,7 @@ await test("webhook: rejects a missing, malformed, wrong or tampered signature",
 await test("starting a payment: the server sets amount, currency and reference; the browser's price is ignored", async () => {
   const r = await run(checkout, { body: { item: "premium:1m", amount: 1, price: 1, currency: "USD" }, headers: { authorization: "Bearer tok-a" } });
   assert.equal(r.code, 200); assert.equal(r.body.url, "https://checkout.paystack.com/abc");
+  assert.equal(r.body.accessCode, "abc123def456", "the app opens this in the payment window"); assert.equal(r.body.reference, init0().body.reference);
   const init = calls.filter((c) => c.url.endsWith("/transaction/initialize")).pop();
   assert.equal(init.body.amount, 1500000); assert.equal(init.body.currency, "NGN"); assert.equal(init.body.email, "a@test.dev");
   assert.match(init.body.reference, /^sw_[0-9a-f]{32}$/); assert.deepEqual(init.body.metadata, { user_id: UID, item: "premium:1m" });

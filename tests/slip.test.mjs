@@ -178,4 +178,17 @@ await test("weakest pick and strengthen: swaps the least likely pick for a likel
   const best = buildSlip(bigPool, { games: 7, risk: "safe", minOdds: 1.1, minChance: 0.3 });
   assert.equal(strengthen([], best.picks, {}), null, "nothing else to bring in");
 });
+{
+  const { ODDS_RANGE, SLIDER_STEPS, snapOdds, oddsFromSlider, sliderFromOdds } = await import("../src/predictions/slip.js");
+  await test("the minimum-odds slider runs from 1.10 to 100 on a log scale with steps that suit each size", () => {
+    assert.equal(ODDS_RANGE.max, 100);
+    assert.equal(oddsFromSlider(0), 1.1); assert.equal(oddsFromSlider(SLIDER_STEPS), 100);
+    assert.equal(sliderFromOdds(1.1), 0); assert.equal(sliderFromOdds(100), SLIDER_STEPS);
+    assert.equal(snapOdds(1.23), 1.25); assert.equal(snapOdds(4.04), 4); assert.equal(snapOdds(12.3), 12.5); assert.equal(snapOdds(47.6), 48); assert.equal(snapOdds(5000), 100); assert.equal(snapOdds(0.2), 1.1);
+    let last = 0; for (let i = 0; i <= SLIDER_STEPS; i++) { const v = oddsFromSlider(i); assert.ok(v >= last && v >= 1.1 && v <= 100); last = v; }
+    for (const v of [1.2, 2.7, 3.5, 7.5, 20, 100]) assert.equal(oddsFromSlider(sliderFromOdds(v)), v, "round trip " + v);
+    assert.ok(oddsFromSlider(500) < 15, "the middle of the slider is still a usable everyday value");
+  });
+  await test("a target of about 100 is offered", () => assert.ok(TARGET_ODDS.includes(100)));
+}
 console.log(`\n${passed} passed`);

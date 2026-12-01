@@ -14,7 +14,7 @@ const REFRESH_MS = 10 * 60 * 1000;
 export const serverMode = () => isFeatureOn("serverEntitlements") && !!store.getState().authUser;
 export const tipCost = () => tipCostOverride() ?? UNLOCK_COST;
 
-async function call(path, { method = "GET", body } = {}) {
+export async function call(path, { method = "GET", body } = {}) {
   const token = await getAccessToken();
   if (!token) throw new Error("Sign in to continue.");
   const controller = new AbortController();
@@ -80,15 +80,19 @@ export async function spendCoins(item) {
   return entitlements;
 }
 
-// Open a hosted checkout for "premium:1m", "premium:12m" or "coins:<pack>". Leaves the app for the hosted payment page.
+// Start a checkout for "premium:1m", "premium:12m" or "coins:<pack>". Paystack opens in a window on top of the app;
+// if that can't load (blocked, offline) or the provider is Polar, the person goes to the hosted payment page instead.
 export async function startCheckout(item) {
-  const { url } = await call("/api/checkout", { method: "POST", body: { item } });
+  const { url, accessCode, reference } = await call("/api/checkout", { method: "POST", body: { item } });
+  if (typeof accessCode === "string" && typeof reference === "string") {
+    try { await (await import("./paystackPopup.js")).payWithPopup({ accessCode, reference }); return; } catch { /* fall back to the hosted page */ }
+  }
   if (typeof url !== "string" || !/^https:\/\//.test(url)) throw new Error("Couldn't start the checkout. Try again.");
   window.location.assign(url);
 }
 
-// Back from the payment page (?checkout=success). The webhook can land a few seconds after the
-// redirect, so ask a few times until the account shows the purchase.
+// Back from the payment page (?checkout=success). The payment is confirmed (see paystackPopup.js), which asks a few
+// times until the account shows the purchase.
 async function finishCheckoutReturn() {
   let params;
   try { params = new URLSearchParams(window.location.search); } catch { return; }
@@ -98,18 +102,7 @@ async function finishCheckoutReturn() {
   params.delete("checkout"); params.delete("checkout_id"); params.delete("reference"); params.delete("trxref");
   const query = params.toString();
   window.history.replaceState(window.history.state, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
-  const before = store.getState();
-  const showToast = (await import("./toast.js")).showToast;
-  showToast("Thanks! Confirming your payment…", "default", 4000);
-  // With a reference the server can look the payment up itself, so Premium and coins appear without waiting for the webhook.
-  if (/^sw_[A-Za-z0-9_-]{4,100}$/.test(reference)) { try { await call("/api/checkout", { method: "POST", body: { reference } }); } catch { /* the webhook will still deliver it */ } }
-  for (let attempt = 0; attempt < 8; attempt++) {
-    await new Promise((resolve) => window.setTimeout(resolve, attempt === 0 ? 1500 : 3000));
-    await syncEntitlements();
-    const now = store.getState();
-    if (now.isVip !== before.isVip || now.coins !== before.coins) { showToast("Payment received. Your account is updated.", "success", 4500); return; }
-  }
-  showToast("Payment received. It can take a minute to show up here; pull to refresh.", "default", 6000);
+  (await import("./paystackPopup.js")).confirmPayment(reference);
 }
 
 export function initEntitlements() {
