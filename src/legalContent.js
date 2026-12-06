@@ -45,7 +45,7 @@ export const ABOUT_SECTIONS = [
   { h: "What we stand for", ul: [
     "Few numbers, clearly shown.",
     "We show how sure the model is and publish its record.",
-    "No advertising trackers, and we don't sell personal data.",
+    "Ads are clearly labelled and kept away from sign-in and checkout, Premium members never see them, and we don't sell personal data.",
     "Light enough for ordinary phones and slow connections.",
     "Scoutwave is not a bookmaker, takes no bets, and is not affiliated with or endorsed by any club, league or competition. Club names and crests belong to their owners.",
   ] },
@@ -66,7 +66,7 @@ export const PRIVACY_SECTIONS = [
     "Technical data: like any website, our servers and hosting provider process your IP address and request details to deliver the app, prevent abuse and keep it secure.",
   ] },
   { h: "3. What stays on your device", p: [
-    "Scoutwave saves settings in your browser's local storage so the app remembers you: your favourites, theme and appearance choices, avatar, notification preferences, performance mode and, when you are not signed in, your demo coin balance and unlocks. When you sign in, your session is also kept there. We do not use advertising or cross-site tracking cookies. You can clear this storage at any time from your browser settings, and you will be signed out and your local settings reset.",
+    "Scoutwave saves settings in your browser's local storage so the app remembers you: your favourites, theme and appearance choices, avatar, notification preferences, performance mode and, when you are not signed in, your demo coin balance and unlocks. When you sign in, your session is also kept there. We do not set advertising cookies ourselves, but the advertising network that serves our ads (see section 5) may set its own cookies or use similar technology inside the ad. Ads run in a separate frame that cannot read what Scoutwave keeps in your browser. You can clear this storage at any time from your browser settings, and you will be signed out and your local settings reset.",
   ] },
   { h: "4. How we use your data", ul: [
     "To run the app: sign you in, keep your settings, load scores and show your favourites.",
@@ -75,7 +75,7 @@ export const PRIVACY_SECTIONS = [
     "To answer your messages and fix problems you report.",
     "To keep the service safe: limit abuse, detect fraud and investigate security problems.",
     "To improve Scoutwave using totals only, such as how often the app loads data from its cache or how many times a sponsored space was seen. These counts contain no names, accounts, devices or addresses.",
-  ], p: ["We do not sell your personal data, and we do not use it to build advertising profiles."] },
+  ], p: ["We do not sell your personal data, and we do not use it to build advertising profiles. Ads are supplied by a third-party network, which works under its own privacy policy (see section 5)."] },
   { h: "5. Who we share it with", p: [
     "We use a small number of service providers who process data on our behalf, only to provide their service to us:",
   ], ul: [
@@ -84,6 +84,7 @@ export const PRIVACY_SECTIONS = [
     "Paystack and Polar, for checkout and payment. Whichever provider you pay with collects your payment and billing details directly under its own privacy policy.",
     "Formspree, which emails us the support and feedback messages you submit.",
     "Your browser's push service (operated by Google, Mozilla, Apple or Microsoft), which delivers notifications to your device.",
+    "Adsterra, whose network supplies the display ads shown in the app (Premium members do not see them). Your browser contacts the ad network directly to load each ad, which reveals your IP address and browser details to it, and it may use cookies or similar technology to choose and measure ads. Ads are loaded in a separate frame that has no access to your Scoutwave account or saved settings. We do not give the network your name, email or account details.",
     "Google Fonts, which supplies the typeface. Your browser contacts Google to download it, which reveals your IP address to Google. The font is skipped on slow connections and in data saver mode.",
     "Football and news data providers. We request match and news data from our servers, so these providers do not receive your personal details.",
   ], },

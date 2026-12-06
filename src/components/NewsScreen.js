@@ -3,6 +3,7 @@ import { SkeletonRow } from "./Skeleton.js";
 import { getNews, timeAgo, rememberArticle } from "../api/newsApi.js";
 import { articlePath } from "../newsArticle.js";
 import { placement } from "./Placement.js";
+import { adSlot } from "./AdSlot.js";
 import { showPhotos } from "../perf.js";
 import { NEWS_TAGS, tagById, tagsOf } from "../newsTags.js";
 import { store } from "../store.js";
@@ -217,7 +218,7 @@ export function NewsScreen() {
       rest.forEach((a) => {
         list.appendChild(itemCard(a, selectTag));
         if (!placed && list.querySelectorAll(".news-item").length === 4) {
-          const slot = placement("news_list");
+          const slot = placement("news_list") || adSlot("rect");
           if (slot) { list.appendChild(slot); placed = true; }
         }
       });

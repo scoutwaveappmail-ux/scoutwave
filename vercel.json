@@ -178,11 +178,11 @@
       ]
     },
     {
-      "source": "/((?!mingt-t).*)",
+      "source": "/((?!mingt-t|ads/).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://js.paystack.co; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://formspree.io https://api.paystack.co https://checkout.paystack.com https://standard.paystack.co; worker-src 'self'; manifest-src 'self'; frame-src https://checkout.paystack.com https://standard.paystack.co; object-src 'none'; base-uri 'none'; form-action 'self' https://formspree.io; frame-ancestors 'none'; upgrade-insecure-requests; report-uri /api/csp-report"
+          "value": "default-src 'self'; script-src 'self' https://js.paystack.co; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://formspree.io https://api.paystack.co https://checkout.paystack.com https://standard.paystack.co; worker-src 'self'; manifest-src 'self'; frame-src 'self' https://checkout.paystack.com https://standard.paystack.co; object-src 'none'; base-uri 'none'; form-action 'self' https://formspree.io; frame-ancestors 'none'; upgrade-insecure-requests; report-uri /api/csp-report"
         },
         {
           "key": "X-Frame-Options",
@@ -199,6 +199,35 @@
         {
           "key": "Cross-Origin-Opener-Policy",
           "value": "same-origin"
+        }
+      ]
+    },
+    {
+      "source": "/ads/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'unsafe-inline' https:; img-src https: data: blob:; font-src https: data:; media-src https: data: blob:; connect-src https:; frame-src https: data: blob:; object-src 'none'; base-uri 'none'; form-action https:; frame-ancestors 'self'; upgrade-insecure-requests"
         }
       ]
     },

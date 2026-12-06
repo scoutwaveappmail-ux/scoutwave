@@ -1,3 +1,14 @@
+# Changes: Adsterra ads (v0.48.0)
+
+- **Six Adsterra units** are in: 320x50, 468x60 and 728x90 banners (the one that fits the screen is picked), a 300x250 box, and 160x300 and 160x600 towers beside the app column on wide screens (1360px and up).
+- **Where they show:** one banner after the third competition on Games; a box after the fourth story in News; a banner and a box in each article. A house promotion set in the admin (Placements) still takes that space first. Towers sit in the side gutters and are hidden on sign-in, Premium and coins.
+- **Premium members never see ads**, and a new **Ads** switch (Remote config > Flags) hides all of them at once.
+- **Isolated:** every ad runs in a sandboxed frame (`/ads/frame.html`, `ads/frame.js`) with no access to the app's storage or session and no way to navigate the app. The frame only accepts the six keys it lists. Only `/ads/*` gets the relaxed policy (`vercel.json`); the app's own policy is unchanged apart from `frame-src 'self'`.
+- The service worker never caches the ad frame. The privacy policy now names the ad network. Ad code loads on demand, so the startup budget is unchanged.
+- New test: `tests/ads.test.mjs`.
+
+---
+
 # Changes: Performance setting removed from Appearance (v0.47.1)
 
 - The **Performance** section (Automatic / Lighter mode / Full effects) is gone from Appearance.

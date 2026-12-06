@@ -450,6 +450,7 @@ function liveRow(label, tone, detail) {
 // ---------------------------------------------------------------- config
 const FLAG_INFO = {
   predictions: ["Predictions", "Show Scoutwave's own prediction model on match pages and the VIP tab."],
+  ads: ["Ads", "Adsterra display ads in the app. Turn off to hide every ad at once. Premium members never see them."],
   advancedThemes: ["Advanced themes", "Kill switch for Fire, Water, Ice and Bubbles. Turn off if they ever misbehave."],
   serverEntitlements: ["Account Premium and coins", "Signed-in users get Premium, coins and unlocks from their account (granted here, spent through the server). Guests keep the local demo. Needs migration 002."],
 };

@@ -2516,6 +2516,27 @@ img.img-failed.venue-image,img.img-failed.stadium-image,img.img-failed.article-h
 .vip-list .empty-state p{margin:0}
 
 /* =====================================================================================================================
+   Ads (Adsterra, see components/AdSlot.js). Always labelled; the box has the unit's exact size so nothing jumps.
+   ===================================================================================================================== */
+.ad-slot{display:grid;justify-items:center;gap:4px;margin:14px 16px;padding:0;max-width:100%;overflow:hidden}
+.ios-match-list + .ad-slot,.ios-league-section + .ad-slot{margin-top:6px}
+.ad-label{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);opacity:.8}
+.ad-box{max-width:100%;overflow:hidden;border-radius:8px;background:var(--surface-2)}
+.ad-frame{display:block;width:100%;height:100%;border:0;background:transparent;color-scheme:normal}
+.news-list .ad-slot{margin:0;padding:12px 0;border-top:.5px solid var(--separator)}
+.ad-rail{display:none}
+#ad-rails[hidden]{display:none}
+@media (min-width:1360px) and (min-height:660px){
+  .ad-rail{
+    display:grid;justify-items:center;gap:4px;position:fixed;z-index:5;top:50%;transform:translateY(-50%);width:160px;
+    --ad-col-center:calc((100vw + var(--rail-w,0px)) / 2);
+  }
+  .ad-rail-left{left:calc(var(--ad-col-center) - var(--app-w,480px) / 2 - 168px)}
+  .ad-rail-right{left:calc(var(--ad-col-center) + var(--app-w,480px) / 2 + 8px)}
+}
+@media print{.ad-slot,.ad-rail{display:none}}
+
+/* =====================================================================================================================
    Responsive layout
    Phones (under 700px) are unchanged. The app column is sized by --app-w, which every centred, fixed element reads.
    - 700px and up (tablets, large phones turned sideways): a wider column, the tab bar stays at the bottom.

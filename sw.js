@@ -8,7 +8,7 @@
 //   - images / fonts: cache first.
 //   - API and auth traffic is never cached here (the app caches API data itself).
 // Bump CACHE to drop every previously cached file.
-const CACHE = "scoutwave-shell-v34";
+const CACHE = "scoutwave-shell-v35";
 const NAV_TIMEOUT_MS = 2500;
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png"];
 // Saved fresh at install (straight from the server, never from the browser's own cache) so the font, and the
@@ -51,6 +51,7 @@ self.addEventListener("fetch", (event) => {
   const isFont = url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com";
   if (!sameOrigin && !isFont) return; // Supabase, API-Football images, etc.
   if (sameOrigin && url.pathname.startsWith("/api/")) return;
+  if (sameOrigin && url.pathname.startsWith("/ads/")) return; // the ad frame is always fetched fresh and never cached
   if (sameOrigin && url.pathname.startsWith("/mingt-t")) return; // the admin area is never cached or served from the app shell
 
   const isStaticAsset = isFont || /\.(png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(url.pathname);
