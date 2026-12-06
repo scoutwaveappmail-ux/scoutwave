@@ -75,7 +75,7 @@ function readPersisted() {
       safe.unlockedThemes = [...new Set(parsed.unlockedThemes.filter((id) => COIN_THEME_IDS.includes(id)))];
     }
     if (parsed.fxTheme === null || FX_THEME_IDS.includes(parsed.fxTheme)) safe.fxTheme = parsed.fxTheme;
-    if (["auto", "on", "off"].includes(parsed.perfMode)) safe.perfMode = parsed.perfMode;
+    // perfMode is not restored: lighter mode is always decided automatically from the phone (see src/perf.js).
     // One of the four clubs (colours from our own table) or a searched club (every field checked); else standard colours.
     safe.clubTheme = clubSnapshot(clubFromSaved(parsed.clubTheme));
     if (Number.isFinite(parsed.clubPromptUntil) && parsed.clubPromptUntil >= 0) safe.clubPromptUntil = parsed.clubPromptUntil;

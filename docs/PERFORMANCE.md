@@ -1,6 +1,6 @@
 # Performance and low-memory phones
 
-## Two lighter modes (automatic, and switchable in Appearance)
+## Two lighter modes (always automatic; there is no setting)
 | Tier | Phones | What changes |
 |---|---|---|
 | 1 "lighter" | about 2 GB, data saver on, very slow connection, weak Android phones | No blur or animated theme weather, smaller caches (80 responses in memory), slower background refresh (1.5x), long lists drawn as you scroll |

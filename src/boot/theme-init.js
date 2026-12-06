@@ -22,7 +22,7 @@
     document.documentElement.dataset.themePref = pref;
     // Lighter mode for low-end phones, decided before first paint (same rules as src/perf.js).
     var nav = navigator, mem = nav.deviceMemory, conn = nav.connection || {};
-    var mode = saved && saved.perfMode || "auto";
+    var mode = "auto"; // always automatic: there is no setting for it (an older saved choice is ignored)
     var low = mode === "on" || (mode !== "off" && ((typeof mem === "number" && mem <= 2) || (mem == null && nav.hardwareConcurrency <= 4 && /Android/i.test(nav.userAgent)) || conn.saveData === true || conn.effectiveType === "2g" || conn.effectiveType === "slow-2g"));
     if (low) document.documentElement.dataset.lowend = (typeof mem === "number" && mem <= 1 && mode !== "off") ? "2" : "1"; // 2 = 1 GB phones (see src/perf.js)
   } catch (e) {

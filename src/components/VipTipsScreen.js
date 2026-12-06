@@ -52,7 +52,7 @@ export function VipTipsScreen({ isUnlocked, isVip = false, onRequestUpgrade = ()
   picksPanel.append(...[
     live ? accuracySection() : null,
     h("div", { className: "section-heading vip-heading" }, [
-      h("div", {}, [text("span", { className: "section-kicker" }, "Predictions"), text("h2", {}, live ? "Model picks" : "Sample picks")]),
+      h("div", {}, [text("span", { className: "section-kicker" }, live ? "Next 3 days" : "Placeholder data"), text("h2", {}, live ? "Model picks" : "Sample picks")]),
       live ? model.count : text("span", { className: "muted-count" }, matches.length + " picks"),
     ]),
     live
@@ -71,8 +71,8 @@ export function VipTipsScreen({ isUnlocked, isVip = false, onRequestUpgrade = ()
   return h("main", { className: "screen vip-screen" }, [
     h("section", { className: "vip-hero" }, [
       text("span", { className: "section-kicker" }, "Scoutwave Premium"),
-      text("h1", {}, "Today's predictions"),
-      text("p", {}, "Our model's prediction and confidence for each match."),
+      text("h1", {}, "Predictions"),
+      text("p", {}, live ? "Our model's pick and confidence for matches in the next 3 days." : "Our model's prediction and confidence for each match."),
     ]),
     live ? null : h("section", { className: "card sample-notice" }, [h("i", { "data-lucide": "info" }), text("span", {}, "Sample picks. The picks below are placeholder data while live predictions are being connected, and no results have been tracked yet.")]),
     tabs,

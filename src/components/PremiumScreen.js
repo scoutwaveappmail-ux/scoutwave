@@ -31,11 +31,13 @@ export function PremiumScreen({isVip,live,payment,onSubscribe,onOpenThemes,onBac
    text("h1",{},"Unlock every prediction"),
    text("p",{},"Premium shows every pick in full, compares odds across bookmakers and tracks how the model performs.")
   ]),
+  text("div",{className:"profile-section-label"},"What you get"),
   h("section",{className:"benefit-list card"},BENEFITS.map((item,i)=>h("div",{className:"benefit-row"},[
    h("span",{className:"benefit-number mono"},String(i+1).padStart(2,"0")),
    text("strong",{},item),
    h("i",{"data-lucide":"check"})
   ]))),
+  text("div",{className:"profile-section-label"},"Choose a plan"),
   h("section",{className:"plan-grid"},[
    h("button",{className:"plan-card featured-plan",onClick:()=>onSubscribe("12m")},[text("span",{className:"eyebrow"},"12 months"),text("strong",{},payment?.prices?.["premium:12m"]||"$59"),text("small",{},"Best value"),h("span",{className:"plan-cta"},"Choose plan")]),
    h("button",{className:"plan-card",onClick:()=>onSubscribe("1m")},[text("span",{className:"eyebrow"},"1 month"),text("strong",{},payment?.prices?.["premium:1m"]||"$9"),text("small",{},"Flexible"),h("span",{className:"plan-cta"},"Choose plan")])

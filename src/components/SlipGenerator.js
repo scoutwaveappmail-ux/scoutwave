@@ -267,6 +267,8 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
   }
 
   const group = (title, ...body) => h("div", { className: "slip-group" }, [text("h3", { className: "slip-label" }, title), ...body]);
+  // A slider laid out as: the chosen value in a pill, the slider, then its lowest and highest values under the two ends.
+  const sliderBlock = (value, input, low, high) => h("div", { className: "slip-slider" }, [h("div", { className: "slip-odds-row" }, [value]), input, h("div", { className: "slip-bounds" }, [text("span", { className: "slip-bound" }, low), text("span", { className: "slip-bound" }, high)])]);
   const section = (title, ...body) => h("div", { className: "slip-section" }, [text("p", { className: "slip-section-title" }, title), ...body]);
   paintControls();
   refreshLeagues();
@@ -283,11 +285,11 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
         group("Leagues", leagueRow)),
       section("The bets",
         group("Bet types", h("div", { className: "slip-chips slip-chips-wrap" }, typeButtons)),
-        group("Minimum odds per match", h("div", { className: "slip-odds-row" }, [text("span", { className: "slip-bound" }, fmtOdds(ODDS_RANGE.min)), oddsValue, text("span", { className: "slip-bound" }, fmtOdds(ODDS_RANGE.max))]), slider, text("p", { className: "slip-hint" }, "Each pick must pay at least this. The higher you set it, the fewer matches qualify."))),
+        group("Minimum odds per match", sliderBlock(oddsValue, slider, fmtOdds(ODDS_RANGE.min), fmtOdds(ODDS_RANGE.max)), text("p", { className: "slip-hint" }, "Each pick must pay at least this. The higher you set it, the fewer matches qualify."))),
       h("details", { className: "slip-advanced" }, [
         text("summary", {}, "Advanced"),
         h("div", { className: "slip-advanced-body" }, [
-          group("Minimum chance per pick", h("div", { className: "slip-odds-row" }, [text("span", { className: "slip-bound" }, "35%"), chanceValue, text("span", { className: "slip-bound" }, "85%")]), chanceSlider, chanceAuto),
+          group("Minimum chance per pick", sliderBlock(chanceValue, chanceSlider, "35%", "85%"), chanceAuto),
           h("label", { className: "slip-today" }, [h("span", { className: "slip-today-copy" }, [text("strong", {}, "Spread bet types"), text("small", {}, "Avoid a slip made of one kind of bet")]), spreadInput]),
         ]),
       ]),

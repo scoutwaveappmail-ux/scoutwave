@@ -73,10 +73,13 @@ export function NotificationsScreen({prefs,onTogglePref,onBack}) {
   h("section",{className:"settings-intro"},[
    text("p",{},"Choose which alerts you get.")
   ]),
+  text("div",{className:"profile-section-label"},"This device"),
   pushCard(),
+  text("div",{className:"profile-section-label"},"Match alerts"),
   h("section",{className:"settings-list card"},PREFS.map((def)=>settingsRow(def,prefs,onTogglePref))),
-  text("div",{className:"profile-section-label"},"Live matches"),
+  text("div",{className:"profile-section-label"},"While you watch"),
   h("section",{className:"settings-list card"},LIVE_PREFS.map((def)=>settingsRow(def,prefs,onTogglePref))),
+  text("div",{className:"profile-section-label"},"Good to know"),
   text("p",{className:"screen-note"},"Vibration and whistles work while Scoutwave is open. "+(canVibrate?"":"This device doesn't support vibration, so you'll still see a goal banner. ")+"Whistles need a tap on the app first so your browser allows sound."),
   text("p",{className:"screen-note"},"Alerts when the app is closed follow the Match kickoff, Goal alerts, Lineup alerts, Followed players and Half-time and full-time whistle switches, for matches and clubs you've starred. VIP tips, favourite team news and odds alerts aren't sent yet.")
  ]);

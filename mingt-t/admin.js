@@ -135,7 +135,7 @@ function renderLogin(notice = "", notConfigured = false) {
   if (notice) show(notice);
 
   const form = el("form", { class: "login-card", novalidate: true }, [
-    el("div", { class: "brand" }, [el("span", { class: "brand-dot" }), "Scoutwave control room"]),
+    el("div", { class: "brand" }, [brandMark(), "Scoutwave control room"]),
     el("h1", { text: "Sign in" }),
     notConfigured
       ? el("p", { text: "Sign-in is unavailable right now." })
@@ -166,7 +166,12 @@ function renderLogin(notice = "", notConfigured = false) {
       password.value = ""; code.value = "";
     }
   });
-  $app.replaceChildren(el("div", { class: "login-wrap" }, [form]));
+  const aside = el("aside", { class: "login-aside" }, [
+    el("div", { class: "brand" }, [brandMark(), el("span", { class: "brand-name", text: "Scoutwave" })]),
+    el("div", { class: "login-pitch" }, [el("h2", { text: "The control room" }), el("p", { text: "Health, audience, predictions and settings for Scoutwave, in one place." })]),
+    el("ul", { class: "login-points" }, ["Two-factor sign-in: every code works once", "Sessions you can see and end", "Every action goes in the audit log"].map((t) => el("li", {}, [icon("shield"), el("span", { text: t })]))),
+  ]);
+  $app.replaceChildren(el("div", { class: "login-wrap" }, [el("div", { class: "login-shell" }, [aside, form])]));
   (email.value ? password : email).focus();
 }
 
@@ -216,7 +221,7 @@ function renderShell() {
   const railOn = prefs.get("rail", "0") === "1";
   const side = el("nav", { class: "side", "aria-label": "Sections" }, [
     el("div", { class: "side-top" }, [
-      el("div", { class: "brand" }, [el("span", { class: "brand-dot" }), el("span", { class: "brand-name", text: "Control room" })]),
+      el("div", { class: "brand" }, [brandMark(), el("span", { class: "brand-name", text: "Control room" })]),
       el("button", { class: "icon-btn rail-btn", type: "button", "aria-label": railOn ? "Expand sidebar" : "Collapse sidebar", title: "Collapse or expand the sidebar ( [ )", onClick: toggleRail }, [icon("panel")]),
     ]),
     el("button", { class: "search-btn", type: "button", "aria-label": "Search and jump", title: "Search and jump", onClick: () => openPalette() }, [icon("search"), el("span", { class: "search-text", text: "Search or jump to…" }), el("kbd", { text: isMac() ? "⌘K" : "Ctrl K" })]),
@@ -332,7 +337,7 @@ function route() {
 }
 
 function header(title, subtitle, actions) {
-  return [el("div", { class: "page-head" }, [el("div", { class: "page-title" }, [el("h1", { text: title }), el("p", { class: "sub", text: subtitle })]), actions && actions.length ? el("div", { class: "page-actions" }, actions) : null])];
+  return [el("div", { class: "page-head" }, [el("div", { class: "page-title" }, [groupOf(view) ? el("span", { class: "eyebrow", text: groupOf(view) }) : null, el("h1", { text: title }), el("p", { class: "sub", text: subtitle })]), actions && actions.length ? el("div", { class: "page-actions" }, actions) : null])];
 }
 const refreshButton = () => el("button", { class: "btn small", type: "button", onClick: () => route() }, [icon("refresh"), "Refresh"]);
 
@@ -405,10 +410,10 @@ async function viewOverview(main) {
         el("div", { class: "banner-meta" }, [el("span", { text: "Version " + data.version }), el("span", { text: data.deploy.env }), data.deploy.commit ? el("code", { text: data.deploy.commit }) : null, el("span", { text: "Updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })]),
       ]),
       el("div", { class: "grid" }, [
-        kpi("Registered users", data.users == null ? "–" : data.users.toLocaleString(), u ? `+${u.new7} this week, ${u.active7} active in 7 days` : "", u?.signups.slice(-14).map((d) => d.signups)),
-        kpi("New messages", data.inbox?.new == null ? "–" : String(data.inbox.new), data.inbox?.total != null ? `${data.inbox.total} in total` : "", m?.perDay.slice(-14).map((d) => d.messages)),
-        kpi("Football data today", pct == null ? "–" : pct + "%", f.ok ? `${f.used} of ${f.limit} requests used` : "Quota unavailable"),
-        kpi("Predictions, next 7 days", pr ? String(pr.upcomingTotal) : "–", pr ? "matches with a prediction" : "", pr?.upcoming.map((d) => d.predictions)),
+        kpi("Registered users", data.users == null ? "–" : data.users.toLocaleString(), u ? `+${u.new7} this week, ${u.active7} active in 7 days` : "", u?.signups.slice(-14).map((d) => d.signups), "users"),
+        kpi("New messages", data.inbox?.new == null ? "–" : String(data.inbox.new), data.inbox?.total != null ? `${data.inbox.total} in total` : "", m?.perDay.slice(-14).map((d) => d.messages), "mail", data.inbox?.new > 0 ? "warn" : ""),
+        kpi("Football data today", pct == null ? "–" : pct + "%", f.ok ? `${f.used} of ${f.limit} requests used` : "Quota unavailable", null, "pulse", pct >= 85 ? "bad" : pct >= 70 ? "warn" : "ok"),
+        kpi("Predictions, 7 days", pr ? String(pr.upcomingTotal) : "–", pr ? "matches with a prediction" : "", pr?.upcoming.map((d) => d.predictions), "target"),
       ]),
       el("div", { class: "split" }, [attention, el("div", { class: "card quota" }, [
         el("div", { class: "card-head" }, [el("h2", { text: "Football data quota" }), f.ok && f.plan ? el("span", { class: "chip", text: f.plan }) : null]),
@@ -1205,6 +1210,16 @@ function icon(name) {
   return svg;
 }
 
+// The Scoutwave mark: two waves over a pitch-red tile. Used by the sign-in page and the sidebar.
+function brandMark() {
+  const tile = el("span", { class: "brand-dot", "aria-hidden": "true" });
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor"); svg.setAttribute("stroke-width", "2.2"); svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round");
+  for (const [d, o] of [["M3 9.5c3-4.5 6-4.5 9 0s6 4.5 9 0", "1"], ["M3 15.5c3-4.5 6-4.5 9 0s6 4.5 9 0", ".55"]]) { const path = document.createElementNS(SVG_NS, "path"); path.setAttribute("d", d); path.setAttribute("opacity", o); svg.append(path); }
+  tile.append(svg);
+  return tile;
+}
+
 // A tiny trend line for a card (values oldest to newest).
 function sparkline(values) {
   const w = 120, h = 36, max = Math.max(1, ...values), step = values.length > 1 ? w / (values.length - 1) : w;
@@ -1218,9 +1233,9 @@ function sparkline(values) {
 }
 
 // A headline number with an optional trend line.
-function kpi(label, value, sub, trend) {
+function kpi(label, value, sub, trend, ic, tone = "") {
   return el("div", { class: "card kpi" }, [
-    el("div", { class: "kpi-top" }, [el("span", { class: "lbl", text: label })]),
+    el("div", { class: "kpi-top" }, [el("span", { class: "lbl", text: label }), ic ? el("span", { class: "kpi-ico " + tone, "aria-hidden": "true" }, [icon(ic)]) : null]),
     el("div", { class: "num", text: value }),
     sub ? el("div", { class: "kpi-sub", text: sub }) : null,
     trend && trend.length > 1 ? sparkline(trend) : null,

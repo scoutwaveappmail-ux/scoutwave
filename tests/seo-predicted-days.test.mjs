@@ -16,7 +16,7 @@ globalThis.fetch = async (url) => {
   return json([]);
 };
 const { renderPage } = await import("../api/_seoPages.js");
-const origin = "https://app.myscoutwave.com";
+const origin = "https://myscoutwave.com";
 
 await test("a coming day's predictions page lists the predicted matches and asks no football API", async () => {
   asked.length = 0; queries.length = 0;

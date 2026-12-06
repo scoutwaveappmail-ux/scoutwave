@@ -13,7 +13,7 @@ Flow: app -> `POST /api/checkout` (signed-in users only) -> Paystack's payment *
 ## Set up (use Paystack's test mode first)
 
 1. In Paystack > Settings > API Keys & Webhooks copy the **secret key** (`sk_test_...`) into `PAYSTACK_SECRET_KEY` (Vercel > Environment Variables). Never put it in the app code.
-2. Set the **Webhook URL** (test and live are separate fields) to `https://app.myscoutwave.com/api/paystack-webhook`. No events need selecting: the handler uses `charge.success` and `refund.processed` and ignores the rest.
+2. Set the **Webhook URL** (test and live are separate fields) to `https://myscoutwave.com/api/paystack-webhook`. No events need selecting: the handler uses `charge.success` and `refund.processed` and ignores the rest.
 3. Pick the currency: `PAYSTACK_CURRENCY` is one of `NGN` (default), `GHS`, `ZAR`, `KES`, `USD`, and it has to be enabled on your Paystack account (USD usually needs a request to Paystack).
 4. Set the prices, in whole currency units, as JSON in `PAYSTACK_PRICES`, for example in naira:
 
@@ -63,7 +63,7 @@ Needs the **Account Premium and coins** flag on (Admin > Remote config), as in `
 
    The prices shown in the app are fixed text in `PremiumScreen.js` and `CoinsScreen.js`: keep them equal to the prices in Polar.
 3. In Polar > Settings create an **Organization Access Token** (it must be allowed to create checkouts) and add it as `POLAR_ACCESS_TOKEN`.
-4. In Polar > Settings > Webhooks add the endpoint `https://app.myscoutwave.com/api/polar-webhook`, format **Raw**, subscribe to `order.paid` and `order.refunded`. Copy its secret into `POLAR_WEBHOOK_SECRET`.
+4. In Polar > Settings > Webhooks add the endpoint `https://myscoutwave.com/api/polar-webhook`, format **Raw**, subscribe to `order.paid` and `order.refunded`. Copy its secret into `POLAR_WEBHOOK_SECRET`.
 5. Add the six `POLAR_PRODUCT_*` ids in Vercel. For sandbox testing also set `POLAR_SERVER=sandbox` (sandbox has its own token, products and webhook). **Redeploy** after changing environment variables.
 6. Test: sign in, open Premium, pay with Polar's sandbox test card, and watch Admin > Users for the new end date. Then repeat with live credentials and remove `POLAR_SERVER`.
 

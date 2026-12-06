@@ -32,3 +32,17 @@ Do **not** add a new file to `api/` for a small endpoint. A handler that needs i
 
 ## If you move to Vercel Pro
 The limit goes away, but nothing here needs undoing: the structure works on any plan.
+
+
+## Moving to myscoutwave.com (from app.myscoutwave.com)
+
+The code has no domain baked in apart from the link previews in `index.html` (already `https://myscoutwave.com`) and the redirect in `vercel.json` that sends anyone using the old `app.` address to the same page on `myscoutwave.com`. Things to change outside the code, in this order:
+
+1. **Vercel > Domains:** add `myscoutwave.com` (and `www.myscoutwave.com`, set to redirect to the bare domain). Keep `app.myscoutwave.com` added until people have moved, so its redirect keeps working.
+2. **Environment variable:** `SITE_URL=https://myscoutwave.com`, then redeploy (canonical links, sitemap and link previews use it).
+3. **Supabase > Authentication > URL Configuration:** set **Site URL** to `https://myscoutwave.com` and add `https://myscoutwave.com/**` to **Redirect URLs** (keep the old one for a while). Sign-in, sign-up confirmation and password-reset emails send people to these addresses.
+4. **Google sign-in** (if on): in Google Cloud > Credentials add `https://myscoutwave.com` as an authorised JavaScript origin. The redirect URI stays the Supabase one.
+5. **Webhooks:** Paystack and Polar do not follow redirects reliably, so change them yourself: `https://myscoutwave.com/api/paystack-webhook` and `https://myscoutwave.com/api/polar-webhook`.
+6. **Outside scheduler** (cron-job.org or similar, if you use one): change the URL to `https://myscoutwave.com/api/cron?...`.
+7. **Search Console:** add the new domain, submit `https://myscoutwave.com/sitemap.xml`, and use "Change of address" if you had the old one verified.
+8. **Install and sign-in:** a home-screen install and a signed-in session belong to one address, so people on the old address sign in again on the new one and re-add it to the home screen. Local favourites and settings stay on the old address's storage.

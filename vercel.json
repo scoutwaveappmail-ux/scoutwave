@@ -2,6 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "redirects": [
     {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "app.myscoutwave.com" }],
+      "destination": "https://myscoutwave.com/:path*",
+      "permanent": true
+    },
+    {
       "source": "/:file(README.md|CHANGES.md|package.json|package-lock.json|vercel.json|.vercelignore)",
       "destination": "/",
       "permanent": false

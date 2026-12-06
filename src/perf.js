@@ -1,4 +1,4 @@
-// Low-end device support, in two tiers. It is automatic by default and can be forced on or off in Appearance.
+// Low-end device support, in two tiers. It is always automatic: decided from the phone itself, with no setting for it.
 //   tier 1 (about 2 GB of RAM, data saver, very slow connection): no backdrop blur, no animated theme
 //     weather, smaller caches, slower background refresh, long lists drawn in pieces.
 //   tier 2 (1 GB of RAM or less): everything in tier 1, plus: no animations at all, much smaller caches,
@@ -42,7 +42,7 @@ export const showPhotos = () => !isUltraLow();
 export const pollMs = (base) => (isUltraLow() ? base * 2 : isLowEnd() ? Math.round(base * 1.5) : base);
 
 function apply() {
-  const tier = tierFor(store.getState().perfMode);
+  const tier = tierFor("auto");
   if (tier > 0) document.documentElement.dataset.lowend = String(tier);
   else delete document.documentElement.dataset.lowend;
 }

@@ -53,7 +53,7 @@ await test("error text goes through the filter wherever a caught error is displa
   assert.deepEqual(raw, []);
 });
 await test("the site doesn't hand out its own docs, migrations, server code or setup files", () => {
-  const redirects = JSON.parse(read("vercel.json")).redirects || [];
+  const redirects = (JSON.parse(read("vercel.json")).redirects || []).filter((r) => !r.has); // host redirects (the old address) are not about files
   const covered = (url) => redirects.some((r) => new RegExp("^" + r.source.replace(/:file\(([^)]*)\)/, "($1)").replace(/:path\*/, ".*").replace(/\./g, "\\.").replace(/\\\.\*/g, ".*") + "$").test(url));
   for (const url of ["/README.md", "/CHANGES.md", "/package.json", "/vercel.json", "/docs/ADMIN.md", "/supabase/migrations/002_entitlements.sql", "/server/news.js", "/tests/errors.test.mjs", "/scripts/admin-setup.mjs"]) assert.ok(covered(url), url + " is still downloadable");
   for (const url of ["/", "/index.html", "/sw.js", "/manifest.webmanifest", "/src/App.js", "/icons/icon-192.png", "/mingt-t"]) assert.ok(!covered(url), url + " must stay public");

@@ -2404,19 +2404,26 @@ img.img-failed.venue-image,img.img-failed.stadium-image,img.img-failed.article-h
 .slip-chip{flex:0 0 auto;min-height:44px;padding:0 18px;border-radius:999px;background:var(--fill);font-size:15px;font-weight:600;color:var(--text-dim);white-space:nowrap}
 .slip-chip[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
 .slip-chips-note{font-size:14px;color:var(--text-muted);padding:10px 2px}
-.slip-odds-row{display:flex;align-items:center;justify-content:space-between}
+.slip-odds-row{display:flex;align-items:center;justify-content:center}
 .slip-bound{font-size:14px;color:var(--text-muted)}
 .slip-odds-value{padding:6px 18px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text);font-size:22px;font-weight:700}
 /* A drawn range slider: the native one shows no track in some Android browsers, leaving a lone dot. --pct (set by the
    script) colours the part of the track before the thumb. */
-.slip-range{-webkit-appearance:none;appearance:none;display:block;width:100%;height:32px;margin:0;padding:0;background:transparent;cursor:pointer;touch-action:pan-y;--pct:0%}
+.slip-slider{display:grid;gap:6px}
+.slip-bounds{display:flex;justify-content:space-between;padding:0 2px}
+.slip-odds-value,.slip-chance-value{min-width:84px;text-align:center;font-variant-numeric:tabular-nums}
+.slip-range{-webkit-appearance:none;appearance:none;display:block;box-sizing:border-box;width:100%;height:44px;margin:0;padding:0;border:0;border-radius:0;background:transparent;cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent;--pct:0%;--track:var(--separator,rgba(128,128,128,.35))}
 .slip-range:focus{outline:none}
-.slip-range:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:8px}
-.slip-range::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:linear-gradient(to right,var(--accent) var(--pct),var(--separator,#c7c7cc) var(--pct))}
-.slip-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:28px;height:28px;margin-top:-11px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.38),0 0 0 1px rgba(0,0,0,.1)}
-.slip-range::-moz-range-track{height:6px;border-radius:999px;background:var(--separator,#c7c7cc)}
-.slip-range::-moz-range-progress{height:6px;border-radius:999px;background:var(--accent)}
-.slip-range::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.38),0 0 0 1px rgba(0,0,0,.1)}
+.slip-range:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
+.slip-range::-webkit-slider-runnable-track{height:8px;border:0;border-radius:999px;background:linear-gradient(to right,var(--accent) var(--pct),var(--track) var(--pct))}
+.slip-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:30px;height:30px;margin-top:-11px;border:4px solid var(--accent);border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4);transition:transform .12s}
+.slip-range:active::-webkit-slider-thumb{transform:scale(1.15)}
+.slip-range::-moz-range-track{height:8px;border:0;border-radius:999px;background:var(--track)}
+.slip-range::-moz-range-progress{height:8px;border-radius:999px;background:var(--accent)}
+.slip-range::-moz-range-thumb{box-sizing:border-box;width:30px;height:30px;border:4px solid var(--accent);border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.slip-range:active::-moz-range-thumb{transform:scale(1.15)}
+.slip-range:disabled{opacity:.45;cursor:default}
+@media (prefers-reduced-motion:reduce){.slip-range::-webkit-slider-thumb{transition:none}}
 .slip-section{display:grid;gap:16px}
 .slip-section+.slip-section{padding-top:18px;border-top:1px solid var(--separator,rgba(128,128,128,.25))}
 .slip-section-title{margin:0;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}

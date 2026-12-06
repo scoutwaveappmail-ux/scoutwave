@@ -15,7 +15,7 @@ class El {
   appendChild(c) { this.children.push(c); return c; } append(...c) { c.forEach((x) => this.appendChild(x)); }
   replaceChildren(...c) { this.children = c; } remove() {} querySelector() { return null; }
 }
-const loc = { href: "https://app.myscoutwave.com/", origin: "https://app.myscoutwave.com", get pathname() { return new URL(this.href).pathname; }, get search() { return new URL(this.href).search; } };
+const loc = { href: "https://myscoutwave.com/", origin: "https://myscoutwave.com", get pathname() { return new URL(this.href).pathname; }, get search() { return new URL(this.href).search; } };
 globalThis.window = { location: loc, history: { pushState(_s, _t, u) { loc.href = new URL(u, loc.href).href; }, replaceState(_s, _t, u) { loc.href = new URL(u, loc.href).href; } }, matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener() {}, dispatchEvent() {}, setTimeout, clearTimeout, setInterval, clearInterval };
 globalThis.document = { body: new El("body"), hidden: false, documentElement: new El("html"), createElement: (t) => new El(t), createElementNS: (_n, t) => new El(t), createTextNode: (t) => ({ text: t }), addEventListener() {} };
 globalThis.Event = class { constructor(t) { this.type = t; } };
@@ -98,7 +98,7 @@ await test("shortcuts: the app icon offers four, each opening a real screen", ()
   initRouter();
   for (const s of manifest.shortcuts) {
     assert.ok(s.name && s.short_name.length <= 12 && s.url.startsWith("/") && s.icons?.[0]?.src, s.name);
-    loc.href = "https://app.myscoutwave.com" + s.url; window.history.pushState({}, "", s.url); navigate(s.url);
+    loc.href = "https://myscoutwave.com" + s.url; window.history.pushState({}, "", s.url); navigate(s.url);
     const st = store.getState(); assert.ok(st.tab === s.url.slice(1) || (s.url === "/livescores" && st.tab === "home"), s.url + " -> " + st.tab);
   }
 });
@@ -201,7 +201,7 @@ await test("rivalry: form (oldest first, finished only) and the derby names", ()
   assert.equal(riv.derbyName(529, 541), "El Cl\u00e1sico"); assert.equal(riv.derbyName(541, 529), "El Cl\u00e1sico"); assert.equal(riv.derbyName(33, 50), "Manchester derby"); assert.equal(riv.derbyName(49, 541), ""); assert.equal(riv.derbyName("x", 1), "");
 });
 await test("rivalry: /h2h/<team>-<team> opens the page; a half-written link doesn't", () => {
-  const go = (path) => { loc.href = "https://app.myscoutwave.com" + path; navigate(path); return store.getState(); };
+  const go = (path) => { loc.href = "https://myscoutwave.com" + path; navigate(path); return store.getState(); };
   assert.deepEqual(go("/h2h/49-33").openEntity, { type: "h2h", id: 49, vs: 33 });
   assert.equal(go("/h2h/49").openEntity?.type === "h2h", false); assert.equal(go("/h2h/x-y").openEntity?.type === "h2h", false);
   assert.deepEqual(go("/club/49").openEntity, { type: "club", id: 49 }); assert.equal(go("/diary").tab, "diary"); assert.equal(go("/hub").tab, "hub"); assert.equal(go("/recap").tab, "recap"); assert.equal(go("/my-club").tab, "my-club");

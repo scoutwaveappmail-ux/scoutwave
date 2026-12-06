@@ -1,3 +1,49 @@
+# Changes: Performance setting removed from Appearance (v0.47.1)
+
+- The **Performance** section (Automatic / Lighter mode / Full effects) is gone from Appearance.
+- Lighter mode still works, now always automatically: it is decided from the phone itself (low memory, data saver, slow connection) in `src/perf.js` and before first paint in `src/boot/theme-init.js`. A choice someone saved earlier is ignored, so nobody is stuck on a mode they can no longer change.
+
+---
+
+# Changes: admin panel redesign (v0.47.0)
+
+A visual redesign of the control room (`/mingt-t`). Every screen, action and security check works as before.
+- **Red now only means a problem.** The accent colour is blue (the old red accent clashed with the red used for errors, bans and maintenance mode). Surfaces are a deeper, cooler dark and a cleaner light, with larger radii and a clearer type scale.
+- **New brand mark** (two waves on a red tile) in the sidebar and on sign-in.
+- **Sign-in:** a split layout with a brand panel (what the control room is, the three protections) beside the form; on a phone it collapses to the form alone.
+- **Pages:** every page has a small section label above its title (Monitor, Audience, Product, Security). Sidebar groups are uppercase labels, the active item is a tinted pill.
+- **Overview:** the status banner is a hero tinted by the situation (green, amber, red); KPI cards carry an icon chip, larger numbers and a smoother trend line; the Football quota chip in the KPI turns amber or red as it fills.
+- **Tables:** uppercase column headings, tighter cells and compact row buttons so the action column no longer runs off the edge on a laptop.
+- No change to the server, the API or the Content-Security-Policy (still no inline styles).
+
+---
+
+# Changes: new address myscoutwave.com (v0.46.1)
+
+- Every `app.myscoutwave.com` reference is now `myscoutwave.com`: link previews and canonical link in `index.html`, the webhook and cron addresses in the docs, and the tests.
+- `vercel.json` sends the old `app.` address to the same page on `myscoutwave.com` (permanent redirect, any path).
+- `docs/DEPLOY.md` has a checklist for the parts outside the code: Vercel domain, `SITE_URL`, Supabase auth URLs, Google sign-in, payment webhooks, Search Console.
+
+---
+
+# Changes: Screens organised (v0.46.0)
+
+The same labelled-section layout as the slip generator, applied to the screens that were a flat run of cards:
+- **Notifications:** four labelled sections: This device (alerts when the app is closed), Match alerts, While you watch, Good to know (the notes, together at the bottom). Wording unchanged.
+- **Premium:** "What you get" and "Choose a plan" labels over the benefits and the two plans.
+- **Predictions tab:** the title said "Today's predictions" although the list now covers 3 days; it reads "Predictions", with a matching subtitle, and the three repeated "Predictions" labels are gone ("Next 3 days" over "Model picks").
+- Profile, Appearance and Coins already followed this layout and are unchanged.
+
+---
+
+# Changes: Slider retouch (v0.45.1)
+
+- **Root cause of the "lone dot" sliders:** a global reset (`input{appearance:none;background:transparent;...}`) stripped the native range input of its track. The sliders now draw their own: an 8px track filled up to the thumb, and a 30px thumb with an accent ring that grows slightly while dragged. Works in Chrome/Android, Safari and Firefox.
+- **Layout:** the chosen value sits in a centred pill, the slider under it, and the lowest and highest values under the two ends of the track (they used to float above, far from the slider). Touch area is 44px high.
+- Service worker cache bumped to v34 so installed copies pick the new styles up instead of showing the old sliders.
+
+---
+
 # Changes: Predicted matches (v0.45.0)
 
 The Premium predictions list was only "today's matches that haven't started, best 12", so it was often empty by evening. It is now a proper list (`src/components/PredictionFeed.js`):

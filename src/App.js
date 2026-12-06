@@ -151,7 +151,6 @@ const actions = {
   // applied immediately, and the Appearance screen needs to re-render so its
   // checkmark moves to the new choice.
   setTheme: (theme) => store.setState({ theme }),
-  setPerfMode: (perfMode) => store.setState({ perfMode }),
   // Any club, or null for the standard colours; kept on the account too. "No club" stops the club card for good.
   setClubTheme: (club) => {
     clubWelcomeOpen = false;
@@ -292,7 +291,7 @@ function App(state) {
   } else if (state.tab === "notifications") {
     content = lazyScreen("NotificationsScreen", () => import("./components/NotificationsScreen.js"), { prefs: state.notificationPrefs, onTogglePref: actions.toggleNotificationPref, onBack });
   } else if (state.tab === "appearance") {
-    content = lazyScreen("AppearanceScreen", () => import("./components/AppearanceScreen.js"), { current: state.theme, club: state.clubTheme, perfMode: state.perfMode, onPerfMode: actions.setPerfMode, fxActive: fxThemeById(activeFxTheme(state))?.name || "", onSelect: actions.setTheme, onSelectClub: actions.setClubTheme, onBack });
+    content = lazyScreen("AppearanceScreen", () => import("./components/AppearanceScreen.js"), { current: state.theme, club: state.clubTheme, fxActive: fxThemeById(activeFxTheme(state))?.name || "", onSelect: actions.setTheme, onSelectClub: actions.setClubTheme, onBack });
   } else if (state.tab === "themes") {
     content = lazyScreen("ThemesScreen", () => import("./components/ThemesScreen.js"), {
       coins: state.coins,
