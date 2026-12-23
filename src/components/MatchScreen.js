@@ -414,12 +414,14 @@ function renderSummary(fx) {
   ].filter(Boolean);
 
   const h2hSlot = h("div", { className: "h2h-loading" }, [SkeletonCards({ count: 1 })]);
+  const clips = isFinished(status.short) ? clipsCard(fx) : null;
   const root = h("section", { className: "match-panel real-match-panel" }, [
     h("div", { className: "card match-summary-card" }, [
       text("span", { className: "section-kicker" }, "Match status"),
       text("strong", { className: "match-summary-status" }, status.long || status.short || "Scheduled"),
       detailRows.length ? h("div", { className: "match-info-grid" }, detailRows) : null,
     ]),
+    clips,
     h("div", { className: "card match-summary-card" }, [
       text("span", { className: "section-kicker" }, "Head to head"),
       h2hSlot,
@@ -436,6 +438,25 @@ function renderSummary(fx) {
   return root;
 }
 
+// Video highlights: links out to the publisher. The card stays hidden unless some are found.
+function clipsCard(fx) {
+  const list = h("div", { className: "match-info-grid" });
+  const card = h("div", { className: "card match-summary-card" }, [text("span", { className: "section-kicker" }, "Video highlights"), list]);
+  card.hidden = true;
+  const home = fx.teams?.home?.name, away = fx.teams?.away?.name, date = String(fx.fixture?.date || "").slice(0, 10);
+  if (!home || !away || !date) return card;
+  fetch("/api/highlights?" + new URLSearchParams({ date, home, away }))
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      for (const clip of data?.clips || []) {
+        list.appendChild(h("a", { className: "secondary-button rivalry-link", href: clip.url, target: "_blank", rel: "noopener noreferrer" }, clip.title));
+      }
+      card.hidden = !list.childNodes.length;
+    })
+    .catch(() => {}); // optional extra: the page is complete without it
+  return card;
+}
+
 function statPill(label, value) {
   return h("div", { className: "h2h-pill" }, [text("span", {}, label), text("strong", { className: "mono" }, value)]);
 }
@@ -446,7 +467,7 @@ function renderH2H(rows, home, away) {
 
   const winsFor = (team) =>
     recent.filter((r) => (r.teams?.home?.id === team.id && r.teams.home.winner) || (r.teams?.away?.id === team.id && r.teams.away.winner)).length;
-  const draws = recent.filter((r) => r.goals?.home != null && r.goals.home === r.goals.away).length;
+  const draws = recent.filter((r) => r.goals?.home != null && r.goals.home === r.goals.away && !r.teams?.home?.winner && !r.teams?.away?.winner).length;
 
   return h("div", { className: "h2h-block" }, [
     h("div", { className: "h2h-summary" }, [

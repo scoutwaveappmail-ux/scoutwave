@@ -75,7 +75,7 @@ function readPersisted() {
       safe.unlockedThemes = [...new Set(parsed.unlockedThemes.filter((id) => COIN_THEME_IDS.includes(id)))];
     }
     if (parsed.fxTheme === null || FX_THEME_IDS.includes(parsed.fxTheme)) safe.fxTheme = parsed.fxTheme;
-    // perfMode is not restored: lighter mode is always decided automatically from the phone (see src/perf.js).
+    if (["auto", "on", "off"].includes(parsed.perfMode)) safe.perfMode = parsed.perfMode;
     // One of the four clubs (colours from our own table) or a searched club (every field checked); else standard colours.
     safe.clubTheme = clubSnapshot(clubFromSaved(parsed.clubTheme));
     if (Number.isFinite(parsed.clubPromptUntil) && parsed.clubPromptUntil >= 0) safe.clubPromptUntil = parsed.clubPromptUntil;
@@ -141,7 +141,6 @@ export const store = createStore({
   tab: "home",
   authUser: null,
   authMode: "login",
-  paymentInfo: null, // how checkout works right now (provider name, prices to show); filled by entitlements.js, never saved
   openFixtureId: null,
   matchTab: "summary",
   isVip: false,

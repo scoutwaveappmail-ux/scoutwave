@@ -1,11 +1,11 @@
 // Serverless proxy for API-Football. The key stays on the server.
-// Set SCOUTWAVE_FOOTBALL_API_KEY in Vercel -> Project Settings -> Environment
-// Variables (and in a local .env for `vercel dev`).
+// Set SCOUTWAVE_FOOTBALL_API_KEY in the Vercel project environment variables.
 
 import { recordUsage } from "./_usage.js";
 import { classifyError, recordServiceError } from "./_errors.js";
 import { breakerOpen, tripBreaker, usageGate } from "./_breaker.js";
 import { footballStatus } from "./_predict.js";
+import { providerSettings, providerOrder, SECONDARY } from "./_providers.js";
 
 const API_BASE = "https://v3.football.api-sports.io";
 
@@ -96,6 +96,15 @@ const MAX_PARAM_LENGTH = 120;
 const inflight = new Map(); // endpoint + query -> the provider request already under way on this instance
 
 // One provider request, turned into what we send back: { status, cache, body }.
+// A free plan refuses some parameters (Last, Next) every time. Remember that for a while, so screens that use them
+// don't spend the daily quota on answers that are already known.
+const refused = new Map(); // parameter -> retry after (ms)
+const REFUSAL_MS = 6 * 3600 * 1000;
+function noteRefusal(why) {
+  const named = why.kind === "plan" && String(why.text).match(/the (Last|Next) parameter/i);
+  if (named) refused.set(named[1].toLowerCase(), Date.now() + REFUSAL_MS);
+}
+
 async function ask(apiKey, endpoint, params, settled) {
   const response = await fetch(API_BASE + "/" + endpoint + (params.toString() ? "?" + params : ""), {
     headers: { "x-apisports-key": apiKey, Accept: "application/json" },
@@ -115,6 +124,7 @@ async function ask(apiKey, endpoint, params, settled) {
     // The provider's own words ("account suspended", "limit reached", ...) go to the admin panel only. The visitor
     // gets a generic message: nothing about our provider, plan or account leaves the server.
     const why = classifyError(data.errors, response.status);
+    noteRefusal(why);
     await recordServiceError("football", why.kind, endpoint, why.text, response.status);
     console.error("Football data provider refused a request:", why.kind);
     await tripBreaker(why.kind); // limit / suspended / key: stop asking for a while (shared between instances)
@@ -141,6 +151,30 @@ async function ask(apiKey, endpoint, params, settled) {
   return { status: 200, cache: "public, s-maxage=" + ttl + ", stale-while-revalidate=" + Math.min(ttl * 4, 7 * DAY), body: data?.response ?? [] };
 }
 
+// GOAL (api/_goalapi.js) and KickoffAPI (api/_kickoff.js) answer day and live lists when chosen as primary, or when
+// API-Football can't or is switched off. Their answers have API-Football's shape; X-Data-Source says where they came from.
+// -> the first answer from the given sources, or null. Reads the same whitelisted query the proxy uses.
+async function otherFor(req, ids, { allowEmpty = true } = {}) {
+  const raw = req.query?.endpoint;
+  const endpoint = String(Array.isArray(raw) ? raw[0] : raw || "").replace(/^\/+|\/+$/g, "");
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(req.query || {})) {
+    if (k === "endpoint" || k === "settled" || v == null || !ALLOWED_PARAMS.has(k)) continue;
+    for (const item of Array.isArray(v) ? v : [v]) params.append(k, String(item).slice(0, MAX_PARAM_LENGTH));
+  }
+  for (const id of ids) {
+    if (!SECONDARY[id]) continue;
+    try { const answer = await SECONDARY[id](endpoint, params, { allowEmpty }); if (answer) return answer; } catch { /* try the next one */ }
+  }
+  return null;
+}
+
+function sendOther(res, answer) {
+  res.setHeader("Cache-Control", answer.cache);
+  res.setHeader("X-Data-Source", answer.source);
+  return res.status(200).json(answer.body);
+}
+
 export default async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
@@ -148,9 +182,20 @@ export default async function handler(req, res) {
   }
 
   const apiKey = String(process.env.SCOUTWAVE_FOOTBALL_API_KEY || "").trim();
+  const order = providerOrder(await providerSettings());
+  const others = order.filter((id) => id !== "apifootball");
+  const mainOff = !order.includes("apifootball");
+  if (mainOff || !apiKey) { // API-Football is switched off or has no key: the others answer what they can
+    const early = await otherFor(req, others);
+    if (early) return sendOther(res, early);
+  }
+  if (mainOff) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(503).json({ error: "Football data is unavailable right now.", code: "FOOTBALL_API_PROVIDER_ERROR" });
+  }
   if (!apiKey) {
     console.error("Football data is not configured: the provider key is missing.");
-    await recordServiceError("football", "config", "-", "SCOUTWAVE_FOOTBALL_API_KEY is not set in Vercel", 503);
+    await recordServiceError("football", "config", "-", "SCOUTWAVE_FOOTBALL_API_KEY is not set in Supabase", 503);
     return res.status(503).json({ error: "Football data is unavailable right now.", code: "MISSING_FOOTBALL_API_KEY" });
   }
 
@@ -182,8 +227,21 @@ export default async function handler(req, res) {
   // while the provider is refusing us, don't make it. Answer at once and tell the app how long to wait.
   // Also look at today's usage first (free status call, remembered for 20 s): visitors, the prediction jobs and push
   // alerts share one quota, so this instance can't know from its own calls alone how much is left.
+  const ahead = order.slice(0, order.indexOf("apifootball")); // sources preferred over API-Football
+  if (ahead.length) { // an empty or failed answer is checked with API-Football
+    const first = await otherFor(req, ahead, { allowEmpty: false });
+    if (first) return sendOther(res, first);
+  }
+  if ([...params.keys()].some((name) => refused.get(name) > Date.now())) {
+    const rescue = await otherFor(req, others);
+    if (rescue) return sendOther(res, rescue);
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(502).json({ error: "Football data is unavailable right now.", code: "FOOTBALL_API_PROVIDER_ERROR" });
+  }
   const open = (await breakerOpen()) || (await usageGate(footballStatus, { floor: Math.max(0, Number(process.env.FOOTBALL_PROXY_FLOOR ?? 5) || 0) }));
   if (open) {
+    const rescue = await otherFor(req, others); // API-Football is refusing us: another source may still answer day and live lists
+    if (rescue) return sendOther(res, rescue);
     const limit = open.kind === "quota" || open.kind === "rate";
     res.setHeader("Retry-After", String(open.retryAfter));
     res.setHeader("Cache-Control", "no-store");
@@ -195,6 +253,10 @@ export default async function handler(req, res) {
     let job = inflight.get(key);
     if (!job) { job = ask(apiKey, endpoint, params, req.query?.settled === "1").finally(() => inflight.delete(key)); inflight.set(key, job); }
     const answer = await job;
+    if (answer.status === 429 || answer.status === 502) { // the provider just refused this request
+      const rescue = await otherFor(req, others);
+      if (rescue) return sendOther(res, rescue);
+    }
     if (answer.cache) res.setHeader("Cache-Control", answer.cache);
     if (answer.status === 429 || answer.status === 502) res.setHeader("Retry-After", "60");
     return res.status(answer.status).json(answer.body);

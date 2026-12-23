@@ -78,7 +78,7 @@ export async function listPredicted(days = 3) {
 
 export function predictFixture(fx) {
   const id = fx?.fixture?.id;
-  if (!id) return Promise.resolve(null);
+  if (!id || id >= 2_000_000_000) return Promise.resolve(null); // a match from the second data source has no stored prediction
   return fromServer(id).then((got) => {
     if (got?.full) return got.full;
     if (got?.locked) return { locked: true, fixtureId: id, ...got.locked };

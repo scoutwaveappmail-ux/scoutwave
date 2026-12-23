@@ -1,6 +1,6 @@
 import { h, text } from "./h.js";
 import { PageHeader } from "../components/PageHeader.js";
-import { skeletonFor } from "../components/Skeleton.js";
+import { skeletonFor } from "../components/SkeletonPresets.js";
 import { safeMessage, publicText } from "./errors.js";
 
 // Generic loading placeholder. Prefer skeletonFor("table" | "cards" | ...) so the

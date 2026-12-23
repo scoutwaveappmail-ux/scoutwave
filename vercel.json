@@ -2,12 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "redirects": [
     {
-      "source": "/:path*",
-      "has": [{ "type": "host", "value": "app.myscoutwave.com" }],
-      "destination": "https://myscoutwave.com/:path*",
-      "permanent": true
-    },
-    {
       "source": "/:file(README.md|CHANGES.md|package.json|package-lock.json|vercel.json|.vercelignore)",
       "destination": "/",
       "permanent": false
@@ -44,64 +38,16 @@
       "destination": "/mingt-t/index.html"
     },
     {
-      "source": "/api/config",
-      "destination": "/api/public?route=config"
+      "source": "/api/:route(config|accuracy|predictions|predicted|usage|placement-event|csp-report|feedback|push|news|highlights|mcp)",
+      "destination": "/api/public?route=:route"
     },
     {
-      "source": "/api/accuracy",
-      "destination": "/api/public?route=accuracy"
-    },
-    {
-      "source": "/api/predictions",
-      "destination": "/api/public?route=predictions"
-    },
-    {
-      "source": "/api/predicted",
-      "destination": "/api/public?route=predicted"
-    },
-    {
-      "source": "/api/usage",
-      "destination": "/api/public?route=usage"
-    },
-    {
-      "source": "/api/placement-event",
-      "destination": "/api/public?route=placement-event"
-    },
-    {
-      "source": "/api/csp-report",
-      "destination": "/api/public?route=csp-report"
-    },
-    {
-      "source": "/api/feedback",
-      "destination": "/api/public?route=feedback"
-    },
-    {
-      "source": "/api/push",
-      "destination": "/api/public?route=push"
-    },
-    {
-      "source": "/api/news",
-      "destination": "/api/public?route=news"
+      "source": "/api/:route(me|spend|checkout)",
+      "destination": "/api/account?route=:route"
     },
     {
       "source": "/mcp",
       "destination": "/api/public?route=mcp"
-    },
-    {
-      "source": "/api/mcp",
-      "destination": "/api/public?route=mcp"
-    },
-    {
-      "source": "/api/me",
-      "destination": "/api/account?route=me"
-    },
-    {
-      "source": "/api/spend",
-      "destination": "/api/account?route=spend"
-    },
-    {
-      "source": "/api/checkout",
-      "destination": "/api/account?route=checkout"
     },
     {
       "source": "/sitemap.xml",
@@ -178,11 +124,11 @@
       ]
     },
     {
-      "source": "/((?!mingt-t|ads/).*)",
+      "source": "/((?!mingt-t).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://js.paystack.co; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://formspree.io https://api.paystack.co https://checkout.paystack.com https://standard.paystack.co; worker-src 'self'; manifest-src 'self'; frame-src 'self' https://checkout.paystack.com https://standard.paystack.co; object-src 'none'; base-uri 'none'; form-action 'self' https://formspree.io; frame-ancestors 'none'; upgrade-insecure-requests; report-uri /api/csp-report"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://formspree.io; worker-src 'self'; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self' https://formspree.io; frame-ancestors 'none'; upgrade-insecure-requests; report-uri /api/csp-report"
         },
         {
           "key": "X-Frame-Options",
@@ -199,35 +145,6 @@
         {
           "key": "Cross-Origin-Opener-Policy",
           "value": "same-origin"
-        }
-      ]
-    },
-    {
-      "source": "/ads/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache"
-        },
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow"
-        },
-        {
-          "key": "X-Frame-Options",
-          "value": "SAMEORIGIN"
-        },
-        {
-          "key": "X-Content-Type-Options",
-          "value": "nosniff"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "strict-origin-when-cross-origin"
-        },
-        {
-          "key": "Content-Security-Policy",
-          "value": "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'unsafe-inline' https:; img-src https: data: blob:; font-src https: data:; media-src https: data: blob:; connect-src https:; frame-src https: data: blob:; object-src 'none'; base-uri 'none'; form-action https:; frame-ancestors 'self'; upgrade-insecure-requests"
         }
       ]
     },
@@ -266,6 +183,10 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
+        },
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
         }
       ]
     },
@@ -295,18 +216,94 @@
           "value": "public, max-age=300, stale-while-revalidate=86400"
         }
       ]
-    }
-  ],
-  "crons": [
-    {
-      "path": "/api/cron?task=grade",
-      "schedule": "30 4 * * *"
     },
     {
-      "path": "/api/cron?task=predict",
-      "schedule": "0 6 * * *"
+      "source": "/sitemap.xml",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "source": "/sitemap-:part(pages|leagues|clubs|days|matches|news).xml",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "source": "/feed.xml",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "source": "/llms.txt",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "source": "/robots.txt",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|google-inspectiontool|google-pagerenderer|storebot|adsbot-google|bingbot|bingpreview|duckduckbot|duckassistbot|slurp|baiduspider|yandex|applebot|facebookexternalhit|facebot|twitterbot|linkedinbot|whatsapp|telegrambot|slackbot|discordbot|pinterestbot|redditbot|mastodon|skypeuripreview|viber|embedly|iframely|vkshare|flipboard|tumblr|petalbot|semrushbot|ahrefsbot|gptbot|chatgpt-user|oai-searchbot|perplexitybot|claudebot|ccbot|amazonbot|bytespider).*"
+        }
+      ],
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/html; charset=utf-8"
+        },
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "source": "/:path((?!api/|src/|icons/|mingt-t)[^.]*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|google-inspectiontool|google-pagerenderer|storebot|adsbot-google|bingbot|bingpreview|duckduckbot|duckassistbot|slurp|baiduspider|yandex|applebot|facebookexternalhit|facebot|twitterbot|linkedinbot|whatsapp|telegrambot|slackbot|discordbot|pinterestbot|redditbot|mastodon|skypeuripreview|viber|embedly|iframely|vkshare|flipboard|tumblr|petalbot|semrushbot|ahrefsbot|gptbot|chatgpt-user|oai-searchbot|perplexitybot|claudebot|ccbot|amazonbot|bytespider).*"
+        }
+      ],
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/html; charset=utf-8"
+        },
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        }
+      ]
     }
   ],
+  "trailingSlash": false,
   "functions": {
     "api/cron.js": {
       "maxDuration": 60
@@ -314,6 +311,5 @@
     "api/mingt.js": {
       "maxDuration": 60
     }
-  },
-  "trailingSlash": false
+  }
 }

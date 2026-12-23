@@ -283,7 +283,8 @@ export async function runPush({ now = Date.now(), send } = {}) {
         events.push({ type: "full", fx, prev: r });
         toSave.push({ fixture_id: fx.id, live: false, status: fx.status, goals_home: fx.gh, goals_away: fx.ga, home_id: fx.homeId, away_id: fx.awayId, home_name: fx.home, away_name: fx.away, updated_at: new Date(now).toISOString() });
       } else if (now - new Date(r.updated_at).getTime() > 4 * 3600000) {
-        toSave.push({ ...r, live: false, updated_at: new Date(now).toISOString() }); // never came back: stop tracking, no alert
+        // Same columns as the other rows: the database refuses a bulk write whose rows differ.
+        toSave.push({ fixture_id: r.fixture_id, live: false, status: r.status, goals_home: r.goals_home, goals_away: r.goals_away, home_id: r.home_id, away_id: r.away_id, home_name: r.home_name, away_name: r.away_name, updated_at: new Date(now).toISOString() }); // never came back: stop tracking, no alert
       }
     }
   }

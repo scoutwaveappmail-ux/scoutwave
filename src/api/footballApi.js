@@ -291,7 +291,30 @@ async function request(endpoint, params) {
   }
 }
 
+// Matches from the other data sources (GOAL, KickoffAPI, Highlightly) have ids above this that API-Football doesn't know, so they are never sent
+// to it: a match is remembered from the list it came in, and its details are not offered.
+const GOAL_ID_BASE = 2_000_000_000;
+const goalSeen = new Map(); // id -> fixture
+const isGoalValue = (v) => (String(v).match(/\d+/g) || []).some((n) => Number(n) >= GOAL_ID_BASE); // also "id-id" values such as head to head
+function rememberGoal(rows) {
+  if (!Array.isArray(rows)) return;
+  for (const row of rows) if (["goal", "kickoff", "highlightly"].includes(row?.source) && row.fixture?.id) { goalSeen.delete(row.fixture.id); goalSeen.set(row.fixture.id, row); }
+  while (goalSeen.size > 600) goalSeen.delete(goalSeen.keys().next().value);
+}
+async function goalFixtureById(id) {
+  const known = goalSeen.get(Number(id));
+  if (!known) return [];
+  try { rememberGoal(await fetchFootballRaw("fixtures", { date: String(known.fixture.date).slice(0, 10) })); } catch { /* keep the old copy */ }
+  return [goalSeen.get(Number(id)) || known];
+}
 async function fetchFootball(endpoint, params = {}) {
+  const clean = cleanParams(params);
+  if (Object.values(clean).some(isGoalValue)) return endpoint === "fixtures" && clean.id ? goalFixtureById(clean.id) : [];
+  const data = await fetchFootballRaw(endpoint, params);
+  if (endpoint === "fixtures") rememberGoal(data);
+  return data;
+}
+async function fetchFootballRaw(endpoint, params = {}) {
   const clean = cleanParams(params);
   const key = keyOf(endpoint, clean);
 
@@ -417,12 +440,16 @@ export const getCurrentRound = (league, season) => fetchFootball("fixtures/round
 
 // The API accepts up to 20 ids per call, dash-separated.
 export async function getFixturesByIds(ids) {
-  const unique = [...new Set(ids)];
+  const all = [...new Set(ids)];
+  // Matches from the other sources are looked up one by one: mixed into a batch, they would blank the whole batch.
+  const unique = all.filter((id) => !isGoalValue(id));
+  const others = all.filter(isGoalValue).map((id) => fetchFootball("fixtures", { id }));
   const chunks = [];
   for (let i = 0; i < unique.length; i += 20) chunks.push(unique.slice(i, i + 20));
-  const results = await Promise.all(
-    chunks.map((chunk) => fetchFootball("fixtures", { ids: chunk.join("-") }))
-  );
+  const results = await Promise.all([
+    ...chunks.map((chunk) => fetchFootball("fixtures", { ids: chunk.join("-") })),
+    ...others,
+  ]);
   return results.flat();
 }
 

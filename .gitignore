@@ -5,3 +5,5 @@ node_modules
 !.env.example
 src/api/config.js
 .DS_Store
+supabase/.env
+supabase/.temp

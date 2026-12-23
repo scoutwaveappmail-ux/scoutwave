@@ -15,6 +15,7 @@ import { recordUsage } from "./_usage.js";
 import { classifyError, classifyText, recordServiceError } from "./_errors.js";
 import { q } from "./_query.js";
 import { leaguePriority } from "../src/predictions/tiers.js";
+import { apiFootballOn } from "./_providers.js";
 
 const BASE = "https://v3.football.api-sports.io";
 const FINISHED = "FT-AET-PEN";
@@ -119,6 +120,7 @@ async function footballFresh(budget, endpoint, params, source) {
   if (budget.spent >= budget.calls) return null; // out of budget: caller carries on with what it has
   // Visitors share the day's quota: if what is left has fallen to the floor, stop buying (free, no request needed).
   if (budget.floor != null && budget.dayLeft != null && budget.dayLeft <= budget.floor) { budget.stoppedForQuota = true; budget.lastError = { endpoint, kind: "quota", text: "kept free for the app" }; return null; }
+  if (!(await apiFootballOn())) { budget.lastError = { endpoint, kind: "other", text: "API-Football is switched off in the admin dashboard" }; return null; }
   budget.spent++;
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null)).toString();
   const note = (kind, text) => {

@@ -10,6 +10,9 @@ import { APP_VERSION } from "../src/config.js";
 import { runPredict, runGrade } from "./_predict.js";
 import { adminReport, importForebet } from "./_report.js";
 import { pushConfigured } from "./_push.js";
+import { goalConfigured, goalMode } from "./_goalapi.js";
+import { kickoffConfigured } from "./_kickoff.js";
+import { highlightlyConfigured } from "./_highlightly.js";
 import { classifyError, KIND_LABELS } from "./_errors.js";
 import { insightsReport, searchUsers, exportUsers, broadcastPreview, broadcastSend, purgeCache, markAllRead, listPredictions } from "./_insights.js";
 import { renderPage } from "./_seoPages.js";
@@ -70,12 +73,17 @@ async function overview() {
   const seoOk = env("SITE_URL").startsWith("https://");
   const [football, config, newMessages, totalMessages, users, accountsTable, predictionsTable, pushRows, adminSecReady, recentErrors] = settled.map((s) => (s.status === "fulfilled" ? s.value : null));
   const supabaseOk = settled[1].status === "fulfilled" && supabaseConfigured();
+  const sources = config?.providers || DEFAULT_CONFIG.providers;
+  const off = "Switched off in Remote config";
   const flag = (name) => !!env(name);
   return {
     version: APP_VERSION,
-    deploy: { env: env("VERCEL_ENV") || "local", region: env("VERCEL_REGION") || "", commit: env("VERCEL_GIT_COMMIT_SHA").slice(0, 7) },
+    deploy: { env: env("VERCEL_ENV") || (env("SB_REGION") || env("DENO_DEPLOYMENT_ID") ? "supabase" : "local"), region: env("VERCEL_REGION") || env("SB_REGION"), commit: env("VERCEL_GIT_COMMIT_SHA").slice(0, 7) },
     health: [
-      { id: "football", label: "Football data API", ok: !!football?.ok, detail: football?.configured === false ? "SCOUTWAVE_FOOTBALL_API_KEY is not set" : football?.ok ? `${football.plan || "plan"} · ${football.used ?? "?"}/${football.limit ?? "?"} requests today` : football?.problem || football?.error || "No answer" },
+      { id: "football", label: "Football data API", ok: sources.apifootball === false || !!football?.ok, detail: sources.apifootball === false ? off : football?.configured === false ? "SCOUTWAVE_FOOTBALL_API_KEY is not set" : football?.ok ? `${football.plan || "plan"} · ${football.used ?? "?"}/${football.limit ?? "?"} requests today` : football?.problem || football?.error || "No answer" },
+      { id: "goal", label: "GOAL API (second football source)", ok: true, optional: true, detail: sources.goal === false ? off : goalMode() === "off" ? "Turned off (GOAL_API_MODE=off)" : flag("GOAL_API_KEY") ? "GOAL_API_KEY is set, mode: " + goalMode() : "Optional: GOAL_API_KEY is not set" },
+      { id: "kickoff", label: "KickoffAPI (third football source)", ok: true, optional: true, detail: sources.kickoff === false ? off : kickoffConfigured() ? "KICKOFF_API_KEY is set" + (sources.primary === "kickoff" ? " · primary" : " · backup") : "Optional: KICKOFF_API_KEY is not set" },
+      { id: "highlightly", label: "Highlightly (fourth football source + video clips)", ok: true, optional: true, detail: sources.highlightly === false ? off : highlightlyConfigured() ? "HIGHLIGHTLY_API_KEY is set" + (sources.primary === "highlightly" ? " · primary" : " · backup") : "Optional: HIGHLIGHTLY_API_KEY is not set" },
       { id: "news", label: "News API", ok: flag("NEWS_ACCESS"), detail: flag("NEWS_ACCESS") ? "NEWS_ACCESS is set" : "NEWS_ACCESS is not set" },
       { id: "storage", label: "Database (Supabase)", ok: supabaseOk, detail: !supabaseConfigured() ? "SUPABASE_SERVICE_ROLE_KEY is not set" : supabaseOk ? "Reachable" : "Could not read app_config (did you run supabase/migrations/001_admin.sql?)" },
       { id: "accounts", label: "Account Premium & coins table", ok: accountsTable === true, detail: accountsTable === true ? "Ready" : "Run supabase/migrations/002_entitlements.sql (needed for Premium and coins on accounts)" },
@@ -123,7 +131,7 @@ async function setConfig(input, actor, ip) {
 async function listMessages({ status, q: search, offset = 0, limit = 30 }) {
   const lim = Math.min(Math.max(parseInt(limit, 10) || 30, 1), 100), off = Math.min(Math.max(parseInt(offset, 10) || 0, 0), 1000000);
   let path = `/rest/v1/support_messages?select=*&order=created_at.desc`;
-  if (["new", "read", "resolved"].includes(status)) path += `&status=eq.${q.word(status)}`;
+  if (["new", "read", "resolved"].includes(status)) path += `&status=eq.${Q.word(status)}`;
   const term = Q.like(search);
   if (term) path += `&or=(message.ilike.${term},email.ilike.${term},name.ilike.${term})`;
   const res = await sb(path, { raw: true, headers: { Prefer: "count=exact", Range: `${off}-${off + lim - 1}`, "Range-Unit": "items" } });

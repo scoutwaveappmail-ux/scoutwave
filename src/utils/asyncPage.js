@@ -1,6 +1,6 @@
 import { h, text } from "./h.js";
 import { PageHeader } from "../components/PageHeader.js";
-import { skeletonFor } from "../components/Skeleton.js";
+import { skeletonFor } from "../components/SkeletonPresets.js";
 import { safeMessage } from "./errors.js";
 
 export function createAsyncPage({ title, onBack, fetchData, renderBody, notFoundMessage = "Not found.", action = null }) {

@@ -151,6 +151,7 @@ const actions = {
   // applied immediately, and the Appearance screen needs to re-render so its
   // checkmark moves to the new choice.
   setTheme: (theme) => store.setState({ theme }),
+  setPerfMode: (perfMode) => store.setState({ perfMode }),
   // Any club, or null for the standard colours; kept on the account too. "No club" stops the club card for good.
   setClubTheme: (club) => {
     clubWelcomeOpen = false;
@@ -291,7 +292,7 @@ function App(state) {
   } else if (state.tab === "notifications") {
     content = lazyScreen("NotificationsScreen", () => import("./components/NotificationsScreen.js"), { prefs: state.notificationPrefs, onTogglePref: actions.toggleNotificationPref, onBack });
   } else if (state.tab === "appearance") {
-    content = lazyScreen("AppearanceScreen", () => import("./components/AppearanceScreen.js"), { current: state.theme, club: state.clubTheme, fxActive: fxThemeById(activeFxTheme(state))?.name || "", onSelect: actions.setTheme, onSelectClub: actions.setClubTheme, onBack });
+    content = lazyScreen("AppearanceScreen", () => import("./components/AppearanceScreen.js"), { current: state.theme, club: state.clubTheme, perfMode: state.perfMode, onPerfMode: actions.setPerfMode, fxActive: fxThemeById(activeFxTheme(state))?.name || "", onSelect: actions.setTheme, onSelectClub: actions.setClubTheme, onBack });
   } else if (state.tab === "themes") {
     content = lazyScreen("ThemesScreen", () => import("./components/ThemesScreen.js"), {
       coins: state.coins,
@@ -305,9 +306,9 @@ function App(state) {
       onBack,
     });
   } else if (state.tab === "premium") {
-    content = lazyScreen("PremiumScreen", () => import("./components/PremiumScreen.js"), { isVip: state.isVip, live: serverMode(), payment: state.paymentInfo, onSubscribe: actions.subscribe, onOpenThemes: () => actions.goTo("themes"), onBack });
+    content = lazyScreen("PremiumScreen", () => import("./components/PremiumScreen.js"), { isVip: state.isVip, live: serverMode(), onSubscribe: actions.subscribe, onOpenThemes: () => actions.goTo("themes"), onBack });
   } else if (state.tab === "coins") {
-    content = lazyScreen("CoinsScreen", () => import("./components/CoinsScreen.js"), { coins: state.coins, live: serverMode(), payment: state.paymentInfo, onBuy: actions.buyCoins, onBack });
+    content = lazyScreen("CoinsScreen", () => import("./components/CoinsScreen.js"), { coins: state.coins, live: serverMode(), onBuy: actions.buyCoins, onBack });
   } else {
     content = lazyScreen("ProfileScreen", () => import("./components/ProfileScreen.js"), {
       isVip: state.isVip,
@@ -379,11 +380,6 @@ function render() {
     lastRenderError = null;
     window.__scoutwaveBooted = true;
     syncNavBars();
-    // Tall ads beside the column (wide screens only), kept outside #root so a re-render never reloads them. Not on sign-in, Premium, coins or the club welcome.
-    if (window.matchMedia?.("(min-width:1360px)").matches) {
-      const quiet = state.tab === "auth" || state.tab === "premium" || state.tab === "coins" || clubWelcomeOpen;
-      import("./components/AdSlot.js").then((m) => m.syncAdRails(quiet)).catch(() => {}); // loaded only where there is room for them
-    }
     applyRouteSeo(); // URL-derived defaults; match and league pages refine this once loaded
     // Forms get a soft refresh (caches only) so a pull never wipes typed text.
     setRefreshHandler(NO_REFRESH_TABS.has(state.tab) ? () => {} : () => render());

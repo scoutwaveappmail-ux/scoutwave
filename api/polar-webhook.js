@@ -71,7 +71,13 @@ async function handleRefunded(order) {
     body: { refunded_at: new Date().toISOString() },
   });
   if (!Array.isArray(done) || !done[0]) return "already refunded";
-  await reversePurchase(event.user_id, { days: event.grant_days, coins: event.grant_coins, reason: `refund:${order.id}` });
+  try {
+    await reversePurchase(event.user_id, { days: event.grant_days, coins: event.grant_coins, reason: `refund:${order.id}` });
+  } catch (error) {
+    // Un-mark the refund so Polar's retry takes the purchase back.
+    await sb(`/rest/v1/payment_events?order_id=eq.${q.text(order.id)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { refunded_at: null } }).catch(() => {});
+    throw error;
+  }
   return `reversed ${event.item}`;
 }
 

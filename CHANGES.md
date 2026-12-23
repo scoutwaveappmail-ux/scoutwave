@@ -1,94 +1,63 @@
-# Changes: Adsterra ads (v0.48.0)
+# Changes — backend and environment variables on Vercel
+- The backend runs on Vercel again, as serverless functions (`api/`, `server/`), and **every environment variable lives in Vercel**. The Supabase Edge Function (`supabase/functions`), its build script and the `deploy:functions` scripts are removed; nothing needs deploying to Supabase any more.
+- `vercel.json` rewrites the short addresses (`/api/config`, `/api/me`, `/mcp`, `/sitemap.xml`, crawler pages) to the entry points `api/public.js`, `api/account.js` and `api/seo.js`; `api/cron.js` and `api/mingt.js` get a 60 s limit. `.vercelignore` no longer hides `api/` and `server/`.
+- **You must add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in Vercel**: Supabase used to provide them automatically. They are in `.env.example` now.
+- `supabase/cron.sql` calls `https://app.myscoutwave.com/api/cron` (change it if your domain differs). Re-run it in the Supabase SQL editor to repoint the jobs, and keep `cron_secret` in Vault equal to `CRON_SECRET` in Vercel.
+- Tests: the deploy test now checks the function count, the rewrites and the ignore rules; the Edge Function test is gone. Docs and `.env.example` updated.
 
-- **Six Adsterra units** are in: 320x50, 468x60 and 728x90 banners (the one that fits the screen is picked), a 300x250 box, and 160x300 and 160x600 towers beside the app column on wide screens (1360px and up).
-- **Where they show:** one banner after the third competition on Games; a box after the fourth story in News; a banner and a box in each article. A house promotion set in the admin (Placements) still takes that space first. Towers sit in the side gutters and are hidden on sign-in, Premium and coins.
-- **Premium members never see ads**, and a new **Ads** switch (Remote config > Flags) hides all of them at once.
-- **Isolated:** every ad runs in a sandboxed frame (`/ads/frame.html`, `ads/frame.js`) with no access to the app's storage or session and no way to navigate the app. The frame only accepts the six keys it lists. Only `/ads/*` gets the relaxed policy (`vercel.json`); the app's own policy is unchanged apart from `frame-src 'self'`.
-- The service worker never caches the ad frame. The privacy policy now names the ad network. Ad code loads on demand, so the startup budget is unchanged.
-- New test: `tests/ads.test.mjs`.
+# Changes — leaner setup
+- `.env.example` now lists only what you need to start (4 required + 3 admin, plus optional push and payments). The ~60 optional tuning variables moved to `docs/ENV_ADVANCED.md`; their defaults are unchanged.
+- The optional extra football sources (GOAL, KickoffAPI, Highlightly) are listed in `.env.example` again, commented out.
+- Added `supabase/migrations/008_error_events.sql` (this table existed in production but was missing from the repo) and made `supabase/all_migrations.sql` include it.
 
----
+# Changes — 0.44.0 – backend on Supabase, fixes
+- The backend runs as one Supabase Edge Function; all environment variables are Supabase secrets; jobs run from `supabase/cron.sql`.
+- Fixed: a request the free football plan always refuses (Last/Next) was sent to the provider on every visit, using up the daily quota.
+- Startup code is back under its size budget (on-demand loading layouts moved to `components/SkeletonPresets.js`).
+- `npm test` runs `tests/run.mjs`; removed the obsolete Vercel function clean-up script and updated the docs.
 
-# Changes: Performance setting removed from Appearance (v0.47.1)
+# Changes — bug fixes
 
-- The **Performance** section (Automatic / Lighter mode / Full effects) is gone from Appearance.
-- Lighter mode still works, now always automatically: it is decided from the phone itself (low memory, data saver, slow connection) in `src/perf.js` and before first paint in `src/boot/theme-init.js`. A choice someone saved earlier is ignored, so nobody is stuck on a mode they can no longer change.
-
----
-
-# Changes: admin panel redesign (v0.47.0)
-
-A visual redesign of the control room (`/mingt-t`). Every screen, action and security check works as before.
-- **Red now only means a problem.** The accent colour is blue (the old red accent clashed with the red used for errors, bans and maintenance mode). Surfaces are a deeper, cooler dark and a cleaner light, with larger radii and a clearer type scale.
-- **New brand mark** (two waves on a red tile) in the sidebar and on sign-in.
-- **Sign-in:** a split layout with a brand panel (what the control room is, the three protections) beside the form; on a phone it collapses to the form alone.
-- **Pages:** every page has a small section label above its title (Monitor, Audience, Product, Security). Sidebar groups are uppercase labels, the active item is a tinted pill.
-- **Overview:** the status banner is a hero tinted by the situation (green, amber, red); KPI cards carry an icon chip, larger numbers and a smoother trend line; the Football quota chip in the KPI turns amber or red as it fills.
-- **Tables:** uppercase column headings, tighter cells and compact row buttons so the action column no longer runs off the edge on a laptop.
-- No change to the server, the API or the Content-Security-Policy (still no inline styles).
-
----
-
-# Changes: new address myscoutwave.com (v0.46.1)
-
-- Every `app.myscoutwave.com` reference is now `myscoutwave.com`: link previews and canonical link in `index.html`, the webhook and cron addresses in the docs, and the tests.
-- `vercel.json` sends the old `app.` address to the same page on `myscoutwave.com` (permanent redirect, any path).
-- `docs/DEPLOY.md` has a checklist for the parts outside the code: Vercel domain, `SITE_URL`, Supabase auth URLs, Google sign-in, payment webhooks, Search Console.
+- Favourites and the live card: starring one match from a backup source hid all the other starred matches in its batch.
+- Home: if nothing was live when the list loaded, matches that kicked off later never updated.
+- Head to head: a penalty shoot-out was counted as both a win and a draw.
+- Admin: filtering support messages by status crashed (`q` instead of `Q` in `api/mingt.js`).
+- Push alerts: one stale tracked match could make the whole state write fail, so no alerts were sent.
+- Refunds: if taking back coins/Premium failed, the retry treated it as done.
+- Highlightly: repeat lookups no longer spend the daily allowance twice.
+- Server errors from KickoffAPI/Highlightly were recorded under an unknown error type.
 
 ---
 
-# Changes: Screens organised (v0.46.0)
+# Changes — Highlightly (highlightly.net)
 
-The same labelled-section layout as the slip generator, applied to the screens that were a flat run of cards:
-- **Notifications:** four labelled sections: This device (alerts when the app is closed), Match alerts, While you watch, Good to know (the notes, together at the bottom). Wording unchanged.
-- **Premium:** "What you get" and "Choose a plan" labels over the benefits and the two plans.
-- **Predictions tab:** the title said "Today's predictions" although the list now covers 3 days; it reads "Predictions", with a matching subtitle, and the three repeated "Predictions" labels are gone ("Next 3 days" over "Model picks").
-- Profile, Appearance and Coins already followed this layout and are unchanged.
+- `api/_highlightly.js`: fourth source for day and live lists, and video highlight search (`server/highlights.js`, `/api/highlights`).
+- Finished matches show "Video highlights" links on the Summary tab. Admin can switch the source off.
+- Needs `HIGHLIGHTLY_API_KEY`. See `docs/HIGHLIGHTLY.md`. Built from their docs; not yet run against the live service.
 
 ---
 
-# Changes: Slider retouch (v0.45.1)
+# Changes — KickoffAPI as a third football data source
 
-- **Root cause of the "lone dot" sliders:** a global reset (`input{appearance:none;background:transparent;...}`) stripped the native range input of its track. The sliders now draw their own: an 8px track filled up to the thumb, and a 30px thumb with an accent ring that grows slightly while dragged. Works in Chrome/Android, Safari and Firefox.
-- **Layout:** the chosen value sits in a centred pill, the slider under it, and the lowest and highest values under the two ends of the track (they used to float above, far from the slider). Touch area is 44px high.
-- Service worker cache bumped to v34 so installed copies pick the new styles up instead of showing the old sliders.
+- `api/_kickoff.js`: KickoffAPI v2 client for day and live lists. `api/_providers.js`: which sources are on, and their order.
+- Admin > Remote config > Football data sources: switch API-Football, GOAL and KickoffAPI on or off and pick the primary.
+- Needs `KICKOFF_API_KEY`. See `docs/KICKOFF_API.md`.
 
----
+# Changes — GOAL API as a second football data source
 
-# Changes: Predicted matches (v0.45.0)
+Research: GOAL API (goal-api.com) is a REST service at `https://api.goal-api.com/v1`, authenticated with `Authorization: Bearer <key>`,
+answering `{ success, data, pagination }`, with `X-RateLimit-*` headers, a 429 with `Retry-After`, pages of up to 100 (`limit`/`offset`), a
+free plan of 1,000 requests a day (Pro 10,000, per its listings). Fixtures by date and live are documented; its row shapes are not typed
+in the official SDKs ("provider-shaped"), and its ids are strings in its own id space.
 
-The Premium predictions list was only "today's matches that haven't started, best 12", so it was often empty by evening. It is now a proper list (`src/components/PredictionFeed.js`):
-- **Day tabs:** Today, Tomorrow, Later, each with its match count. It opens on the first day that has matches. All three come from one request for the next 3 days, so switching is instant.
-- **League filter** (shown when a day has more than one league), busiest league first.
-- **Order:** Top picks (the model's own ranking) or Kick-off.
-- **Show more** instead of a hard cap of 12, with how many are left.
-- **Empty days** offer the next day that has matches. A failed load has a **Try again** button.
-- Matches that have started are never listed or counted. The model, the picks and who may see them are unchanged.
-- New `tests/prediction-feed.test.mjs`.
-
----
-
-# Changes: Slip Generator fixes (v0.44.1)
-
-- **Slider bug fixed.** The two sliders (minimum odds, minimum chance) showed only a lone dot, with no track, on some Android browsers. They are now drawn by the app's own styles: a visible track, a filled part up to the thumb, and a larger thumb that's easy to grab.
-- **Minimum odds per match now goes up to 100** (was 3.50). A straight line from 1.10 to 100 would squeeze every useful value into the first few pixels, so the slider speeds up as it goes: steps of 0.05 up to 3.5, 0.1 up to 10, 0.5 up to 30, then whole numbers. The middle of the slider is still an everyday value. Saved settings carry over. **Target odds** also offers "About 100".
-- **Page organised** into three labelled sections (The slip, The matches, The bets), with Advanced below. Bet types now wrap instead of being cut off at the screen edge. Each slider sits with its own label, range and a one-line hint.
-- New tests in `tests/slip.test.mjs` for the slider mapping.
-
----
-
-# Changes: Paystack payments (v0.44.0)
-
-**Premium and coins can now be bought with Paystack** (`docs/PAYMENTS.md`). Polar still works; Paystack is used when `PAYSTACK_SECRET_KEY` is set, or force either with `PAYMENT_PROVIDER`.
-- `api/_paystack.js`: server-side prices (`PAYSTACK_PRICES`, `PAYSTACK_CURRENCY`), starting a payment, looking one up, signature check (HMAC-SHA512), granting once, refunds.
-- `api/paystack-webhook.js`: new function (9 of the 12 the free plan allows). Handles `charge.success` (re-checked with Paystack before granting) and `refund.processed` (full refunds only; partial refunds are logged for a human).
-- `server/checkout.js`: picks the provider; `GET` returns the prices to show; `POST {reference}` confirms a payment as the buyer comes back, so Premium and coins appear without waiting for the webhook. Only the person who paid can confirm.
-- The Premium and Coins screens show the prices the server will actually charge (so a naira or cedi price never disagrees with the charge) and name the provider. Loaded on demand (`src/paymentInfo.js`), so startup stays inside its size budget.
-- Reuses `payment_events` for once-only grants: **no new migration**. Ledger entries carry the actor `paystack`.
-- Privacy policy and Terms name Paystack alongside Polar.
-- New `tests/paystack.test.mjs` (16 cases: prices, signatures, under-payment, wrong currency, replays, forged webhooks, failed grants, strangers confirming, refunds). `tests/deploy.test.mjs` now guards the new function and its raw-body setting.
-
-**Paystack opens in a window, not a redirect.** `src/paystackPopup.js` (loaded on demand) loads Paystack's InlineJS and opens the payment on top of the app; on success it confirms the payment and refreshes Premium/coins. The server now also returns the payment's access code. If the window can't load, the app falls back to the hosted page. The page policy (`vercel.json`) allows exactly `js.paystack.co` for scripts, `checkout.paystack.com` / `standard.paystack.co` for frames and `api.paystack.co` for connections; `tests/security.test.mjs` pins it.
+- **`api/_goalapi.js`**: the client (Bearer key, envelope, paging, 6 s timeout, stops before the allowance runs out and after a 429 or a rejected key) and `goalServes()`.
+- **`api/_goalMap.js`**: turns a GOAL fixture into an API-Football one, so no screen changed. Kick-off, ids, league and crests are looked up under several field names because GOAL doesn't publish them. GOAL ids become numbers above 2,000,000,000, so they can never be mistaken for an API-Football id (no stored prediction can attach to the wrong match).
+- **`api/football.js`**: `GOAL_API_MODE=fallback` (default) uses GOAL only when API-Football has no key, is blocked (limit reached, suspended) or just refused the request; `first` asks GOAL first for day and live lists and API-Football when GOAL has nothing; `off` never. Only `fixtures?date=` and `fixtures?live=all` are served by GOAL; anything else answers exactly as before.
+- **App**: a match that came from GOAL opens from its list, and its id is never sent to API-Football (no lineups, events, statistics, head to head, or prediction for it); `src/api/footballApi.js`, `src/predictions/engine.js`.
+- **`scripts/goal-probe.mjs`**: run it with your key to see a real row and which fields the app found. **Admin > Overview** has a GOAL API line.
+- Tests: `goalapi` (client, mapping, proxy modes, failure and key-safety cases) and `goalapi-client`. Docs: `docs/GOAL_API.md`, `docs/SETUP.md`, `.env.example`.
+- **Re-checked against GOAL's official endpoint reference** (paths, envelope, errors, rate-limit headers, match clock): all as built. One fix from it: a `402 PLAN_UPGRADE_REQUIRED` now stops only that kind of request (six hours), not all of GOAL. The probe also reads GOAL's free public status and, with `--all`, samples the other endpoints.
+- **Not verified against the live service** (no key here): the field names above. Run the probe before relying on it.
 
 ---
 

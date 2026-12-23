@@ -162,12 +162,12 @@ export async function adminSet(userId, { vip, days, permanent, coinsDelta, reaso
 export const hasStorage = () => !!env("SUPABASE_SERVICE_ROLE_KEY");
 
 // ---------------------------------------------------------------------------
-// Payments (called only after the provider is confirmed: a signed Polar or Paystack webhook, or a direct Paystack lookup)
+// Payments (called only by the Polar webhook, after the signature is verified)
 // ---------------------------------------------------------------------------
 
 // Add paid Premium days and/or coins. Days extend from whichever is later: now or the current end date.
 // A permanent (no end date) Premium stays permanent.
-export async function grantPurchase(userId, { days = 0, coins = 0, reason }, actor = "polar") {
+export async function grantPurchase(userId, { days = 0, coins = 0, reason }) {
   return mutate(userId, (row) => {
     const patch = {};
     let ledger;
@@ -184,11 +184,11 @@ export async function grantPurchase(userId, { days = 0, coins = 0, reason }, act
       }
     }
     return { patch, ledger };
-  }, actor);
+  }, "polar");
 }
 
 // A refund takes the purchase back: coins down to zero at most, Premium days off the end date.
-export async function reversePurchase(userId, { days = 0, coins = 0, reason }, actor = "polar") {
+export async function reversePurchase(userId, { days = 0, coins = 0, reason }) {
   return mutate(userId, (row) => {
     const patch = {};
     let ledger;
@@ -202,5 +202,5 @@ export async function reversePurchase(userId, { days = 0, coins = 0, reason }, a
       else patch.vip_until = new Date(end).toISOString();
     }
     return { patch, ledger };
-  }, actor);
+  }, "polar");
 }

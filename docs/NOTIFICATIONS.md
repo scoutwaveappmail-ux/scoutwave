@@ -24,11 +24,11 @@ On **iPhone and iPad** web push only works after the person adds Scoutwave to th
 
 ## Set up
 1. Run `supabase/migrations/005_usage_and_push.sql` in the Supabase SQL editor (also creates the usage tables).
-2. `node scripts/generate-vapid.mjs` prints the three values. Add them in Vercel as `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (use a real `mailto:` address) and redeploy. **Never change the keys later**: every signed-up device would stop receiving alerts.
+2. `node scripts/generate-vapid.mjs` prints the three values. Add them to the Vercel environment variables as `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (use a real `mailto:` address) and redeploy. **Never change the keys later**: every signed-up device would stop receiving alerts.
 3. `CRON_SECRET` must already be set (the prediction jobs use it too).
 4. **Schedule the alert job every minute.** This is the one part that depends on your hosting plan:
-   - **Vercel Pro:** add `{ "path": "/api/cron?task=push", "schedule": "* * * * *" }` to `crons` in `vercel.json`. It is not included by default because Vercel's Hobby plan rejects the whole deployment if a cron runs more than once a day.
-   - **Any plan, free:** use an outside scheduler such as cron-job.org to request `https://myscoutwave.com/api/cron?task=push` every minute with the header `Authorization: Bearer <your CRON_SECRET>`.
+   - **Supabase:** uncomment the `scoutwave-push` line in `supabase/cron.sql`.
+   - **Any plan, free:** use an outside scheduler such as cron-job.org to request `https://app.myscoutwave.com/api/cron?task=push` every minute with the header `Authorization: Bearer <your CRON_SECRET>`.
    Alerts arrive within about a minute of the event.
 5. Admin > Overview shows a "Push notifications" check; admin > Usage shows alerts sent per day.
 

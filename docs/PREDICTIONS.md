@@ -6,7 +6,7 @@ client and from the `api/football.js` allow-list). Predictions come from our own
 
 ## Setup checklist (do these in order)
 1. **Database.** Supabase SQL editor: run `supabase/migrations/002_entitlements.sql` (if not run) and `004_predictions.sql`.
-2. **Keys in Vercel** (Settings > Environment Variables, then redeploy): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SCOUTWAVE_FOOTBALL_API_KEY`, `CRON_SECRET` (16+ random characters), `SITE_URL` (your https address). Optional: `PREDICT_LEAGUES` (limit to some competitions), `PREDICT_ODDS=1` (benchmark against a bookmaker), `DEEPSEEK_API_KEY` (wording only).
+2. **Keys** (Vercel environment variables): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SCOUTWAVE_FOOTBALL_API_KEY`, `CRON_SECRET` (16+ random characters), `SITE_URL` (your https address). Optional: `PREDICT_LEAGUES` (limit to some competitions), `PREDICT_ODDS=1` (benchmark against a bookmaker), `DEEPSEEK_API_KEY` (wording only).
 3. **Check it is connected.** Admin > Overview shows "Server-side prediction tracking" green. In Admin > Predictions press *Record predictions now*; matches for today and tomorrow should appear as pending.
 4. **Let it run for a week.** The 06:00 UTC job records, the 04:30 UTC job grades. Admin > Predictions shows winner accuracy, over/under, calibration and the safer-pick figure. Nothing is public until `PREDICT_MIN_PUBLISH` (200) matches are graded.
 5. **Switch the app on.** Admin > Remote config: turn on *Predictions*. If you sell Premium, also turn on *Account Premium and coins* so the server enforces the lock.
@@ -72,7 +72,7 @@ the device today; the record shape is flat so it can move to a server table unch
 
 A scheduled job now records a prediction for **every** upcoming match, so accuracy covers all of them and the app shows exactly what was recorded. Setup is in the section "Switching on server-side tracking" below; everything is in `api/_predict.js`, `api/_report.js`, `api/cron.js` and the admin **Predictions** page.
 
-**What runs** (Vercel cron, see `vercel.json`; Vercel's Hobby plan allows one run per day per job):
+**What runs** (`pg_cron`, see `supabase/cron.sql`):
 - `04:30 UTC grade`: fetches finished matches and grades each recorded prediction on the 90-minute score (not extra time).
 - `06:00 UTC predict`: fetches the not-started fixtures for the next 7 days (`PREDICT_DAYS`), one standings call per competition (largest and soonest first), and records a prediction for each at least 10 minutes before kick-off. Each competition is saved as soon as it is done, so a timeout or an empty quota loses nothing; matches not reached are picked up by the next daily run. **The first prediction for a match and model version is final** and never overwritten, so there is no hindsight.
 
@@ -83,7 +83,7 @@ A scheduled job now records a prediction for **every** upcoming match, so accura
 2. One league table per competition, which unlocks the current model for every match of that league: so one request can cover many matches. Competitions are ranked by how many matches they hold, counting the soonest kick-offs most.
 3. Only when requests are spare after every competition has its table: the season's results (ratings-v3 comparison model) and, with `PREDICT_ODDS=1`, bookmaker odds.
 
-Saved data costs nothing, so even with 0 requests left the run uses any table already saved in `api_cache`. The run stops starting new work after `PREDICT_TIME_BUDGET_MS` (45 s; Vercel stops functions at 60 s) and says how many matches are waiting (`uncovered`). Recent form is free: it comes from the standings rows. A match is predicted the first time a run reaches it and that prediction is final, so a match 7 days out is predicted from the table as it stands then.
+Saved data costs nothing, so even with 0 requests left the run uses any table already saved in `api_cache`. The run stops starting new work after `PREDICT_TIME_BUDGET_MS` (45 s; keeps each run short) and says how many matches are waiting (`uncovered`). Recent form is free: it comes from the standings rows. A match is predicted the first time a run reaches it and that prediction is final, so a match 7 days out is predicted from the table as it stands then.
 
 **What is stored** (`supabase/migrations/004_predictions.sql`): the prediction as the app shows it, the full 9x9 score matrix, the unrounded probabilities used for scoring, a snapshot of the inputs, and the grade. Stored inputs are what a future ratings model will be trained and back-tested on.
 
@@ -108,7 +108,7 @@ Saved data costs nothing, so even with 0 requests left the run uses any table al
 
 ## Switching on server-side tracking
 1. Run `supabase/migrations/004_predictions.sql` in the Supabase SQL editor.
-2. In Vercel add `CRON_SECRET` (any long random string, 16+ characters) and redeploy. Optional: `PREDICT_LEAGUES`, `PREDICT_ODDS=1`, `DEEPSEEK_API_KEY` + `PREDICT_EXPLAIN_MAX`, see `.env.example`.
+2. Add `CRON_SECRET` (any long random string, 16+ characters) to the Vercel environment variables. Optional: `PREDICT_LEAGUES`, `PREDICT_ODDS=1`, `DEEPSEEK_API_KEY` + `PREDICT_EXPLAIN_MAX`, see `docs/ENV_ADVANCED.md`.
 3. Admin > Overview should show "Server-side prediction tracking" green. In admin > Predictions press *Record predictions now* to try it without waiting for 06:00 UTC.
 4. Predictions stay hidden from users until the **Predictions** flag is turned on (Admin > Remote config). Turn it on once you have a few days of graded matches.
 5. **Locking is enforced by the server** (when the *Account Premium and coins* flag is on). `GET /api/predictions` returns the full pick only to a signed-in person with active Premium or who unlocked that match with coins; everyone else gets a teaser for each match (how confident the model is and its rank among the matches asked for), never the pick, probabilities, score, expected goals, reasoning or note. Not signed in, an expired token, a suspended account and a sign-in outage all count as signed out (fails closed). Answers are `private, no-store`, so they are never shared between people. The app shows a lock with "Get Premium", "Unlock for N coins" or "Sign in to unlock", and never computes a pick on the device for someone who hasn't unlocked it. With the flag off the app is a demo and everything is open.

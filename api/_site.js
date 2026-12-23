@@ -1,5 +1,6 @@
 // Shared helpers for the SEO endpoints (the leading underscore keeps Vercel
 // from exposing this file as a route).
+import { apiFootballOn } from "./_providers.js";
 import { env, sb, supabaseConfigured } from "./_admin.js";
 import { recordUsage } from "./_usage.js";
 import { q } from "./_query.js";
@@ -37,7 +38,7 @@ export const seoCap = () => { const v = Number(env("SEO_MAX_CALLS_PER_DAY")); re
 // provider simply returns null (the page is then rendered without data). An empty list means "looked, found nothing".
 export async function footballData(endpoint, params = {}) {
   const key = String(process.env.SCOUTWAVE_FOOTBALL_API_KEY || "").trim();
-  if (!key) return null;
+  if (!key || !(await apiFootballOn())) return null;
   if ((await spentToday()) >= seoCap()) return null;
   spendCache.used += 1; // count it now so a burst can't overshoot the cap before the counter catches up
   try {

@@ -6,7 +6,6 @@ import { metaLine, headerActions } from "../utils/ui.js";
 import { PageHeader } from "./PageHeader.js";
 import { SkeletonRow } from "./Skeleton.js";
 import { placement } from "./Placement.js";
-import { adSlot } from "./AdSlot.js";
 import { getArticle, relatedArticles, rememberArticle, timeAgo } from "../api/newsApi.js";
 import { articlePath } from "../newsArticle.js";
 import { tagsOf } from "../newsTags.js";
@@ -77,12 +76,12 @@ function render(article, body) {
       ]),
       placement("news_top"),
       article.description ? text("p", { className: "article-summary" }, article.description) : null,
-      placement("news_inline") || adSlot("banner"),
+      placement("news_inline"),
       h("div", { className: "article-actions" }, [
         readButton,
         text("p", { className: "article-credit" }, `Summary from ${source}. The full story is on their site.`),
       ]),
-      placement("news_bottom") || adSlot("rect"),
+      placement("news_bottom"),
     ]),
     moreStories(article.id)
   );

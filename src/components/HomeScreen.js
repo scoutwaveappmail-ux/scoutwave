@@ -78,10 +78,16 @@ export function HomeScreen(props) {
   // alerts; the list is only redrawn when something actually changed.
   let lastRows = [];
   const signature = (rows) => rows.map((fx) => [fx.fixture?.id, fx.fixture?.status?.short, fx.goals?.home, fx.goals?.away].join(":")).join(",");
+  // In play, or due to have kicked off since the list was loaded.
+  const mayBeLive = (fx) => {
+    if (isLive(fx.fixture?.status?.short)) return true;
+    const since = Date.now() - Date.parse(fx.fixture?.date);
+    return fx.fixture?.status?.short === "NS" && since >= 0 && since < 3 * 3_600_000;
+  };
   if (offset === 0) {
     const timer = window.setInterval(async () => {
       if (!root.isConnected) { window.clearInterval(timer); return; }
-      if (document.hidden || !lastRows.some((fx) => isLive(fx.fixture?.status?.short))) return;
+      if (document.hidden || !lastRows.some(mayBeLive)) return;
       try {
         const rows = await getFixturesByDate(date);
         if (!root.isConnected) return;
@@ -108,14 +114,6 @@ export function HomeScreen(props) {
     }
     const mine = ++drawn; // a newer draw (live refresh, day change) makes any unfinished older one stop
     appendInPieces(content, groupByLeague(rows), (group) => leagueSection(group, props), { first: 10, isStale: () => mine !== drawn });
-    // One banner after the third competition. The ad code loads on demand, so it never delays the scores.
-    if (content.children.length >= 3) {
-      import("./AdSlot.js").then((m) => {
-        const ad = mine === drawn && content.isConnected ? m.adSlot("banner") : null;
-        const third = content.children[2];
-        if (ad && third?.classList.contains("ios-league-section")) third.after(ad);
-      }).catch(() => {});
-    }
   }
 
   function showError(error) {

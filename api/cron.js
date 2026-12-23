@@ -1,6 +1,6 @@
-// Scheduled jobs (see vercel.json "crons"). Vercel calls this with
+// Scheduled jobs (see supabase/cron.sql). The database calls this with
 //   Authorization: Bearer <CRON_SECRET>
-// so set CRON_SECRET in the project's environment variables. Nobody else can run it.
+// so set CRON_SECRET in the Vercel environment variables. Nobody else can run it.
 //   /api/cron?task=predict   record predictions for the next 7 days (PREDICT_DAYS)
 //   /api/cron?task=grade     grade matches that have finished
 //   /api/cron?task=push      send goal / kick-off / half-time / full-time alerts (needs to run every minute, see docs/NOTIFICATIONS.md)

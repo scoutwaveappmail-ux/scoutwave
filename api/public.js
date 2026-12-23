@@ -13,6 +13,7 @@ const ROUTES = {
   feedback: () => import("../server/feedback.js"),
   push: () => import("../server/push.js"),
   news: () => import("../server/news.js"),
+  highlights: () => import("../server/highlights.js"),
   mcp: () => import("../server/mcp.js"),
 };
 

@@ -11,7 +11,7 @@ import { openShareSheet } from "./ShareSheet.js";
 import { showToast } from "../toast.js";
 import { asyncSection, sectionShell, statTiles, kvCard, formChips } from "../utils/sections.js";
 import { FixtureCard, groupByDay } from "./FixtureCard.js";
-import { skeletonFor } from "./Skeleton.js";
+import { skeletonFor } from "./SkeletonPresets.js";
 import { errorNode } from "../utils/tabbedPage.js";
 import { navigate } from "../router.js";
 import { showPhotos } from "../perf.js";

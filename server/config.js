@@ -19,5 +19,6 @@ export default async function handler(req, res) {
   // always ask again: a stale copy would delay maintenance mode or a flag change by minutes.
   res.setHeader("Vercel-CDN-Cache-Control", "max-age=30, stale-while-revalidate=300");
   res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
-  return res.status(200).json(config);
+  const { providers, ...shared } = config; // which data providers are used is not the public's business
+  return res.status(200).json(shared);
 }

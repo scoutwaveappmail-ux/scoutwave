@@ -16,3 +16,4 @@ api/robots.js
 api/sitemap.js
 api/spend.js
 api/usage.js
+/supabase/

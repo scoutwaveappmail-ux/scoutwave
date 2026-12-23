@@ -1,6 +1,5 @@
 // Serverless proxy for TheNewsAPI (https://www.thenewsapi.com). The token stays
-// on the server: set NEWS_ACCESS in Vercel -> Project Settings -> Environment
-// Variables (and in a local .env for `vercel dev`).
+// on the server: set NEWS_ACCESS in the Vercel project environment variables.
 //
 // GET /api/news?page=1  ->  { articles: [...], page, found, limit }
 
@@ -63,7 +62,7 @@ export default async function handler(req, res) {
   const token = String(process.env.NEWS_ACCESS || "").trim();
   if (!token) {
     console.error("News is not configured: the provider token is missing.");
-    await recordServiceError("news", "config", "news", "NEWS_ACCESS is not set in Vercel", 503);
+    await recordServiceError("news", "config", "news", "NEWS_ACCESS is not set in Supabase", 503);
     return res.status(503).json({ error: "News is unavailable right now.", code: "MISSING_NEWS_ACCESS" });
   }
 

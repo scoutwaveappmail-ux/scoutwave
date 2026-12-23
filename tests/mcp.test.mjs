@@ -218,7 +218,9 @@ await test("it is wired in: a route in public.js, a /mcp rewrite ahead of the cr
   assert.match(fs.readFileSync(path.join(root, "api/public.js"), "utf8"), /mcp:\s*\(\)\s*=>\s*import\("\.\.\/server\/mcp\.js"\)/);
   const rewrites = JSON.parse(fs.readFileSync(path.join(root, "vercel.json"), "utf8")).rewrites;
   const first = (src) => rewrites.findIndex((r) => r.source === src);
-  for (const s of ["/mcp", "/api/mcp"]) { assert.equal(rewrites[first(s)].destination, "/api/public?route=mcp"); assert.ok(first(s) < rewrites.findIndex((r) => r.has), s + " must come before the user-agent rewrites (AI crawlers' names would otherwise send it to the SEO page)"); }
+  const ui = rewrites.findIndex((r) => r.has);
+  const mcp = rewrites[first("/mcp")]; assert.equal(mcp.destination, "/api/public?route=mcp"); assert.ok(first("/mcp") < ui, "/mcp must come before the user-agent rewrites (AI crawlers' names would otherwise send it to the SEO page)");
+  const pub = rewrites.find((r) => /^\/api\/:route\(.*\bmcp\b/.test(r.source)); assert.ok(pub && pub.destination === "/api/public?route=:route" && rewrites.indexOf(pub) < ui);
   assert.ok(!fs.existsSync(path.join(root, "api/mcp.js")));
   assert.ok(fs.existsSync(path.join(root, "docs/MCP.md")));
   assert.match(fs.readFileSync(path.join(root, ".env.example"), "utf8"), /MCP_DISABLED/);

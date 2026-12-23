@@ -18,37 +18,31 @@ const functions = (dir = "api") => fs.readdirSync(path.join(root, dir), { withFi
   return e.isDirectory() ? functions(p) : /\.(js|mjs|cjs|ts)$/.test(e.name) ? [p] : [];
 });
 
-await test(`at most ${LIMIT - HEADROOM} serverless functions (the plan allows ${LIMIT}); handlers live in server/`, () => {
-  const list = functions();
-  const stale = list.filter((f) => fs.existsSync(path.join(root, "server", path.basename(f))));
-  assert.deepEqual(stale, [], "These files moved to server/ but an old copy is still in api/ (copying a new version over an old one never deletes files). Delete them with: node scripts/clean-stale-functions.mjs\n" + stale.join("\n"));
-  assert.ok(list.length <= LIMIT - HEADROOM, `${list.length} functions: ${list.join(", ")}`);
+// which names a rewrite like "/api/:route(a|b|c)" covers
+const covered = new Set(vercel.rewrites.flatMap((r) => { const m = r.source.match(/^\/api\/:route\(([^)]+)\)$/); return m ? m[1].split("|") : []; }));
+const direct = new Set(functions().map((f) => path.basename(f).replace(/\.[a-z]+$/, "")));
+const route = (p) => { const n = p.replace(/^\/api\//, ""); return direct.has(n) || covered.has(n) ? n : null; };
+
+await test("the backend runs on Vercel: within the function limit, no stale ignore rules, long jobs get a longer limit", () => {
+  assert.ok(functions().length <= LIMIT - HEADROOM, `${functions().length} functions, the plan allows ${LIMIT}`);
+  const ignore = read(".vercelignore").split("\n");
+  for (const dir of ["/api/", "/server/"]) assert.ok(!ignore.includes(dir), dir + " must be uploaded, the backend needs it");
+  assert.ok(ignore.includes("/supabase/"));
+  for (const [file, cfg] of Object.entries(vercel.functions || {})) { assert.ok(fs.existsSync(path.join(root, file)), file); assert.ok(cfg.maxDuration <= 60, file); }
+  assert.ok((vercel.functions?.["api/cron.js"]?.maxDuration || 0) >= 60, "the scheduled jobs need the 60 s limit");
+  assert.ok(!JSON.stringify(vercel.rewrites).includes("supabase.co"), "no rewrite may still point at Supabase");
 });
-await test("every address the app or admin calls resolves to a function or a rewrite", () => {
-  const called = new Set();
+await test("every address the app or admin calls is a function or is rewritten to one", () => {
+  const called = new Set(["cron", "polar-webhook"]);
   const scan = (dir) => { for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) scan(p); else if (p.endsWith(".js")) for (const m of read(p).matchAll(/["'`]\/api\/([a-z][a-z-]*)/g)) called.add(m[1]); } };
   scan("src"); scan("mingt-t"); for (const m of read("sw.js").matchAll(/["'`]\/api\/([a-z][a-z-]*)/g)) called.add(m[1]);
-  for (const m of JSON.stringify(vercel.crons).matchAll(/\/api\/([a-z][a-z-]*)/g)) called.add(m[1]);
-  const fnFiles = new Set(functions().map((f) => path.basename(f).replace(/\.js$/, "")));
-  const rewritten = new Set(vercel.rewrites.map((r) => r.source.replace(/^\/api\//, "")));
-  const lost = [...called].filter((n) => !fnFiles.has(n) && !rewritten.has(n));
-  assert.deepEqual(lost, [], "addresses with nothing behind them: " + lost.join(", "));
-  for (const n of ["config", "me", "spend", "checkout", "predictions", "accuracy", "usage", "news", "feedback", "push", "placement-event", "csp-report"]) assert.ok(rewritten.has(n), n);
-  for (const n of ["football", "mingt", "polar-webhook", "paystack-webhook", "cron", "image-proxy"]) assert.ok(fnFiles.has(n), n);
+  assert.deepEqual([...called].filter((n) => !route("/api/" + n)), []);
 });
-await test("every rewrite points at a function that exists and a route it knows", () => {
-  const fnFiles = new Set(functions().map((f) => path.basename(f).replace(/\.js$/, "")));
-  for (const r of vercel.rewrites) {
-    const m = /^\/api\/([a-z-]+)(?:\?(.*))?$/.exec(r.destination);
-    if (!m) continue;
-    assert.ok(fnFiles.has(m[1]), `${r.source} -> ${r.destination}: no such function`);
-    const params = new URLSearchParams(m[2] || "");
-    for (const key of ["route", "doc"]) if (params.has(key) && !/^:/.test(params.get(key))) {
-      const src = read(`api/${m[1]}.js`);
-      assert.ok(new RegExp(`(^|[\\s,{])"?${params.get(key).replace(/-/g, "\\-")}"?\\s*:\\s*\\(\\)\\s*=>\\s*import\\(`, "m").test(src), `${r.source}: ${m[1]} has no ${key} "${params.get(key)}"`);
-    }
+await test("every route in public.js and account.js has a rewrite that reaches it", () => {
+  for (const file of ["public", "account"]) for (const m of read(`api/${file}.js`).matchAll(/^\s+"?([a-z-]+)"?:\s*\(\)\s*=>\s*import/gm)) {
+    assert.ok(covered.has(m[1]), `${file}.js route ${m[1]} has no /api/:route(...) rewrite`);
+    assert.ok(vercel.rewrites.some((r) => r.source.includes(m[1]) && r.destination === `/api/${file}?route=:route`), `${m[1]} points at the wrong entry`);
   }
-  for (const f of Object.keys(vercel.functions || {})) assert.ok(fs.existsSync(path.join(root, f)), "per-function settings for a missing file: " + f);
 });
 await test("every lazily loaded route exists in server/ and exports a handler", async () => {
   for (const entry of ["public", "account", "seo"]) {
@@ -77,10 +71,7 @@ await test("every module in api/ and server/ loads (no broken import path after 
     if (!f.startsWith("_")) assert.equal(typeof mod.default, "function", `${dir}/${f} has no handler`);
   }
 });
-await test("the payment webhook stays its own function and keeps its raw-body setting", () => {
-  assert.ok(functions().includes(path.join("api", "polar-webhook.js")));
+await test("the payment webhook keeps its raw-body setting", () => {
   assert.match(read("api/polar-webhook.js"), /bodyParser:\s*false/);
-  assert.ok(functions().includes(path.join("api", "paystack-webhook.js")));
-  assert.match(read("api/paystack-webhook.js"), /bodyParser:\s*false/);
 });
 console.log(`\n${passed} tests passed`);

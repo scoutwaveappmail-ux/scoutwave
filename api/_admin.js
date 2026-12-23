@@ -199,7 +199,11 @@ export async function sb(path, { method = "GET", body, headers = {}, raw = false
 export const FX_PRICE_KEYS = ["fire", "ice", "bubbles"];
 export const PLACEMENT_SLOTS = ["news_list", "news_top", "news_inline", "news_bottom"];
 
+// Football data sources, switchable from the dashboard (see api/_providers.js).
+export const PROVIDERS = ["apifootball", "goal", "kickoff", "highlightly"];
+
 export const DEFAULT_CONFIG = {
+  providers: { apifootball: true, goal: true, kickoff: true, highlightly: true, primary: "auto" },
   flags: { ...FEATURE_DEFAULTS },
   maintenance: { on: false, message: "" },
   announcement: { on: false, id: "", text: "", level: "info", link: "", expiresAt: null },
@@ -227,6 +231,10 @@ export function validateConfig(input) {
     if (typeof input.flags[name] !== "boolean") throw new HttpError(400, `Flag "${name}" must be on or off.`);
     out.flags[name] = input.flags[name];
   }
+
+  const src = input.providers || {};
+  for (const id of PROVIDERS) out.providers[id] = src[id] !== false;
+  out.providers.primary = PROVIDERS.includes(src.primary) ? src.primary : "auto";
 
   const m = input.maintenance || {};
   out.maintenance = { on: m.on === true, message: clean(m.message, 300) };

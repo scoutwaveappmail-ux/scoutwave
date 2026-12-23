@@ -21,7 +21,7 @@ The URL is only obscurity. The protection is the sign-in and the server checks d
    `app_config`, `support_messages` and `admin_audit` with Row Level Security **on and no
    policies**, so the browser can read and write nothing; only the server can.
 2. **Secrets.** Run `node scripts/admin-setup.mjs "a long passphrase"` and paste the printed lines into
-   Vercel (Project Settings, Environment Variables, Production):
+   the Vercel environment variables (then redeploy):
    - `ADMIN_PASSWORD_HASH`: scrypt hash of your passphrase (the passphrase itself is never stored)
    - `ADMIN_SESSION_SECRET`: signs session tokens (48+ random characters)
    - `ADMIN_TOTP_SECRET`: two-factor secret; add it to an authenticator app. **Required**: without it nobody can sign in
@@ -41,7 +41,7 @@ The URL is only obscurity. The protection is the sign-in and the server checks d
 
 If the database can't be reached **at sign-in** (for instance migration 006 hasn't been run yet) you can still get in, with reduced protection and a visible warning, so a missing migration can never lock the owner out. Once a session exists it is always checked; if the database is unreachable then, the request is refused.
 
-**If you lose your authenticator**, run `node scripts/admin-setup.mjs` again, put the new `ADMIN_TOTP_SECRET` in Vercel and redeploy. There are no recovery codes to leak. Rotating `ADMIN_SESSION_SECRET` also ends every session at once.
+**If you lose your authenticator**, run `node scripts/admin-setup.mjs` again, put the new `ADMIN_TOTP_SECRET` in the Vercel environment variables, then redeploy. There are no recovery codes to leak. Rotating `ADMIN_SESSION_SECRET` also ends every session at once.
 
 **Also in place:**
 - A successful sign-in returns an 8-hour HMAC-signed token, kept in `sessionStorage` (gone when
@@ -53,7 +53,7 @@ If the database can't be reached **at sign-in** (for instance migration 006 hasn
 - Text from users is only ever inserted as text, never HTML, so a hostile feedback message cannot run script.
 - The service-role key and all secrets exist only on the server and are never returned by any endpoint.
 - Other public endpoints (push signup, usage, payments webhook) keep their own small per-instance limits. For a hard
-  network-level limit on `/api/mingt` as well, add a Vercel Firewall rate-limit rule.
+  network-level limit on `/api/mingt` as well, add a Vercel Firewall rate-limit rule (it applies to requests through your domain).
 
 ## Public endpoints it adds
 - `GET /api/config`: the live configuration. Cached 30 s at the CDN; browsers always revalidate.
@@ -61,7 +61,7 @@ If the database can't be reached **at sign-in** (for instance migration 006 hasn
 - `POST /api/feedback`: stores a copy of a message in the inbox (5 per IP per 10 minutes, validated).
 
 ## Local use
-`.env.example` lists every variable. With `vercel dev` the dashboard works at
+`.env.example` lists the ones you need; `docs/ENV_ADVANCED.md` lists the optional rest. With `vercel dev` the dashboard works at
 `http://localhost:3000/mingt-t`.
 
 ## Premium and coins on the account

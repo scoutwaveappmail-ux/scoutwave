@@ -1,4 +1,4 @@
--- Scoutwave: ALL database migrations in one script (001 to 007), in order.
+-- Scoutwave: ALL database migrations in one script (001 to 012), in order.
 --
 -- Safe to run more than once, and safe if some of them were run before: every statement is "if not exists" or
 -- "create or replace", so nothing is dropped or overwritten and no data is touched.
@@ -408,6 +408,53 @@ select 'function', f from unnest(array['admin_login_fail', 'admin_login_ok', 'ad
 union all
 select 'row level security off', c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind = 'r' and c.relname = any(array['admin_audit', 'admin_login_state', 'admin_sessions', 'admin_state', 'app_config', 'client_cache_daily', 'coin_ledger', 'entitlements', 'payment_events', 'placement_stats', 'prediction_benchmarks', 'predictions', 'push_fixture_state', 'push_subscriptions', 'support_messages', 'usage_daily']) and not c.relrowsecurity;
+
+-- ============================================================ 008_error_events.sql
+-- 008: error_events (reconstructed from the live database; this migration was applied
+-- directly on the project but was missing from the repo).
+-- Idempotent: safe to run on a project that already has it.
+
+create table if not exists public.error_events (
+  fingerprint text primary key,
+  source      text not null,
+  message     text not null,
+  stack       text not null default '',
+  route       text not null default '',
+  version     text not null default '',
+  ua          text not null default '',
+  count       integer not null default 1,
+  first_seen  timestamptz not null default now(),
+  last_seen   timestamptz not null default now()
+);
+
+create index if not exists error_events_last_idx on public.error_events (last_seen desc);
+
+-- RLS on with no policies: only the service role / SECURITY DEFINER function can touch it.
+alter table public.error_events enable row level security;
+
+create or replace function public.report_error(
+  p_fingerprint text, p_source text, p_message text, p_stack text,
+  p_route text, p_version text, p_ua text
+) returns void
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  insert into public.error_events (fingerprint, source, message, stack, route, version, ua)
+  values (p_fingerprint, p_source, p_message, p_stack, p_route, p_version, p_ua)
+  on conflict (fingerprint) do update
+    set count = error_events.count + 1, last_seen = now(), route = excluded.route, version = excluded.version, ua = excluded.ua;
+  if random() < 0.02 then
+    delete from public.error_events where last_seen < now() - interval '30 days';
+    delete from public.error_events where fingerprint in (select fingerprint from public.error_events order by last_seen desc offset 500);
+  end if;
+end $function$;
+
+revoke all on function public.report_error(text,text,text,text,text,text,text) from public, anon, authenticated;
+grant execute on function public.report_error(text,text,text,text,text,text,text) to service_role;
+
+-- ============================================================ 009_api_cache.sql
 -- Shared snapshot cache for the scheduled jobs: a season's league table and finished matches are fetched
 -- once and reused by later runs (cron, "Record predictions now", other models) instead of paying the football
 -- API again. Optional: the jobs work without it (they just fetch every time).
