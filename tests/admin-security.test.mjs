@@ -42,50 +42,21 @@ const call = async (body, { ip = "1.1.1.1", ua = "Mozilla/5.0 Chrome/120 Windows
   await handler({ method: "POST", body, headers: { host: "x.test", "x-forwarded-for": ip, "user-agent": ua, ...(token ? { authorization: "Bearer " + token } : {}) } }, res);
   return out;
 };
-// The real check accepts steps -1..+1 of "now"; to get distinct valid codes without waiting, the test advances the clock.
-const realNow = Date.now.bind(Date); let skew = 0; Date.now = () => realNow() + skew;
-const freshCode = () => { skew += 30000 * 3; return totp(process.env.ADMIN_TOTP_SECRET, Date.now()); };
-const creds = (extra = {}) => ({ action: "login", email: "boss@example.com", password: "correct horse battery", code: freshCode(), ...extra });
+const creds = () => ({ action: "login", accessToken: "boss" });
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, opts) => {
+  if (!String(url).includes("/auth/v1/user")) return realFetch(url, opts);
+  const who = String(opts.headers.Authorization).slice(7);
+  const users = { boss: { email: "Boss@example.com", email_confirmed_at: "2026-01-01" }, unconfirmed: { email: "boss@example.com" }, other: { email: "x@example.com", email_confirmed_at: "2026-01-01" } };
+  return new Response(JSON.stringify(users[who] || {}), { status: users[who] ? 200 : 401, headers: { "content-type": "application/json" } });
+};
 
-await test("layer 1: two-factor is required, never skipped", async () => {
-  const secret = process.env.ADMIN_TOTP_SECRET; delete process.env.ADMIN_TOTP_SECRET;
-  const r = await call({ ...creds(), code: "" });
-  assert.equal(r.code, 503); assert.equal(r.body.code, "NOT_CONFIGURED"); assert.doesNotMatch(r.body.error, /two-factor|totp|docs|admin-setup|vercel/i); // nothing about how it is built or how to set it up
-  process.env.ADMIN_TOTP_SECRET = secret;
-  assert.equal((await call({ ...creds(), code: "" })).code, 401); // no code: refused
-  assert.equal((await call({ ...creds(), code: "000000" }, { ip: "9.9.9.1" })).code, 401);
-});
-await test("layer 1: a good code signs in once; the same code cannot be reused", async () => {
-  db.login.clear();
-  const body = creds();
-  const ok = await call(body, { ip: "2.2.2.2" });
-  assert.equal(ok.code, 200); assert.ok(ok.body.token); assert.equal(ok.body.degraded, false);
-  const again = await call(body, { ip: "2.2.2.3" });
-  assert.equal(again.code, 401); assert.match(again.body.error, /already used/);
-  assert.ok(db.audit.some((a) => a.action === "login.replayed_code"));
-});
-await test("layer 2: lockout after 5 failures per address, even with correct details; others unaffected", async () => {
-  db.login.clear();
-  for (let i = 0; i < 5; i++) assert.equal((await call({ ...creds(), password: "wrong" }, { ip: "3.3.3.3" })).code, 401);
-  const locked = await call(creds(), { ip: "3.3.3.3" });
-  assert.equal(locked.code, 429); assert.ok(locked.body.retryAfter > 600 && locked.body.retryAfter <= 900); // about 15 minutes (the test clock moves while it runs)
-  assert.equal((await call(creds(), { ip: "3.3.3.4" })).code, 200);
-  assert.ok(db.audit.some((a) => a.action === "login.locked"));
-});
-await test("layer 2: lock time doubles when it happens again", async () => {
-  db.login.clear();
-  const rec = () => db.login.get([...db.login.keys()].find((k) => k.startsWith("ip:")));
-  for (let i = 0; i < 5; i++) await call({ ...creds(), password: "x" }, { ip: "4.4.4.4" });
-  const first = secs(rec().locked_until);
-  rec().locked_until = 0; // wait it out
-  for (let i = 0; i < 5; i++) await call({ ...creds(), password: "x" }, { ip: "4.4.4.4" });
-  assert.ok(secs(rec().locked_until) > first * 1.9);
-});
-await test("layer 2: guesses spread over many addresses still trip the overall lock", async () => {
-  db.login.clear();
-  for (let i = 0; i < 20; i++) await call({ ...creds(), password: "wrong" }, { ip: `5.5.${i}.1` });
-  const r = await call(creds(), { ip: "6.6.6.6" });
-  assert.equal(r.code, 429);
+await test("only a confirmed, listed email gets in", async () => {
+  assert.equal((await call(creds())).code, 200);
+  assert.equal((await call({ action: "login", accessToken: "other" })).code, 403);
+  assert.equal((await call({ action: "login", accessToken: "unconfirmed" })).code, 403);
+  assert.equal((await call({ action: "login", accessToken: "forged" })).code, 401);
+  assert.equal((await call({ action: "login", email: "boss@example.com" })).code, 400);
 });
 await test("layer 3: sessions are recorded, idle-limited, tied to the browser and revocable", async () => {
   db.login.clear(); db.sessions.length = 0;
@@ -105,7 +76,7 @@ await test("layer 3: idle timeout, address change is logged, revoke and sign out
   assert.equal((await call({ action: "me" }, { ip: "8.8.4.4", token })).code, 200);
   assert.ok(db.audit.some((a) => a.action === "session.ip_changed"));
   const ov = await call({ action: "security_overview" }, { ip: "8.8.4.4", token });
-  assert.equal(ov.body.sessions.length, 1); assert.equal(ov.body.sessions[0].current, true); assert.equal(ov.body.twoFactor, true);
+  assert.equal(ov.body.sessions.length, 1); assert.equal(ov.body.sessions[0].current, true);
   row.last_seen = new Date(Date.now() - 31 * 60000).toISOString();
   const idle = await call({ action: "me" }, { ip: "8.8.4.4", token });
   assert.equal(idle.code, 401); assert.match(idle.body.error, /inactivity/);

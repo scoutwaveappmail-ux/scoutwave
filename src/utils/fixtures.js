@@ -105,21 +105,23 @@ const POPULAR_LEAGUE_ORDER = [39, 140, 135, 78, 61, 2, 3, 848, 94, 88, 71, 253, 
 
 // Groups a day's fixtures by league (by id, so two "Premier League"s stay
 // separate), popular leagues first, kick-off order inside each group.
-export function groupByLeague(rows) {
+export function groupByLeague(rows, rankOf) {
   const map = new Map();
   for (const fx of rows) {
     const key = fx.league?.id ?? fx.league?.name ?? "other";
     if (!map.has(key)) map.set(key, { league: fx.league || {}, items: [] });
     map.get(key).items.push(fx);
   }
-  const rank = (id) => {
+  const rank = (league) => {
+    if (rankOf) return rankOf(league);
+    const id = league.id;
     const i = POPULAR_LEAGUE_ORDER.indexOf(id);
     return i === -1 ? 999 : i;
   };
   const groups = [...map.values()];
   groups.forEach((g) => g.items.sort((a, b) => (a.fixture?.timestamp || 0) - (b.fixture?.timestamp || 0)));
   groups.sort((a, b) =>
-    rank(a.league.id) - rank(b.league.id) ||
+    rank(a.league) - rank(b.league) ||
     String(a.league.country || "").localeCompare(String(b.league.country || "")) ||
     String(a.league.name || "").localeCompare(String(b.league.name || ""))
   );

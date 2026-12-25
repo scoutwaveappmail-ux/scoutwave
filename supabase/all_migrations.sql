@@ -1,4 +1,4 @@
--- Scoutwave: ALL database migrations in one script (001 to 012), in order.
+-- Scoutwave: ALL database migrations in one script (001 to 013), in order.
 --
 -- Safe to run more than once, and safe if some of them were run before: every statement is "if not exists" or
 -- "create or replace", so nothing is dropped or overwritten and no data is touched.
@@ -400,14 +400,14 @@ grant execute on function public.bump_placement(date, text, text, text, integer)
 -- ======================================================================
 -- Check: anything listed here is still missing. No rows = everything is in place.
 -- ======================================================================
-select 'table' as kind, t as missing from unnest(array['admin_audit', 'admin_login_state', 'admin_sessions', 'admin_state', 'app_config', 'client_cache_daily', 'coin_ledger', 'entitlements', 'payment_events', 'placement_stats', 'prediction_benchmarks', 'predictions', 'push_fixture_state', 'push_subscriptions', 'support_messages', 'usage_daily']) as t
+select 'table' as kind, t as missing from unnest(array['admin_audit', 'admin_emails', 'admin_login_state', 'admin_sessions', 'admin_state', 'app_config', 'client_cache_daily', 'coin_ledger', 'entitlements', 'payment_events', 'placement_stats', 'prediction_benchmarks', 'predictions', 'push_fixture_state', 'push_subscriptions', 'support_messages', 'usage_daily']) as t
   where not exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = t)
 union all
 select 'function', f from unnest(array['admin_login_fail', 'admin_login_ok', 'admin_login_status', 'admin_use_totp_step', 'bump_client_cache', 'bump_placement', 'bump_usage']) as f
   where not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = f)
 union all
 select 'row level security off', c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-  where n.nspname = 'public' and c.relkind = 'r' and c.relname = any(array['admin_audit', 'admin_login_state', 'admin_sessions', 'admin_state', 'app_config', 'client_cache_daily', 'coin_ledger', 'entitlements', 'payment_events', 'placement_stats', 'prediction_benchmarks', 'predictions', 'push_fixture_state', 'push_subscriptions', 'support_messages', 'usage_daily']) and not c.relrowsecurity;
+  where n.nspname = 'public' and c.relkind = 'r' and c.relname = any(array['admin_audit', 'admin_emails', 'admin_login_state', 'admin_sessions', 'admin_state', 'app_config', 'client_cache_daily', 'coin_ledger', 'entitlements', 'payment_events', 'placement_stats', 'prediction_benchmarks', 'predictions', 'push_fixture_state', 'push_subscriptions', 'support_messages', 'usage_daily']) and not c.relrowsecurity;
 
 -- ============================================================ 008_error_events.sql
 -- 008: error_events (reconstructed from the live database; this migration was applied
@@ -503,3 +503,21 @@ alter table public.push_fixture_state add column if not exists lineup_sent boole
 -- 012_follow_players.sql
 alter table public.push_subscriptions add column if not exists players jsonb not null default '{}'::jsonb;
 alter table public.push_fixture_state add column if not exists event_keys text[];
+
+-- 013_admin_emails.sql
+-- Who may open the admin dashboard (/mingt-t). Read only by the server (service-role key):
+-- Row Level Security is on with no policies, so the browser can neither read nor change it.
+-- Emails in the ADMIN_EMAIL environment variable still work as well.
+create table if not exists public.admin_emails (
+  email    text primary key check (email = lower(btrim(email))),
+  added_at timestamptz not null default now()
+);
+alter table public.admin_emails enable row level security;
+revoke all on table public.admin_emails from anon, authenticated;
+
+insert into public.admin_emails (email) values
+  ('chimekenechukwuprosper@gmail.com'),
+  ('scoutwave.appmail@gmail.com'),
+  ('michealkingg2006@gmail.com'),
+  ('michealking200k@gmail.com')
+on conflict (email) do nothing;

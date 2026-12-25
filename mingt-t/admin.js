@@ -1,3 +1,4 @@
+import { getAccessToken } from "../src/api/supabase.js";
 // Scoutwave control room (/mingt-t). Plain ES module, no framework, no inline
 // styles or scripts (the page's CSP forbids them). Everything that came from a
 // user (feedback text, emails, names) is only ever inserted as text, never as HTML.
@@ -121,53 +122,40 @@ function logout(notice) {
   clearTimers(); // otherwise the session clock fires again and shows a false "session expired" notice
   session.clear();
   overviewCache = null;
-  renderLogin(deliberate ? "" : notice);
+  renderLogin(deliberate ? "You signed out of the admin panel." : notice);
 }
 
 // ---------------------------------------------------------------- login
 function renderLogin(notice = "", notConfigured = false) {
   const error = el("div", { class: "error", role: "alert", hidden: true });
-  const email = el("input", { id: "f-email", type: "email", autocomplete: "username", inputmode: "email" });
-  const password = el("input", { id: "f-pass", type: "password", autocomplete: "current-password", required: true });
-  const code = el("input", { id: "f-code", type: "text", inputmode: "numeric", autocomplete: "one-time-code", maxlength: "7", placeholder: "123456" });
-  const button = el("button", { class: "btn primary", type: "submit", text: "Sign in" });
   const show = (m) => { error.textContent = m; error.hidden = !m; };
   if (notice) show(notice);
-
-  const form = el("form", { class: "login-card", novalidate: true }, [
-    el("div", { class: "brand" }, [el("span", { class: "brand-dot" }), "Scoutwave control room"]),
-    el("h1", { text: "Sign in" }),
-    notConfigured
-      ? el("p", { text: "Sign-in is unavailable right now." })
-      : el("p", { text: "Authorised administrators only. Every action is recorded." }),
-    el("div", { class: "field" }, [el("label", { for: "f-email", text: "Email (if one is configured)" }), email]),
-    el("div", { class: "field" }, [el("label", { for: "f-pass", text: "Passphrase" }), password]),
-    el("div", { class: "field" }, [el("label", { for: "f-code", text: "Authenticator code (6 digits, required)" }), code]),
-    error,
-    button,
-  ]);
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    show("");
-    if (!password.value) { show("Enter your passphrase."); return; }
-    button.disabled = true; button.textContent = "Signing in…";
+  const button = el("button", { class: "btn primary", type: "button", text: "Open admin panel" });
+  const enter = async () => {
+    show(""); button.disabled = true;
     try {
-      const data = await api("login", { email: email.value, password: password.value, code: code.value });
+      const accessToken = await getAccessToken();
+      if (!accessToken) { show("Sign in to Scoutwave with your admin email, then come back here."); return; }
+      const data = await api("login", { accessToken });
       session.set(data.token, data.expiresAt);
       session.degraded = !!data.degraded;
       location.hash = "#/overview";
       renderShell();
-      if (data.degraded) toast("Signed in, but lockout and session controls are reduced until supabase/migrations/006_admin_security.sql is run.", true);
     } catch (err) {
       show(err.message);
-      if (err.code === "NOT_CONFIGURED") renderLogin(err.message, true);
     } finally {
-      button.disabled = false; button.textContent = "Sign in";
-      password.value = ""; code.value = "";
+      button.disabled = false;
     }
-  });
-  $app.replaceChildren(el("div", { class: "login-wrap" }, [form]));
-  (email.value ? password : email).focus();
+  };
+  button.addEventListener("click", enter);
+  $app.replaceChildren(el("div", { class: "login-wrap" }, [el("div", { class: "login-card" }, [
+    el("div", { class: "brand" }, [el("span", { class: "brand-dot" }), "Scoutwave control room"]),
+    el("h1", { text: "Admin" }),
+    el("p", { text: notConfigured ? "Sign-in is unavailable right now." : "Use your Scoutwave account." }),
+    error, button,
+    el("a", { class: "btn", href: "/auth/login", text: "Sign in to Scoutwave" }),
+  ])]));
+  if (!notConfigured && !notice) enter();
 }
 
 // ---------------------------------------------------------------- shell
@@ -810,7 +798,7 @@ async function viewSecurity(main) {
       r.protectionsActive && !r.degradedSession ? null : el("div", { class: "card notice bad" }, [el("strong", { text: "Reduced protection" }), el("p", { class: "sub", text: "A one-time update is needed for full sign-in protection. Until then lockouts are short-lived and sessions can't be listed or revoked." })]),
       el("div", { class: "card" }, [
         el("h2", { text: "Three layers on sign-in" }),
-        item(r.twoFactor, "Required two-factor, every code works once", "A code that was seen can't be replayed. Without ADMIN_TOTP_SECRET nobody can sign in."),
+        item(true, "Listed admin emails only", "Sign in to Scoutwave with a confirmed email on the admin list."),
         item(r.protectionsActive, "Lockout that survives restarts", "5 failures from one address lock it for 15 minutes, doubling each time (up to a day). 20 failures from anywhere in an hour lock sign-in for 15 minutes."),
         item(r.protectionsActive, `Server-side sessions, ${r.idleMinutes}-minute idle limit`, "Tied to the browser that signed in" + (r.bindIp ? " and its network (ADMIN_BIND_IP)" : "; set ADMIN_BIND_IP=1 to tie them to the network as well") + ". Revocable below."),
       ]),
@@ -1475,6 +1463,6 @@ window.addEventListener("hashchange", () => { if (session.token) route(); });
   }
   session.clear();
   // An empty login is a harmless probe: 400 when the area is configured, 503 when it is not.
-  try { await api("login", { password: "" }); } catch (err) { renderLogin("", err.code === "NOT_CONFIGURED"); return; }
+  try { await api("login", {}); } catch (err) { renderLogin("", err.code === "NOT_CONFIGURED"); return; }
   renderLogin();
 })();

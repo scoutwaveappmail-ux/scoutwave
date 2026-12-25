@@ -1,3 +1,4 @@
+import { leaguePriority } from "../predictions/tiers.js";
 import { h, text } from "../utils/h.js";
 import { kickoffTime } from "../utils/fixtures.js";
 import { listPredicted } from "../predictions/engine.js";
@@ -112,7 +113,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
       if (!leagues.size) { leagueRow.replaceChildren(h("span", { className: "slip-chips-note" }, "No predicted matches yet for this period")); return; }
       leagueChips = [
         h("button", { type: "button", className: "slip-chip", "data-league": "all", onClick: () => { state.leagues.clear(); paintControls(); } }, "All leagues"),
-        ...[...leagues].map(([id, name]) => h("button", { type: "button", className: "slip-chip", "data-league": String(id), onClick: () => toggle(id) }, name)),
+        ...[...leagues].sort(([a, an], [b, bn]) => leaguePriority({ id: a, name: an }) - leaguePriority({ id: b, name: bn })).map(([id, name]) => h("button", { type: "button", className: "slip-chip", "data-league": String(id), onClick: () => toggle(id) }, name)),
       ];
       leagueRow.replaceChildren(...leagueChips);
       paintControls();

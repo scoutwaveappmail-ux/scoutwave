@@ -48,7 +48,7 @@ Never commit real keys. `.env.example` lists the names you need; optional ones a
 
 ## 3. Supabase
 
-1. Create a project. In **SQL Editor** run the migrations **in order**: `001_admin`, `002_entitlements`, `003_payments`, `004_predictions`, `005_usage_and_push`, `006_admin_security`, `007_placement_stats`, `009_api_cache`, `010_service_errors`, `011_lineup_alerts`, `012_follow_players` (there is no 008). `supabase/all_migrations.sql` is the same set in one file. Without `004` there are no stored predictions, so the VIP tab and Slip Generator stay empty.
+1. Create a project. In **SQL Editor** run the migrations **in order**: `001_admin`, `002_entitlements`, `003_payments`, `004_predictions`, `005_usage_and_push`, `006_admin_security`, `007_placement_stats`, `009_api_cache`, `010_service_errors`, `011_lineup_alerts`, `012_follow_players`, `013_admin_emails` (plus `008_error_events`). `supabase/all_migrations.sql` is the same set in one file. Without `004` there are no stored predictions, so the VIP tab and Slip Generator stay empty.
 2. **The app's own project address and key are written into `src/api/supabase.js`** (`SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, the publishable/anon key). Replace both with your project's, or sign-in will talk to someone else's project. The publishable key is safe in the browser because every table has Row Level Security on.
 3. **Authentication > URL Configuration**: Site URL = your `SITE_URL`; add `https://<your domain>/auth` (and `http://localhost:3000/auth` for local work) to Redirect URLs.
 4. **Authentication > Providers**: enable Email (decide whether to require email confirmation) and, for Google sign-in, enable Google with a Google Cloud OAuth client (its redirect address is shown in Supabase).

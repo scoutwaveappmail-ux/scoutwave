@@ -100,8 +100,17 @@ export function totpStep(code, now = Date.now()) {
 // ---------------------------------------------------------------------------
 // Session tokens
 // ---------------------------------------------------------------------------
-const sessionSecret = () => env("ADMIN_SESSION_SECRET");
-export const adminConfigured = () => sessionSecret().length >= 32 && !!(env("ADMIN_PASSWORD_HASH") || env("ADMIN_PASSWORD"));
+// Signs the dashboard session. Falls back to a value derived from the service-role key, so no extra setting is needed.
+const sessionSecret = () => env("ADMIN_SESSION_SECRET") || (env("SUPABASE_SERVICE_ROLE_KEY") ? crypto.createHash("sha256").update("admin-session|" + env("SUPABASE_SERVICE_ROLE_KEY")).digest("hex") : "");
+// Who may open the dashboard: the admin_emails table (migration 013) plus ADMIN_EMAIL (one address or several separated by commas).
+export const adminEmails = () => env("ADMIN_EMAIL").toLowerCase().split(",").map((e) => e.trim()).filter(Boolean);
+export const adminConfigured = () => !!env("SUPABASE_SERVICE_ROLE_KEY");
+export async function allowedAdminEmails() {
+  let rows = [];
+  // If the table can't be read, only the ADMIN_EMAIL addresses are let in.
+  try { rows = await sb("/rest/v1/admin_emails?select=email"); } catch { console.error("Could not read admin_emails."); }
+  return [...adminEmails(), ...(Array.isArray(rows) ? rows.map((r) => String(r.email || "").toLowerCase()) : [])].filter(Boolean);
+}
 
 export function signToken(payload) {
   const body = b64url(JSON.stringify(payload));

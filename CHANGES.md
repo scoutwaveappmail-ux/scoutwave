@@ -1,3 +1,7 @@
+# Changes: admin email list, league ordering
+- Admin sign-in: allowed emails now come from the new `admin_emails` table (`supabase/migrations/013_admin_emails.sql`) as well as `ADMIN_EMAIL`, which is now optional. **Run the migration once.**
+- VIP tips, the Predicted filter on Home and the Slip Generator league chips now list top leagues first (`src/predictions/tiers.js`).
+
 # Changes: team picker removed, predicted filter
 - Removed "choose the team you support" (sign-up step, welcome screen, Home and Profile prompts, Appearance section, club colours and crest, club card, goal celebration, My club shortcut). Starred clubs are unchanged.
 - Matches page: new All matches / Predicted filter.
@@ -336,7 +340,7 @@ Styles only: no markup, data or behaviour changed. I checked each screen in a ph
 
 # Changes in 0.42.2 — Inter font now served from our own site
 
-- **The Inter font file is in the project** (`src/assets/fonts/inter-latin-var.woff2`, latin, one file for every weight, free under the SIL Open Font License). Android loads it from our own server instead of Google Fonts, so there is no outside request, it is cached by the service worker, and it works offline after the first visit. iPhones and Macs still use their own San Francisco and never download it.
+- **The Inter font file is in the project** (`src/assets/fonts/dmsans-latin-var.woff`, latin, one file for every weight, free under the SIL Open Font License). Android loads it from our own server instead of Google Fonts, so there is no outside request, it is cached by the service worker, and it works offline after the first visit. iPhones and Macs still use their own San Francisco and never download it.
 - The Google Fonts links in `index.html` are gone again. Everything else from 0.42.1 is unchanged (lineup polish, control room restyle). Service worker cache v30.
 
 # Changes in 0.42.1 — Android font from a CDN, control room restyle
@@ -359,14 +363,14 @@ I could not look at a phone screen, so instead of guessing I worked out where ev
 
 # Changes in 0.41.2 — one command to get the Inter font
 
-- **Android still showed Roboto because the Inter file was never added** (the 0.41.1 notes said it had to be). This build can't include it (no internet access when it was made), so `scripts/get-inter.mjs` downloads it: run `npm run font` once on your computer, commit `src/assets/fonts/inter-latin-var.woff2`, deploy. It checks that what it got is really a font and tries a second source if the first fails.
+- **Android still showed Roboto because the Inter file was never added** (the 0.41.1 notes said it had to be). This build can't include it (no internet access when it was made), so `scripts/get-inter.mjs` downloads it: run `npm run font` once on your computer, commit `src/assets/fonts/dmsans-latin-var.woff`, deploy. It checks that what it got is really a font and tries a second source if the first fails.
 - Nothing else changed. iPhones and Macs are unaffected: they use their own San Francisco (listed first) and never download Inter.
 
 # Changes in 0.41.1 — the iPhone look on Android too
 
 - **Android now uses Inter, the font closest to the iPhone's San Francisco.** iPhones and Macs still use their own San Francisco (it is listed first, so they never download anything). San Francisco itself can't be put on Android: Apple's licence only allows it on Apple devices.
-- Inter is served from our own site (`/src/assets/fonts/inter-latin-var.woff2`, latin, one file for every weight), not from Google, and cached by the service worker. The loading screen and the app use the same stack, so nothing changes font when the app appears.
-- **You need to add the font file** (it isn't in this zip): download Inter from https://rsms.me/inter/ (free, SIL Open Font License), make a latin woff2 variable-font subset, and save it as `src/assets/fonts/inter-latin-var.woff2`. Until it's there, Android falls back to Roboto as before.
+- Inter is served from our own site (`/src/assets/fonts/dmsans-latin-var.woff`, latin, one file for every weight), not from Google, and cached by the service worker. The loading screen and the app use the same stack, so nothing changes font when the app appears.
+- **You need to add the font file** (it isn't in this zip): download Inter from https://rsms.me/inter/ (free, SIL Open Font License), make a latin woff2 variable-font subset, and save it as `src/assets/fonts/dmsans-latin-var.woff`. Until it's there, Android falls back to Roboto as before.
 - Tests updated (`startup`, `api-usage`). Service worker cache v27.
 - Not changed: share images still draw in DM Sans.
 

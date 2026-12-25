@@ -6,6 +6,7 @@ import { accuracySummary } from "../predictions/tracker.js";
 import { PredictionRow } from "./PredictionCard.js";
 import { SkeletonRow } from "./Skeleton.js";
 import { safeMessage } from "../utils/errors.js";
+import { leaguePriority } from "../predictions/tiers.js";
 
 const MAX_PICKS = 12;
 
@@ -14,8 +15,8 @@ function loadModelFeed() {
   const today = new Date().toDateString();
   return listPredicted(1).then((items) => items
     .filter(({ fx }) => new Date(fx.fixture.date).toDateString() === today && Date.parse(fx.fixture.date) > Date.now())
-    // The server ranks every match it was asked about (even locked ones, without a number).
-    .sort((a, b) => (a.prediction.order ?? 999) - (b.prediction.order ?? 999) || (b.prediction.pickProb ?? 0) - (a.prediction.pickProb ?? 0)).slice(0, MAX_PICKS));
+    // Top leagues first. Inside a league, the server's confidence rank (it covers locked matches too).
+    .sort((a, b) => leaguePriority(a.fx.league) - leaguePriority(b.fx.league) || (a.prediction.order ?? 999) - (b.prediction.order ?? 999) || (b.prediction.pickProb ?? 0) - (a.prediction.pickProb ?? 0)).slice(0, MAX_PICKS));
 }
 
 // Tracked accuracy: three plain numbers. Server-tracked (all matches, shown once enough are graded) replaces the on-device figure.

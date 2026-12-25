@@ -1,4 +1,5 @@
 import { h, text } from "../utils/h.js";
+import { leaguePriority } from "../predictions/tiers.js";
 import { getFixturesByDate, peekFixturesByDate } from "../api/footballApi.js";
 import { localDateISO, groupByLeague, isLive } from "../utils/fixtures.js";
 import { observeFixtures } from "../liveAlerts.js";
@@ -112,7 +113,7 @@ export function HomeScreen(props) {
       return;
     }
     const mine = ++drawn; // a newer draw (live refresh, day change, filter) makes any unfinished older one stop
-    const draw = (list) => appendInPieces(content, groupByLeague(list), (group) => leagueSection(group, props), { first: 10, isStale: () => mine !== drawn });
+    const draw = (list, rankOf) => appendInPieces(content, groupByLeague(list, rankOf), (group) => leagueSection(group, props), { first: 10, isStale: () => mine !== drawn });
     if (matchFilter !== "predicted") return void draw(rows);
     content.setAttribute("aria-busy", "true");
     content.append(SkeletonMatchList({ leagues: 2, rows: 3 }));
@@ -123,7 +124,7 @@ export function HomeScreen(props) {
       content.replaceChildren();
       content.removeAttribute("aria-busy");
       const list = rows.filter((_, i) => found[i]);
-      if (list.length) draw(list);
+      if (list.length) draw(list, leaguePriority);
       else content.appendChild(h("div", { className: "empty-state" }, "No predicted matches for this day."));
     }).catch((error) => { if (mine === drawn) showError(error); });
   }

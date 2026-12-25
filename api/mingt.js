@@ -1,9 +1,8 @@
 // Admin API for the dashboard at /mingt-t. One endpoint, POST only, JSON in and
 // out: { action, ...params }. Everything except "login" needs a valid token.
 import crypto from "node:crypto";
-import {
-  env, adminConfigured, signToken, verifyToken, TOKEN_TTL_MS, clientIp, checkFactors, twoFactorConfigured,
-  supabaseConfigured, sb, HttpError, validateConfig, readConfig, writeConfig, audit, KNOWN_FLAGS, DEFAULT_CONFIG,
+import { allowedAdminEmails,
+  env, adminConfigured, signToken, verifyToken, TOKEN_TTL_MS, clientIp, supabaseConfigured, sb, HttpError, validateConfig, readConfig, writeConfig, audit, KNOWN_FLAGS, DEFAULT_CONFIG,
 } from "./_admin.js";
 import { adminSet, effective, isUuid } from "./_account.js";
 import { APP_VERSION } from "../src/config.js";
@@ -20,7 +19,7 @@ import { siteOrigin, spentToday, seoCap } from "./_site.js";
 import { auditHtml } from "../src/seoAudit.js";
 import { isKnownPath } from "../src/seoEntities.js";
 import { PLACEMENT_SLOTS, placementState, ctr } from "../src/placements.js";
-import { lockStatus, recordFailure, recordSuccess, consumeTotp, createSession, checkSession, reasonText, listSessions, revokeSession, revokeAll, storageReady, idleMs } from "./_adminsec.js";
+import { createSession, checkSession, reasonText, listSessions, revokeSession, revokeAll, storageReady, idleMs } from "./_adminsec.js";
 import { q as Q } from "./_query.js";
 
 const FOOTBALL_BASE = env("FOOTBALL_API_BASE") || "https://v3.football.api-sports.io";
@@ -89,7 +88,7 @@ async function overview() {
       { id: "accounts", label: "Account Premium & coins table", ok: accountsTable === true, detail: accountsTable === true ? "Ready" : "Run supabase/migrations/002_entitlements.sql (needed for Premium and coins on accounts)" },
       { id: "predtrack", label: "Server-side prediction tracking", ok: predictionsTable === true && flag("CRON_SECRET"), detail: predictionsTable !== true ? "Run supabase/migrations/004_predictions.sql" : !flag("CRON_SECRET") ? "CRON_SECRET is not set (the scheduled jobs can't run)" : `Ready · AI notes ${flag("DEEPSEEK_API_KEY") && Number(env("PREDICT_EXPLAIN_MAX")) > 0 ? "on" : "off"} · bookmaker odds ${env("PREDICT_ODDS") === "1" ? "on" : "off"}` },
       { id: "push", label: "Push notifications", ok: Array.isArray(pushRows) && pushConfigured() && flag("CRON_SECRET"), detail: !Array.isArray(pushRows) ? "Run supabase/migrations/005_usage_and_push.sql" : !pushConfigured() ? "Generate keys: node scripts/generate-vapid.mjs, then set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT" : !flag("CRON_SECRET") ? "CRON_SECRET is not set" : `Ready · ${pushRows.length} device${pushRows.length === 1 ? "" : "s"} signed up · the alert job must be scheduled every minute (docs/NOTIFICATIONS.md)` },
-      { id: "adminsec", label: "Admin sign-in protection", ok: adminSecReady === true && twoFactorConfigured(), detail: !twoFactorConfigured() ? "Two-factor is required: set ADMIN_TOTP_SECRET" : adminSecReady !== true ? "Run supabase/migrations/006_admin_security.sql (lockout and session controls are reduced until then)" : `Two-factor required, database lockout and ${Math.round(idleMs() / 60000)}-minute idle sessions active` },
+      { id: "adminsec", label: "Admin sign-in protection", ok: adminSecReady === true, detail: adminSecReady !== true ? "Run supabase/migrations/006_admin_security.sql (session controls are reduced until then)" : `Listed admin emails only, ${Math.round(idleMs() / 60000)}-minute idle sessions` },
       { id: "seo", label: "Search engine setup", ok: seoOk, detail: seoOk ? `SITE_URL set${env("GOOGLE_SITE_VERIFICATION") ? "" : " · add GOOGLE_SITE_VERIFICATION to claim the site in Search Console"} · full check on the SEO page` : "Set SITE_URL to your https address so canonical links and sitemaps never use a preview address" },
       { id: "site", label: "Public site URL", ok: flag("SITE_URL"), detail: flag("SITE_URL") ? env("SITE_URL") : "SITE_URL not set (the request host is used for canonical links)" },
       { id: "twofa", label: "Admin two-factor sign-in", ok: flag("ADMIN_TOTP_SECRET"), detail: flag("ADMIN_TOTP_SECRET") ? "Enabled" : "Not enabled: strongly recommended (ADMIN_TOTP_SECRET)" },
@@ -309,7 +308,7 @@ const ACTIONS = {
       listSessions(ctx.token.jti).catch(() => []),
       sb(`/rest/v1/admin_audit?action=in.(${Q.words(LOGIN_EVENTS)})&select=at,action,detail,ip&order=at.desc&limit=25`).catch(() => []),
     ]);
-    return { csp, twoFactor: twoFactorConfigured(), protectionsActive: ready, degradedSession: !!ctx.token.deg, idleMinutes: Math.round(idleMs() / 60000), bindIp: env("ADMIN_BIND_IP") === "1", sessions, events: Array.isArray(events) ? events : [] };
+    return { csp, protectionsActive: ready, degradedSession: !!ctx.token.deg, idleMinutes: Math.round(idleMs() / 60000), bindIp: env("ADMIN_BIND_IP") === "1", sessions, events: Array.isArray(events) ? events : [] };
   },
   session_revoke: async (body, ctx) => {
     const id = String(body.id || "");
@@ -443,11 +442,6 @@ export default async function handler(req, res) {
     console.error("Admin sign-in is off: it is not configured (see docs/ADMIN.md).");
     return res.status(503).json({ error: "Sign-in is unavailable right now.", code: "NOT_CONFIGURED" });
   }
-  // Two-factor is required, never optional: without it nobody can sign in.
-  if (!twoFactorConfigured()) {
-    console.error("Admin sign-in is off: two-factor is not configured (see docs/ADMIN.md).");
-    return res.status(503).json({ error: "Sign-in is unavailable right now.", code: "NOT_CONFIGURED" });
-  }
 
   const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return null; } })() : req.body;
   if (!body || typeof body.action !== "string") return res.status(400).json({ error: "Bad request" });
@@ -455,31 +449,23 @@ export default async function handler(req, res) {
 
   try {
     if (body.action === "login") {
-      // The dashboard probes with an empty login to learn whether the area is configured: not a failed attempt.
-      if (!body.password) return res.status(400).json({ error: "Enter your passphrase." });
-      const lock = await lockStatus(ip);
-      if (lock.seconds) return res.status(429).json({ error: `Too many attempts. Try again in ${Math.ceil(lock.seconds / 60)} minute(s).`, retryAfter: lock.seconds });
-      const { ok: factorsOk, step } = checkFactors({ email: body.email, password: body.password, code: body.code });
-      let ok = factorsOk, degraded = lock.degraded, replay = false;
-      if (ok) {
-        // Every authenticator code works once: burning the step makes a seen code useless.
-        const used = await consumeTotp(step);
-        degraded = degraded || used.degraded;
-        if (!used.ok) { ok = false; replay = true; }
+      // The dashboard also probes with no token to learn whether the area is configured.
+      const access = typeof body.accessToken === "string" ? body.accessToken : "";
+      if (!access || access.length > 4000) return res.status(400).json({ error: "Sign in to Scoutwave first." });
+      let user = null;
+      try { user = await sb("/auth/v1/user", { headers: { Authorization: `Bearer ${access}` } }); } catch { /* expired or forged */ }
+      if (!user?.email) return res.status(401).json({ error: "Your Scoutwave sign-in has expired. Sign in again." });
+      const email = user.email.toLowerCase();
+      if (!user.email_confirmed_at || !(await allowedAdminEmails()).includes(email) || (user.banned_until && new Date(user.banned_until) > new Date())) {
+        await audit("admin", "login.failed", {}, ip);
+        return res.status(403).json({ error: "This account is not an admin." });
       }
-      if (!ok) {
-        const fail = await recordFailure(ip);
-        if (fail.fails === 1 || fail.lockedSeconds) await audit("admin", fail.lockedSeconds ? "login.locked" : replay ? "login.replayed_code" : "login.failed", { lockedMinutes: Math.ceil(fail.lockedSeconds / 60) || 0 }, ip);
-        await sleep(400 + Math.floor(Math.random() * 300)); // slow down guessing
-        return res.status(401).json({ error: replay ? "That code was already used. Wait for the next one." : "Those details are not right." });
-      }
-      await recordSuccess(ip);
       const now = Date.now();
       req.__ip = ip;
       const session = await createSession(req, { now, ttl: TOKEN_TTL_MS });
-      degraded = degraded || session.degraded;
-      const token = signToken({ sub: "admin", iat: now, exp: now + TOKEN_TTL_MS, jti: session.id, ...(session.degraded ? { deg: 1 } : {}) });
-      await audit("admin", "login", { degraded }, ip);
+      const degraded = !!session.degraded;
+      const token = signToken({ sub: "admin", iat: now, exp: now + TOKEN_TTL_MS, jti: session.id, ...(degraded ? { deg: 1 } : {}) });
+      await audit("admin", "login", { email, degraded }, ip);
       return res.status(200).json({ token, expiresAt: now + TOKEN_TTL_MS, idleMinutes: Math.round(idleMs() / 60000), degraded, version: APP_VERSION });
     }
 

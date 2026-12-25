@@ -25,7 +25,8 @@ The URL is only obscurity. The protection is the sign-in and the server checks d
    - `ADMIN_PASSWORD_HASH`: scrypt hash of your passphrase (the passphrase itself is never stored)
    - `ADMIN_SESSION_SECRET`: signs session tokens (48+ random characters)
    - `ADMIN_TOTP_SECRET`: two-factor secret; add it to an authenticator app. **Required**: without it nobody can sign in
-   - `ADMIN_EMAIL`: optional, also required at sign-in
+   - `ADMIN_EMAIL`: optional extra admin addresses, comma separated. The main admin list is the
+     `admin_emails` table (`supabase/migrations/013_admin_emails.sql`)
    - `SUPABASE_SERVICE_ROLE_KEY`: from Supabase, Project Settings, API. **Server only.** Never put it in the app.
    - `SUPABASE_URL`: optional (defaults to the project the app already uses)
 3. Redeploy, open `https://your-site/mingt-t`, sign in with the passphrase and the 6-digit code.
