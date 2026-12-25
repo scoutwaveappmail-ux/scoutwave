@@ -59,7 +59,7 @@
   --shadow-md:0 10px 32px rgba(0,0,0,.10);
 
   /* Type */
-  --font-display:-apple-system,BlinkMacSystemFont,'Inter',system-ui,Roboto,'Segoe UI','Helvetica Neue',Arial,sans-serif;
+  --font-display:'DM Sans',-apple-system,BlinkMacSystemFont,system-ui,Roboto,'Segoe UI','Helvetica Neue',Arial,sans-serif;
   --font-mono:var(--font-display);
 
   --safe-top:env(safe-area-inset-top,0px);
@@ -170,7 +170,7 @@ button:active,[role=button]:active{opacity:.6}
   transition:transform .12s var(--ease),background .15s,opacity .15s;
 }
 .primary-button:active{transform:scale(.98);background:var(--accent-strong)}
-.primary-button:disabled{opacity:.35;pointer-events:none}
+.primary-button:disabled,.auth-screen button[type="submit"]:disabled{opacity:.6;background:rgba(128,128,128,.28);color:inherit;box-shadow:none}
 .secondary-button{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:12px;
   background:var(--accent-soft);color:var(--accent-text);font-size:16px;font-weight:600;transition:transform .12s var(--ease);
@@ -203,6 +203,14 @@ button:active,[role=button]:active{opacity:.6}
 .error-state,.async-error-state{padding:28px 24px;text-align:center;color:var(--danger);font-size:15px;line-height:1.45}
 .error-state p{margin:0 0 14px}
 .error-state .secondary-button,.app-error-card .secondary-button{margin:0 auto}
+/* UI polish */
+.error-state,.async-error-state{margin:24px 16px;padding:24px 20px;border-radius:18px;background:var(--card,rgba(128,128,128,.12));color:inherit}
+.bottom-nav .bottom-nav-item{font-size:11.5px;font-weight:600}
+.news-head,.page-intro-row .text-action{white-space:nowrap}
+.screen h1{text-wrap:balance}
+.primary-button:disabled,.auth-screen button[type="submit"]:disabled{opacity:.6;background:rgba(128,128,128,.28);color:inherit;box-shadow:none}
+.page-intro-row{flex-wrap:wrap;row-gap:4px;justify-content:space-between}
+body{font-variant-numeric:tabular-nums}
 .async-page-body{min-height:120px}
 .empty-card{margin:8px 0;padding:36px 24px;display:grid;justify-items:center;gap:6px;text-align:center}
 .empty-card strong{font-size:17px}
@@ -2581,3 +2589,4 @@ img.img-failed.venue-image,img.img-failed.stadium-image,img.img-failed.article-h
 @media (hover:none){
   .ios-match-main:hover,.league-row:hover{background:transparent}
 }
+

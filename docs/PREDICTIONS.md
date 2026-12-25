@@ -23,7 +23,7 @@ soon" and the VIP tab shows its sample notice. Turn it on for one device to try 
 - open the app once with `?flag=predictions:on` (use `:off` to undo), or
 - `localStorage.setItem("scoutwave.flag.predictions", "on")`
 
-To launch for everyone, set `predictions: true` in `src/features.js` (`FEATURE_DEFAULTS`).
+Predictions are on by default (`FEATURE_DEFAULTS` in `src/features.js`); switch them off in Admin > Remote config.
 
 ## The model (`src/predictions/model.js`, version `poisson-v2`)
 1. **Strengths.** From the league table it computes each team's attack and defence, first from

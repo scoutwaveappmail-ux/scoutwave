@@ -8,12 +8,12 @@
 //   - images / fonts: cache first.
 //   - API and auth traffic is never cached here (the app caches API data itself).
 // Bump CACHE to drop every previously cached file.
-const CACHE = "scoutwave-shell-v34";
+const CACHE = "scoutwave-shell-v36";
 const NAV_TIMEOUT_MS = 2500;
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png"];
 // Saved fresh at install (straight from the server, never from the browser's own cache) so the font, and the
 // stylesheets that declare it, always come from the same release. A failure here never blocks the install.
-const WARM = ["/src/assets/fonts/inter-latin-var.woff2", "/src/styles/boot.css", "/src/styles/theme.css"];
+const WARM = ["/src/assets/fonts/dmsans-latin-var.woff", "/src/styles/boot.css", "/src/styles/theme.css"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

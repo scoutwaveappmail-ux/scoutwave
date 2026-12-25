@@ -32,7 +32,6 @@ export function PremiumScreen({isVip,live,onSubscribe,onOpenThemes,onBack}){
    text("p",{},"Premium shows every pick in full, compares odds across bookmakers and tracks how the model performs.")
   ]),
   h("section",{className:"benefit-list card"},BENEFITS.map((item,i)=>h("div",{className:"benefit-row"},[
-   h("span",{className:"benefit-number mono"},String(i+1).padStart(2,"0")),
    text("strong",{},item),
    h("i",{"data-lucide":"check"})
   ]))),
