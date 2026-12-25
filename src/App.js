@@ -308,7 +308,7 @@ function App(state) {
 
   return h("div", { className: "app-shell" }, [
     content,
-    (state.tab === "auth" && !inEntity) || clubWelcome ? null : BottomNav({ active: navActive, onChange: actions.goTab }),
+    state.tab === "auth" && !inEntity ? null : BottomNav({ active: navActive, onChange: actions.goTab }),
   ]);
 }
 

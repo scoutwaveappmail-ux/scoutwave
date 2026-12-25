@@ -301,6 +301,7 @@ export function AuthScreen({ mode = "login" } = {}) {
   if (footer) content.append(footer);
   if (legal) content.append(legal);
 
+  const glow = h("div", { className: "auth-glow", "aria-hidden": "true" });
   container.append(glow, topbar, content);
   refresh();
   return container;
