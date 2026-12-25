@@ -1,5 +1,5 @@
 project_id = "fhsteyglvxuanyvgkkxp"
 
 [functions.api]
-# The handlers do their own sign-in checks; visitors, crawlers, Polar and cron have no Supabase JWT.
+# The handlers do their own sign-in checks; visitors, crawlers, Paystack and cron have no Supabase JWT.
 verify_jwt = false

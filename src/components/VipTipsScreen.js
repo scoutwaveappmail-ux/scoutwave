@@ -1,5 +1,4 @@
 import { h, text } from "../utils/h.js";
-import { matches } from "../data/mockData.js";
 import { isFeatureOn } from "../features.js";
 import { listPredicted, serverAccuracy } from "../predictions/engine.js";
 import { accuracySummary } from "../predictions/tracker.js";
@@ -76,24 +75,14 @@ export function VipTipsScreen({ isUnlocked, isVip = false, onRequestUpgrade = ()
     } }, label)
   )) : null;
   if (slip) slip.slot.hidden = true;
-  picksPanel.append(...[
-    live ? accuracySection() : null,
+  picksPanel.append(...(live ? [
+    accuracySection(),
     h("div", { className: "section-heading vip-heading" }, [
-      h("div", {}, [text("span", { className: "section-kicker" }, "Predictions"), text("h2", {}, live ? "Today's model picks" : "Sample picks")]),
-      live ? model.count : text("span", { className: "muted-count" }, matches.length + " picks"),
+      h("div", {}, [text("span", { className: "section-kicker" }, "Predictions"), text("h2", {}, "Today's model picks")]),
+      model.count,
     ]),
-    live
-      ? h("div", {}, [model.feed, h("p", { className: "pred-footnote" }, [h("i", { "data-lucide": "info" }), text("span", {}, "Picks come from Scoutwave's own statistical model, built from this season's league results. They are estimates, not guarantees or betting advice.")])])
-      : h("div", { className: "vip-list" }, matches.map((m) =>
-          h("article", { className: "vip-card " + (isUnlocked(m.id) ? "unlocked" : "locked") }, [
-            h("div", { className: "vip-card-top" }, [text("span", { className: "eyebrow" }, m.league), text("span", { className: "badge badge-muted" }, m.confidence + "%")]),
-            text("strong", { className: "vip-match" }, m.home + " vs " + m.away),
-            isUnlocked(m.id)
-              ? h("div", { className: "vip-pick" }, [text("span", { className: "eyebrow" }, "Pick"), text("strong", {}, m.winner), text("span", { className: "confidence" }, m.confidence + "% confidence")])
-              : h("div", { className: "vip-lock" }, [h("i", { "data-lucide": "lock" }), text("span", {}, "Prediction locked")]),
-          ])
-        ))
-  ].filter(Boolean));
+    h("div", {}, [model.feed, h("p", { className: "pred-footnote" }, [h("i", { "data-lucide": "info" }), text("span", {}, "Picks come from Scoutwave's own statistical model, built from this season's league results. They are estimates, not guarantees or betting advice.")])]),
+  ] : [h("div", { className: "empty-state" }, "Predictions are unavailable right now. Check back soon.")]));
 
   return h("main", { className: "screen vip-screen" }, [
     h("section", { className: "vip-hero" }, [
@@ -101,7 +90,6 @@ export function VipTipsScreen({ isUnlocked, isVip = false, onRequestUpgrade = ()
       text("h1", {}, "Today's predictions"),
       text("p", {}, "Our model's prediction and confidence for each match."),
     ]),
-    live ? null : h("section", { className: "card sample-notice" }, [h("i", { "data-lucide": "info" }), text("span", {}, "Sample picks. The picks below are placeholder data while live predictions are being connected, and no results have been tracked yet.")]),
     tabs,
     h("div", { className: "vip-panel-wrap" }, [picksPanel, slip ? slip.slot : null]),
   ]);

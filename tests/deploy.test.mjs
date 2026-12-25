@@ -33,7 +33,7 @@ await test("the backend runs on Vercel: within the function limit, no stale igno
   assert.ok(!JSON.stringify(vercel.rewrites).includes("supabase.co"), "no rewrite may still point at Supabase");
 });
 await test("every address the app or admin calls is a function or is rewritten to one", () => {
-  const called = new Set(["cron", "polar-webhook"]);
+  const called = new Set(["cron", "paystack-webhook"]);
   const scan = (dir) => { for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) scan(p); else if (p.endsWith(".js")) for (const m of read(p).matchAll(/["'`]\/api\/([a-z][a-z-]*)/g)) called.add(m[1]); } };
   scan("src"); scan("mingt-t"); for (const m of read("sw.js").matchAll(/["'`]\/api\/([a-z][a-z-]*)/g)) called.add(m[1]);
   assert.deepEqual([...called].filter((n) => !route("/api/" + n)), []);
@@ -72,6 +72,6 @@ await test("every module in api/ and server/ loads (no broken import path after 
   }
 });
 await test("the payment webhook keeps its raw-body setting", () => {
-  assert.match(read("api/polar-webhook.js"), /bodyParser:\s*false/);
+  assert.match(read("api/paystack-webhook.js"), /bodyParser:\s*false/);
 });
 console.log(`\n${passed} tests passed`);

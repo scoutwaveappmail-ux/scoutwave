@@ -2,6 +2,7 @@ import { h, text } from "../utils/h.js";
 import { SkeletonImage } from "./Skeleton.js";
 import { displayNameOf } from "./EditProfileScreen.js";
 import { VerifiedBadge } from "../utils/ui.js";
+import { isAdminAccount } from "../adminAccess.js";
 
 const icon = (name, cls) => h("i", { "data-lucide": name, className: cls || "", "aria-hidden": "true" });
 const chevron = () => icon("chevron-right", "profile-chevron");
@@ -26,6 +27,18 @@ function stat({ name, value, label, onClick, tone }) {
  ]);
 }
 
+// Filled in only for admin accounts, once the server has answered.
+function adminSlot(authUser) {
+ const slot = h("div", { className: "pf-admin" }, []);
+ if (authUser) isAdminAccount(authUser).then((admin) => {
+  if (!admin) return;
+  slot.replaceChildren(h("section", { className: "profile-group tone-red" }, [
+   row({ icon: "layout-grid", label: "Admin dashboard", onClick: () => window.location.assign("/mingt-t") })
+  ]));
+ });
+ return slot;
+}
+
 const THEME_LABEL = { system: "System", light: "Light", dark: "Dark" };
 
 export function ProfileScreen({ isVip, coins, favoritesCount, onOpenFavorites, onRequestUpgrade, onOpenCoins, theme, fxThemeName, onNavigate, avatarSrc, authUser, onOpenAuth, onSignOut }) {
@@ -33,12 +46,13 @@ export function ProfileScreen({ isVip, coins, favoritesCount, onOpenFavorites, o
  return h("main", { className: "screen profile-screen" }, [
   h("header", { className: "pf-hero" }, [
    h("div", { className: "pf-avatar-wrap" }, [
-    avatarSrc ? SkeletonImage({ src: avatarSrc, size: 92, radius: "50%" }) : h("div", { className: "pf-avatar" }, [text("span", {}, (displayNameOf(authUser) || "S").trim().charAt(0).toUpperCase() || "S")]),
-    h("button", { className: "pf-avatar-edit", onClick: () => onNavigate("edit-profile"), "aria-label": "Edit profile" }, [icon("pencil")])
+    avatarSrc ? SkeletonImage({ src: avatarSrc, size: 72, radius: "50%" }) : h("div", { className: "pf-avatar" }, [text("span", {}, (displayNameOf(authUser) || "S").trim().charAt(0).toUpperCase() || "S")]),
+    authUser ? h("button", { className: "pf-avatar-edit", onClick: () => onNavigate("edit-profile"), "aria-label": "Edit profile" }, [icon("pencil")]) : null
    ]),
-   h("strong", { className: "profile-name pf-name" }, [text("span", { className: "profile-name-text" }, displayNameOf(authUser)), isVip ? VerifiedBadge({ size: 20 }) : null]),
-   h("span", { className: "pf-chips" }, [
-    text("span", { className: "profile-plan" + (isVip ? " vip" : "") }, status)
+   h("div", { className: "pf-id" }, [
+    h("strong", { className: "profile-name pf-name" }, [text("span", { className: "profile-name-text" }, displayNameOf(authUser)), isVip ? VerifiedBadge({ size: 18 }) : null]),
+    authUser?.email ? text("span", { className: "pf-email" }, authUser.email) : null,
+    h("span", { className: "pf-chips" }, [text("span", { className: "profile-plan" + (isVip ? " vip" : "") }, status)])
    ])
   ]),
   h("section", { className: "pf-stats" }, [
@@ -47,9 +61,10 @@ export function ProfileScreen({ isVip, coins, favoritesCount, onOpenFavorites, o
   ]),
   h("button", { className: "pf-premium" + (isVip ? " active" : ""), onClick: onRequestUpgrade }, [
    h("span", { className: "pf-premium-icon" }, [icon("gem")]),
-   h("span", { className: "pf-premium-copy" }, [text("strong", {}, isVip ? "Premium is active" : "Upgrade to Premium"), text("small", {}, isVip ? "Manage your plan" : "Unlock every prediction")]),
+   h("span", { className: "pf-premium-copy" }, [text("strong", {}, isVip ? "Premium is active" : "Upgrade to Premium"), text("small", {}, isVip ? "See your benefits" : "Unlock every prediction")]),
    chevron()
   ]),
+  adminSlot(authUser),
   // Only for someone who is signed in: a guest has no profile or password to change.
   ...(authUser ? group("tone-red", [
    row({ icon: "user", label: "Edit profile", onClick: () => onNavigate("edit-profile") }),
@@ -75,7 +90,7 @@ export function ProfileScreen({ isVip, coins, favoritesCount, onOpenFavorites, o
    row({ icon: "shield", label: "Privacy policy", onClick: () => onNavigate("privacy-policy") }),
    row({ icon: "file-text", label: "Terms of use", onClick: () => onNavigate("terms-of-use") }),
    row({ icon: "info", label: "About", onClick: () => onNavigate("about") })
-  ]),
+  ], "Legal"),
   h("button", { className: "profile-login" + (authUser ? " signout" : ""), onClick: authUser ? onSignOut : onOpenAuth }, [text("span", {}, authUser ? "Sign out" : "Log in or create account")])
  ]);
 }

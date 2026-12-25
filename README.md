@@ -18,7 +18,7 @@ To check crawler pages after deploying: `curl -I -A googlebot https://your-domai
 
 Docs are in `docs/` (start with `SETUP.md` and `DEPLOY.md`); history is in `CHANGES.md`.
 
-- `api/` and `server/` – the backend: Vercel functions (`public.js`, `account.js`, `seo.js`, `cron.js`, `mingt.js`, `football.js`, `image-proxy.js`, `polar-webhook.js`) and the handlers they load.
+- `api/` and `server/` – the backend: Vercel functions (`public.js`, `account.js`, `seo.js`, `cron.js`, `mingt.js`, `football.js`, `image-proxy.js`, `paystack-webhook.js`) and the handlers they load.
 - `api/football.js` – allow-listed proxy to API-Football (key from env, edge caching per endpoint).
 - `src/api/footballApi.js` – client with TTL cache + request de-duplication (protects your daily quota).
 - `src/api/supabase.js` – minimal Supabase auth client (password, Google, recovery, profile update).

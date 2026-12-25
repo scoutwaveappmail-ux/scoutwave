@@ -11,7 +11,7 @@ Do these in order. Each section says what stops working if you skip it. Details 
 | **API-Football** (api-sports.io) | Fixtures, live scores, standings, lineups, teams and club search | Required (a paid plan is advised: the free one is 100 requests a day) |
 | **TheNewsAPI** (thenewsapi.com) | The News tab | Required for news |
 | **GOAL API** (goal-api.com) | A second source for day and live match lists: 1,000 free requests a day against API-Football's 100 | Optional (`docs/GOAL_API.md`) |
-| **Polar** (polar.sh) | Selling Premium and coins | Only to take payments |
+| **Paystack** (paystack.com) | Selling Premium | Only to take payments |
 | **Formspree** | Emailing you feedback, issue and contact messages | Only for the email copy (a copy is also stored in the admin inbox) |
 | **Google Cloud** (OAuth client) | "Continue with Google" sign-in, configured inside Supabase | Only for Google sign-in |
 | **DeepSeek** | A short written note on the most confident predictions | Optional |
@@ -34,7 +34,7 @@ Add them for Production (and Preview if you use it), then **redeploy**: Vercel a
 **Admin dashboard** (`/mingt-t`): run `node scripts/admin-setup.mjs "a long passphrase"` and paste what it prints.
 `ADMIN_PASSWORD_HASH`, `ADMIN_SESSION_SECRET`, `ADMIN_TOTP_SECRET` (required: nobody can sign in without it), `ADMIN_EMAIL`.
 
-**Payments (Polar)**: `POLAR_ACCESS_TOKEN`, `POLAR_WEBHOOK_SECRET`, `POLAR_PRODUCT_PREMIUM_1M`, `POLAR_PRODUCT_PREMIUM_12M`, `POLAR_PRODUCT_COINS_10`, `POLAR_PRODUCT_COINS_50`, `POLAR_PRODUCT_COINS_120`, `POLAR_PRODUCT_COINS_300`. Add `POLAR_SERVER=sandbox` while testing and remove it for live payments. See `docs/PAYMENTS.md`.
+**Payments (Paystack)**: `PAYSTACK_SECRET_KEY`. See docs/PAYMENTS.md.
 
 **Push notifications**: run `node scripts/generate-vapid.mjs` and add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (a real `mailto:` address). Never change them later or every signed-up device stops receiving. See `docs/NOTIFICATIONS.md`.
 
@@ -54,7 +54,7 @@ Never commit real keys. `.env.example` lists the names you need; optional ones a
 4. **Authentication > Providers**: enable Email (decide whether to require email confirmation) and, for Google sign-in, enable Google with a Google Cloud OAuth client (its redirect address is shown in Supabase).
 
 ## 4. Other service settings
-- **Polar**: one-time products at the prices in `PremiumScreen.js` and `CoinsScreen.js`; webhook `https://<your domain>/api/polar-webhook`, format Raw, events `order.paid` and `order.refunded`.
+- **Paystack**: webhook `https://<your domain>/api/paystack-webhook`.
 - **Formspree**: the form address is set in `src/api/feedback.js`; change it to your own form.
 - **Domain**: add it in Vercel; redirect `www` to the bare domain (or the reverse).
 
@@ -70,5 +70,5 @@ Never commit real keys. `.env.example` lists the names you need; optional ones a
 
 ## 6. After it is live
 - Search Console and Bing: verify with the two variables, then submit `https://<your domain>/sitemap.xml` (`docs/SEO.md`).
-- Test payments in Polar's sandbox first, then remove `POLAR_SERVER`.
+- Test with your Paystack test secret key first, then switch to the live key.
 - Run `npm test` before every deploy.

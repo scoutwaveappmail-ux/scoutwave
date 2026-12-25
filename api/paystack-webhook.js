@@ -1,15 +1,14 @@
-// Polar webhook: grants Premium / coins when an order is paid, takes them back
-// on a refund. Point Polar at  https://<your-domain>/api/polar-webhook  and
-// subscribe it to  order.paid  and  order.refunded.
+// Paystack webhook: grants Premium when a payment succeeds and takes it back on a
+// full refund. Set the Webhook URL in Paystack to  https://<your-domain>/api/paystack-webhook
 //
-// Safe against repeats: each Polar order id is recorded once (payment_events),
+// Safe against repeats: each payment reference is recorded once (payment_events),
 // so a retried or duplicated delivery never grants twice.
 import { HttpError, sb } from "./_admin.js";
 import { isUuid, grantPurchase, reversePurchase } from "./_account.js";
-import { itemForProduct, verifyWebhook } from "./_polar.js";
+import { entryFor, verifyTransaction, verifyWebhook } from "./_paystack.js";
 import { q } from "./_query.js";
 
-// The signature covers the exact bytes Polar sent, so the body must not be parsed first.
+// The signature covers the exact bytes Paystack sent, so the body must not be parsed first.
 export const config = { api: { bodyParser: false } };
 
 async function readRaw(req) {
@@ -25,42 +24,50 @@ async function readRaw(req) {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-function userOf(order) {
-  const fromMeta = String(order?.metadata?.user_id || "");
-  const fromCustomer = String(order?.customer?.external_id || "");
-  const id = fromMeta || fromCustomer;
-  if (!isUuid(id)) return null;
-  if (fromMeta && fromCustomer && fromMeta !== fromCustomer) return null; // disagree: don't guess
-  return id;
-}
-
-async function handlePaid(order) {
-  if (!order?.id) return "ignored: no order id";
-  const entry = itemForProduct(order.product_id || order.product?.id);
-  if (!entry) return "ignored: not a Scoutwave product";
-  const userId = userOf(order);
-  if (!userId) { console.error("polar order without a usable user:", order.id); return "ignored: no user"; }
-  if (order.status && order.status !== "paid") return "ignored: not paid";
+async function handlePaid(data) {
+  if (!data?.reference) return "ignored: no reference";
+  const tx = await verifyTransaction(data.reference);
+  if (tx.status !== "success") return "ignored: not paid";
+  let meta = tx.metadata;
+  if (typeof meta === "string") { try { meta = JSON.parse(meta); } catch { meta = null; } }
+  const item = String(meta?.item || "");
+  const entry = entryFor(item);
+  if (!entry) return "ignored: not a Scoutwave item";
+  const userId = String(meta?.user_id || "");
+  if (!isUuid(userId)) { console.error("paystack payment without a usable user:", tx.reference); return "ignored: no user"; }
+  // requested_amount is what we asked for; amount can be higher if the customer pays the fees.
+  if (tx.currency !== "NGN" || !(Number(tx.requested_amount ?? tx.amount) >= entry.kobo)) {
+    console.error("paystack payment with the wrong amount:", tx.reference);
+    return "ignored: wrong amount";
+  }
+  const order = { id: tx.reference };
 
   // Claim the order first. If it already exists this is a repeat delivery.
   const claimed = await sb("/rest/v1/payment_events?on_conflict=order_id", {
     method: "POST",
     headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
-    body: { order_id: order.id, user_id: userId, product_id: order.product_id || order.product?.id, item: entry.item, grant_days: entry.days, grant_coins: entry.coins },
+    body: { order_id: order.id, user_id: userId, product_id: item, item, grant_days: entry.days, grant_coins: entry.coins },
   });
   if (!Array.isArray(claimed) || !claimed[0]) return "already processed";
   try {
     await grantPurchase(userId, { days: entry.days, coins: entry.coins, reason: `purchase:${order.id}` });
   } catch (error) {
-    // Release the claim so Polar's retry can try again.
+    // Release the claim so Paystack's retry can try again.
     await sb(`/rest/v1/payment_events?order_id=eq.${q.text(order.id)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }).catch(() => {});
     throw error;
   }
-  return `granted ${entry.item}`;
+  return `granted ${item}`;
 }
 
-async function handleRefunded(order) {
-  if (!order?.id) return "ignored: no order id";
+async function handleRefunded(refund) {
+  const reference = refund?.transaction_reference;
+  if (!reference) return "ignored: no reference";
+  const tx = await verifyTransaction(reference);
+  if (tx.status !== "reversed" && !(Number(refund.amount) >= Number(tx.amount))) {
+    console.error("paystack partial refund, adjust by hand:", reference);
+    return "ignored: partial refund";
+  }
+  const order = { id: reference };
   const rows = await sb(`/rest/v1/payment_events?order_id=eq.${q.text(order.id)}&select=*&limit=1`);
   const event = Array.isArray(rows) ? rows[0] : null;
   if (!event) return "ignored: unknown order";
@@ -74,7 +81,7 @@ async function handleRefunded(order) {
   try {
     await reversePurchase(event.user_id, { days: event.grant_days, coins: event.grant_coins, reason: `refund:${order.id}` });
   } catch (error) {
-    // Un-mark the refund so Polar's retry takes the purchase back.
+    // Un-mark the refund so Paystack's retry takes the purchase back.
     await sb(`/rest/v1/payment_events?order_id=eq.${q.text(order.id)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { refunded_at: null } }).catch(() => {});
     throw error;
   }
@@ -89,15 +96,15 @@ export default async function handler(req, res) {
   try {
     const event = verifyWebhook(await readRaw(req), req.headers);
     let result = "ignored";
-    if (event.type === "order.paid") result = await handlePaid(event.data);
-    else if (event.type === "order.refunded") result = await handleRefunded(event.data);
+    if (event.event === "charge.success") result = await handlePaid(event.data);
+    else if (event.event === "refund.processed") result = await handleRefunded(event.data);
     return res.status(200).json({ ok: true, result });
   } catch (error) {
     if (error instanceof HttpError) {
-      // 4xx tells Polar the request itself was wrong; 5xx makes it retry later.
+      // 4xx tells Paystack the request itself was wrong; 5xx makes it retry later.
       return res.status(error.status >= 500 ? 500 : error.status).json({ error: error.message });
     }
-    console.error("polar webhook failed:", error?.message || error);
+    console.error("paystack webhook failed:", error?.message || error);
     return res.status(500).json({ error: "Something went wrong." });
   }
 }

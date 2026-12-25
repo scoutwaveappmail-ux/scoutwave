@@ -40,7 +40,7 @@ export const ABOUT_SECTIONS = [
   ] },
   { h: "Premium and coins", p: [
     "The core of Scoutwave is free. Premium unlocks every prediction in full, the complete odds comparison, tracked accuracy by market, an exclusive animated theme and a verified badge on your profile. Premium is bought for a fixed period as a one-time payment. It never renews on its own, so there is nothing to cancel.",
-    "Coins are a lighter option. You can spend them to unlock the tip for a single match or to unlock a theme. Payments are handled by our payment provider, Polar, on its own secure checkout page.",
+    "Coins are a lighter option. You can spend them to unlock the tip for a single match or to unlock a theme. Payments are handled by our payment provider, Paystack, on its own secure checkout page.",
   ] },
   { h: "What we stand for", ul: [
     "Few numbers, clearly shown.",
@@ -81,14 +81,14 @@ export const PRIVACY_SECTIONS = [
   ], ul: [
     "Supabase, for our database and sign-in.",
     "Vercel, for hosting and delivering the app.",
-    "Polar, for checkout and payment. Polar collects your payment and billing details directly under its own privacy policy.",
+    "Paystack, for checkout and payment. Paystack collects your payment and billing details directly under its own privacy policy.",
     "Formspree, which emails us the support and feedback messages you submit.",
     "Your browser's push service (operated by Google, Mozilla, Apple or Microsoft), which delivers notifications to your device.",
     "Google Fonts, which supplies the typeface. Your browser contacts Google to download it, which reveals your IP address to Google. The font is skipped on slow connections and in data saver mode.",
     "Football and news data providers. We request match and news data from our servers, so these providers do not receive your personal details.",
   ], },
   { h: "6. Payments", p: [
-    "When you buy Premium or coins you are sent to Polar's hosted checkout page. We pass along your email address and an internal account reference so we can match the payment to your account. Polar tells us when an order is paid or refunded, and we record the order number, the product and the result. We decide what each product is worth on our own server, so nothing sent from your browser can change a price or a reward.",
+    "When you buy Premium or coins you are sent to Paystack's hosted checkout page. We pass along your email address and an internal account reference so we can match the payment to your account. Paystack tells us when a payment is paid or refunded, and we record the payment reference, the product and the result. We decide what each product is worth on our own server, so nothing sent from your browser can change a price or a reward.",
   ] },
   { h: "7. How long we keep it", p: [
     "We keep account and purchase data while your account exists. If your account is deleted, the entitlements, coin ledger, order records and notification subscriptions linked to it are deleted too, apart from limited records we are required to keep for accounting, tax or legal reasons. Support messages are kept for as long as needed to handle your request and to understand recurring problems. Push subscriptions that stop working are removed automatically. Aggregated counts that contain no personal data may be kept indefinitely.",
@@ -132,7 +132,7 @@ export const TERMS_SECTIONS = [
     "Coins are virtual items used inside Scoutwave to unlock individual tips and themes. They have no cash value, cannot be transferred or exchanged for money, and are not a form of currency or deposit. We may change the coin price of tips and themes, and we may correct a balance if there was an error. Unlocked items stay unlocked on your account.",
   ] },
   { h: "7. Payments and refunds", p: [
-    "Payments are processed by Polar on its checkout page, and the price you see there is the price you pay. Premium or coins are added to your account once the payment is confirmed, which usually takes a few seconds but can take longer.",
+    "Payments are processed by Paystack on its checkout page, and the price you see there is the price you pay. Premium or coins are added to your account once the payment is confirmed, which usually takes a few seconds but can take longer.",
     "If something goes wrong, or you think you were charged by mistake, email " + SUPPORT_EMAIL + " with your order details. When an order is refunded, the Premium time or coins it provided are removed from your account. If you have already spent refunded coins, we may reduce your balance as far as it allows. Nothing in these terms limits any refund or cancellation rights you have under the law where you live.",
   ] },
   { h: "8. Acceptable use", p: ["When using Scoutwave, you agree not to:"], ul: [

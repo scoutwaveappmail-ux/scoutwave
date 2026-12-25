@@ -2,7 +2,7 @@ import { h, text } from "../utils/h.js";
 import { PageHeader } from "./PageHeader.js";
 import { FX_THEMES, fxEntitled, attachFx, fxPriceOf } from "../themeFx.js";
 
-const PREVIEW_TABS = [["games", "Games"], ["sparkles", "VIP"], ["trophy", "Leagues"], ["user-round", "Profile"]];
+const PREVIEW_TABS = [["games", "Games"], ["sparkles", "VIP"], ["trophy", "Leagues"], ["newspaper", "News"], ["user-round", "Profile"]];
 
 // A live miniature of the tab bar. Press and glide across it to play with the
 // effect, tap an item to slide the glass lens, whether or not the theme is unlocked.
@@ -14,11 +14,12 @@ function preview(theme) {
     h("div", { className: "bottom-nav-item fx-preview-item" + (i === 0 ? " active" : "") }, [h("i", { "data-lucide": icon }), text("span", {}, label)])
   );
   const bar = h("div", { className: "fx-preview-bar", "aria-hidden": "true" }, [lens, layer, ...items]);
+  bar.style.setProperty?.("--tabs", String(PREVIEW_TABS.length));
 
   let current = 0;
   bar.addEventListener("pointerdown", (event) => {
     const rect = bar.getBoundingClientRect();
-    const next = Math.max(0, Math.min(3, Math.floor(((event.clientX - rect.left - 6) / Math.max(1, rect.width - 12)) * 4)));
+    const next = Math.max(0, Math.min(PREVIEW_TABS.length - 1, Math.floor(((event.clientX - rect.left - 6) / Math.max(1, rect.width - 12)) * PREVIEW_TABS.length)));
     if (next === current) return;
     items[current].classList.remove("active");
     items[next].classList.add("active");

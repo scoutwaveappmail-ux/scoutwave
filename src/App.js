@@ -94,7 +94,7 @@ const actions = {
   subscribe: (plan) => {
     if (serverMode()) {
       showToast("Opening secure checkout…", "default", 3000);
-      startCheckout(plan === "1m" ? "premium:1m" : "premium:12m").catch((error) => showToast(safeMessage(error, "Couldn't start the checkout"), "error"));
+      startCheckout("premium:" + plan).catch((error) => showToast(safeMessage(error, "Couldn't start the checkout"), "error"));
       return;
     }
     store.setState({ isVip: true });

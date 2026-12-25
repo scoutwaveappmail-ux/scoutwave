@@ -73,7 +73,7 @@ flag on (Remote config, off by default) it works like this for **signed-in** use
 - Spending (unlocking a theme or a tip) is decided on the server: price from Remote config, balance checked,
   charged exactly once even on a double tap or two devices at once (optimistic concurrency), never below zero.
 - You grant or revoke Premium and coins in **Users**. Premium can have an end date.
-- The admin no longer shows payment (Polar) status. You can always add Premium and coins by hand under Users.
+- The admin no longer shows payment (Paystack) status. You can always add Premium and coins by hand under Users.
   The in-app checkout itself is described in `docs/PAYMENTS.md`.
 - Signing out clears account Premium and coins from the device.
 Turn the flag on only after running migration 002 (Overview shows a green check for it) and granting yourself

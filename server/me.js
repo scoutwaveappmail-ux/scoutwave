@@ -1,6 +1,6 @@
 // The signed-in person's Premium status, coins and unlocks.
 // GET with  Authorization: Bearer <their Supabase access token>.
-import { HttpError } from "../api/_admin.js";
+import { HttpError, allowedAdminEmails } from "../api/_admin.js";
 import { verifyUser, getRow, effective } from "../api/_account.js";
 
 export default async function handler(req, res) {
@@ -11,6 +11,9 @@ export default async function handler(req, res) {
   }
   try {
     const user = await verifyUser(req);
+    if (req.query?.check === "admin") {
+      return res.status(200).json({ isAdmin: !!user.email && (await allowedAdminEmails()).includes(user.email.toLowerCase()) });
+    }
     return res.status(200).json(effective(await getRow(user.id)));
   } catch (error) {
     if (error instanceof HttpError) return res.status(error.status).json({ error: error.message });

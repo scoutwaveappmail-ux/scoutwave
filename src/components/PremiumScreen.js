@@ -1,4 +1,5 @@
 import { h, text } from "../utils/h.js";
+import { PLANS, naira } from "../plans.js";
 import { PageHeader } from "./PageHeader.js";
 import { VerifiedBadge } from "../utils/ui.js";
 
@@ -24,6 +25,14 @@ export function PremiumScreen({isVip,live,onSubscribe,onOpenThemes,onBack}){
    ])
   ])
  ]);
+ let period="month";
+ const list=h("section",{className:"plan-list","aria-live":"polite"});
+ const paint=()=>list.replaceChildren(...PLANS.map(p=>h("button",{type:"button",className:"plan-card plan-row",onClick:()=>onSubscribe(p.id+(period==="week"?":1w":":1m"))},[
+  text("span",{className:"plan-name"},p.name),
+  h("span",{className:"plan-price"},[text("strong",{},naira(p[period])),text("small",{},"per "+period)])
+ ])));
+ const tabs=["week","month"].map(id=>h("button",{type:"button",role:"radio","aria-checked":String(id===period),className:id===period?"active":"",onClick:()=>{period=id;tabs.forEach((b,i)=>{const on=["week","month"][i]===id;b.className=on?"active":"";b.setAttribute("aria-checked",String(on));});paint();}},id==="week"?"Weekly":"Monthly"));
+ paint();
  return h("main",{className:"screen premium-screen"},[
   PageHeader({title:"Premium",onBack}),
   h("section",{className:"premium-hero"},[
@@ -35,10 +44,8 @@ export function PremiumScreen({isVip,live,onSubscribe,onOpenThemes,onBack}){
    text("strong",{},item),
    h("i",{"data-lucide":"check"})
   ]))),
-  h("section",{className:"plan-grid"},[
-   h("button",{className:"plan-card featured-plan",onClick:()=>onSubscribe("12m")},[text("span",{className:"eyebrow"},"12 months"),text("strong",{},"$59"),text("small",{},"Best value"),h("span",{className:"plan-cta"},"Choose plan")]),
-   h("button",{className:"plan-card",onClick:()=>onSubscribe("1m")},[text("span",{className:"eyebrow"},"1 month"),text("strong",{},"$9"),text("small",{},"Flexible"),h("span",{className:"plan-cta"},"Choose plan")])
-  ]),
-  text("p",{className:"prototype-note"},live?"Secure checkout by Polar. Premium is added to your account as soon as the payment clears.":"This is a prototype checkout; no real payment is processed.")
+  h("div",{className:"seg plan-period",role:"radiogroup","aria-label":"Billing period"},tabs),
+  list,
+  text("p",{className:"prototype-note"},live?"Secure checkout by Paystack. Premium is added to your account as soon as the payment clears.":"This is a prototype checkout; no real payment is processed.")
  ]);
 }

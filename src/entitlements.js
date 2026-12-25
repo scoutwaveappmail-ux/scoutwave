@@ -80,7 +80,7 @@ export async function spendCoins(item) {
   return entitlements;
 }
 
-// Open a Polar checkout for "premium:1m", "premium:12m" or "coins:<pack>". Leaves the app for the hosted payment page.
+// Open a Paystack checkout for "premium:<plan>:<period>" or "coins:<pack>". Leaves the app for the hosted payment page.
 export async function startCheckout(item) {
   const { url } = await call("/api/checkout", { method: "POST", body: { item } });
   if (typeof url !== "string" || !/^https:\/\//.test(url)) throw new Error("Couldn't start the checkout. Try again.");
@@ -93,7 +93,7 @@ async function finishCheckoutReturn() {
   let params;
   try { params = new URLSearchParams(window.location.search); } catch { return; }
   if (params.get("checkout") !== "success") return;
-  params.delete("checkout"); params.delete("checkout_id");
+  params.delete("checkout"); params.delete("trxref"); params.delete("reference");
   const query = params.toString();
   window.history.replaceState(window.history.state, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
   const before = store.getState();

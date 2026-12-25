@@ -34,18 +34,6 @@ SITE_URL=https://app.myscoutwave.com
 # ADMIN_SESSION_SECRET=
 # ADMIN_TOTP_SECRET=
 # ADMIN_EMAIL=
-# --- Payments (Polar, polar.sh): see docs/PAYMENTS.md
-# POLAR_ACCESS_TOKEN=
-# POLAR_WEBHOOK_SECRET=
-# Use "sandbox" while testing with Polar's sandbox (sandbox.polar.sh); leave empty for live payments.
-# POLAR_SERVER=
-# One Polar product id per item (one-time products, not subscriptions).
-# POLAR_PRODUCT_PREMIUM_1M=
-# POLAR_PRODUCT_PREMIUM_12M=
-# POLAR_PRODUCT_COINS_10=
-# POLAR_PRODUCT_COINS_50=
-# POLAR_PRODUCT_COINS_120=
-# POLAR_PRODUCT_COINS_300=
 # --- Server-side predictions: see docs/PREDICTIONS.md
 # Required: The scheduled jobs send this as "Authorization: Bearer ..." (see supabase/cron.sql). Any long random string (16+ characters).
 # CRON_SECRET=
@@ -116,3 +104,6 @@ SITE_URL=https://app.myscoutwave.com
 # MCP_DISABLED=
 # MCP_RATE_PER_MIN=
 ```
+
+# --- Payments (Paystack): see docs/PAYMENTS.md
+# PAYSTACK_SECRET_KEY=

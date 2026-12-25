@@ -1,9 +1,9 @@
-// Start a Polar checkout for the signed-in person.
-// POST { item: "premium:1m" | "premium:12m" | "coins:10" | "coins:50" | "coins:120" | "coins:300" }
+// Start a Paystack checkout for the signed-in person.
+// POST { item: "premium:<lite|pro|plus>:<1w|1m>" | "coins:10|50|120|300" }
 // with  Authorization: Bearer <their Supabase access token>  ->  { url }
 import { HttpError, readConfig } from "../api/_admin.js";
 import { verifyUser } from "../api/_account.js";
-import { createCheckout } from "../api/_polar.js";
+import { createCheckout } from "../api/_paystack.js";
 import { siteOrigin } from "../api/_site.js";
 
 export default async function handler(req, res) {
@@ -23,7 +23,7 @@ export default async function handler(req, res) {
       item,
       userId: user.id,
       email: user.email,
-      successUrl: `${siteOrigin(req)}/${page}?checkout=success&checkout_id={CHECKOUT_ID}`,
+      successUrl: `${siteOrigin(req)}/${page}?checkout=success`,
     });
     return res.status(200).json({ url });
   } catch (error) {

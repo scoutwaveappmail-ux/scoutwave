@@ -1,6 +1,6 @@
 import { h, text } from "../utils/h.js";
 import { PageHeader } from "./PageHeader.js";
-import { faqItems } from "../data/mockData.js";
+import { faqItems } from "../data/faq.js";
 export function HelpCentreScreen({onBack}){
  return h("main",{className:"screen help-screen"},[
   PageHeader({title:"Help centre",onBack}),

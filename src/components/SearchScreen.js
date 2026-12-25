@@ -6,6 +6,7 @@ import { buildSlug } from "../utils/slug.js";
 import { localDateISO, isLive, isFinished, statusLabel } from "../utils/fixtures.js";
 import { navigate } from "../router.js";
 import { safeMessage } from "../utils/errors.js";
+import { SearchNews } from "./SearchNews.js";
 
 const skeletonRow = () => SkeletonRow({ lines: 1 });
 
@@ -172,9 +173,10 @@ const MIN_QUERY = 3;
 // One tab's results area. All query tabs share the single search field above
 // them; a tab only fetches when it is the visible one, and only when its last
 // loaded query differs from the current one.
-function buildQueryMode({ keys, big, emptyMessage }) {
+function buildQueryMode({ id, keys, big, emptyMessage }) {
   const node = h("div", {});
-  const emptyState = emptyText(emptyMessage);
+  // The "All" tab greets you with the news; the others explain what they search.
+  const emptyState = id === "all" ? SearchNews() : emptyText(emptyMessage);
   const noResults = h("div", { hidden: true });
   const sectionsWrap = h("div", {});
   node.append(emptyState, noResults, sectionsWrap);
@@ -237,8 +239,8 @@ export function SearchScreen({ onBack }) {
 
   container.append(
     PageHeader({ title: "Search", onBack }),
-    h("div", { className: "search-tabs", role: "tablist", "aria-label": "Search categories" }, tabs),
     field.node,
+    h("div", { className: "search-tabs", role: "tablist", "aria-label": "Search categories" }, tabs),
     ...QUERY_TABS.map((tab) => modes.get(tab.id).node)
   );
   modes.forEach((mode, id) => { mode.node.hidden = id !== active; });
