@@ -2,7 +2,6 @@ import { h, text } from "../utils/h.js";
 import { SkeletonImage } from "./Skeleton.js";
 import { displayNameOf } from "./EditProfileScreen.js";
 import { VerifiedBadge } from "../utils/ui.js";
-import { ClubTiles, ClubCrest } from "./ClubPicker.js";
 
 const icon = (name, cls) => h("i", { "data-lucide": name, className: cls || "", "aria-hidden": "true" });
 const chevron = () => icon("chevron-right", "profile-chevron");
@@ -29,7 +28,7 @@ function stat({ name, value, label, onClick, tone }) {
 
 const THEME_LABEL = { system: "System", light: "Light", dark: "Dark" };
 
-export function ProfileScreen({ isVip, coins, favoritesCount, onOpenFavorites, onRequestUpgrade, onOpenCoins, theme, fxThemeName, clubName, club, showClubPrompt, onPickClub, onNavigate, avatarSrc, authUser, onOpenAuth, onSignOut }) {
+export function ProfileScreen({ isVip, coins, favoritesCount, onOpenFavorites, onRequestUpgrade, onOpenCoins, theme, fxThemeName, onNavigate, avatarSrc, authUser, onOpenAuth, onSignOut }) {
  const status = isVip ? "VIP member" : authUser ? "Signed in" : "Guest";
  return h("main", { className: "screen profile-screen" }, [
   h("header", { className: "pf-hero" }, [
@@ -39,8 +38,7 @@ export function ProfileScreen({ isVip, coins, favoritesCount, onOpenFavorites, o
    ]),
    h("strong", { className: "profile-name pf-name" }, [text("span", { className: "profile-name-text" }, displayNameOf(authUser)), isVip ? VerifiedBadge({ size: 20 }) : null]),
    h("span", { className: "pf-chips" }, [
-    text("span", { className: "profile-plan" + (isVip ? " vip" : "") }, status),
-    club ? h("span", { className: "profile-club" }, [ClubCrest(club, 16), text("span", {}, club.name)]) : null
+    text("span", { className: "profile-plan" + (isVip ? " vip" : "") }, status)
    ])
   ]),
   h("section", { className: "pf-stats" }, [
@@ -51,10 +49,6 @@ export function ProfileScreen({ isVip, coins, favoritesCount, onOpenFavorites, o
    h("span", { className: "pf-premium-icon" }, [icon("gem")]),
    h("span", { className: "pf-premium-copy" }, [text("strong", {}, isVip ? "Premium is active" : "Upgrade to Premium"), text("small", {}, isVip ? "Manage your plan" : "Unlock every prediction")]),
    chevron()
-  ]),
-  !showClubPrompt ? null : h("section", { className: "club-prompt card profile-club-prompt" }, [
-   h("div", { className: "club-prompt-copy" }, [text("strong", {}, "Which club do you support?"), text("p", {}, "Pick yours and the whole app wears its colours and crest.")]),
-   ClubTiles({ onSelect: onPickClub, variant: "row" })
   ]),
   // Only for someone who is signed in: a guest has no profile or password to change.
   ...(authUser ? group("tone-red", [
@@ -68,7 +62,7 @@ export function ProfileScreen({ isVip, coins, favoritesCount, onOpenFavorites, o
   ], "Football"),
   ...group("tone-orange", [
    row({ icon: "bell", label: "Notifications", onClick: () => onNavigate("notifications") }),
-   row({ icon: "moon", label: "Appearance", trailing: clubName || THEME_LABEL[theme] || "System", onClick: () => onNavigate("appearance") }),
+   row({ icon: "moon", label: "Appearance", trailing: THEME_LABEL[theme] || "System", onClick: () => onNavigate("appearance") }),
    row({ icon: "palette", label: "Advanced themes", trailing: fxThemeName, onClick: () => onNavigate("themes") })
   ], "Preferences"),
   ...group("tone-gray", [

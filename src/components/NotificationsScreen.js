@@ -13,7 +13,6 @@ const PREFS = [
 const LIVE_PREFS = [
   ["goalVibration","Goal vibration","Vibrate when a goal goes in on a match you're watching or have starred.","vibrate"],
   ["whistles","Half-time and full-time whistle","Blow the whistle when the half or the match ends.","volume-2"],
-  ["goalCelebration","Goal celebration","Confetti and your club's crest when the club you support scores.","sparkles"],
   ["liveCard","Live match card","Pin starred matches that are in play above the tab bar, wherever you are in the app.","eye"]
 ];
 const canVibrate = typeof navigator !== "undefined" && typeof navigator.vibrate === "function";

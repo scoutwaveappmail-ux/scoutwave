@@ -55,7 +55,7 @@ export function RecapScreen({ onBack }) {
   function drawPage() {
     body.replaceChildren();
     if (!club) {
-      body.appendChild(h("section", { className: "card diary-empty" }, [text("strong", {}, "Pick a club"), text("p", {}, "Choose the club you support, or star a club, to see its season recap."), h("button", { type: "button", className: "primary-button", onClick: () => navigate("/appearance") }, "Pick my club")]));
+      body.appendChild(h("section", { className: "card diary-empty" }, [text("strong", {}, "Star a club"), text("p", {}, "Star a club to see its season recap."), h("button", { type: "button", className: "primary-button", onClick: () => navigate("/appearance") }, "Pick my club")]));
       return;
     }
     if (clubs.length > 1) body.appendChild(pills(clubs.map((c) => ({ id: String(c.id), label: c.name })), (id) => { club = clubs.find((c) => String(c.id) === id); drawRecap(); }, String(club.id)).node);

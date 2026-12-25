@@ -1,10 +1,9 @@
-import { clubFromSaved, clubSnapshot } from "./clubs.js";
 
 const STORAGE_KEY = "scoutwave.app.state.v2";
 const PERSISTED_KEYS = [
   "isVip", "coins", "unlockedMatchIds", "favorites",
   "selectedDayOffset", "avatarId", "notificationPrefs", "theme",
-  "unlockedThemes", "fxTheme", "clubTheme", "clubPromptUntil", "perfMode"
+  "unlockedThemes", "fxTheme", "perfMode"
 ];
 const THEME_VALUES = new Set(["system", "light", "dark"]);
 
@@ -77,7 +76,6 @@ function readPersisted() {
     if (parsed.fxTheme === null || FX_THEME_IDS.includes(parsed.fxTheme)) safe.fxTheme = parsed.fxTheme;
     if (["auto", "on", "off"].includes(parsed.perfMode)) safe.perfMode = parsed.perfMode;
     // One of the four clubs (colours from our own table) or a searched club (every field checked); else standard colours.
-    safe.clubTheme = clubSnapshot(clubFromSaved(parsed.clubTheme));
     if (Number.isFinite(parsed.clubPromptUntil) && parsed.clubPromptUntil >= 0) safe.clubPromptUntil = parsed.clubPromptUntil;
     return safe;
   } catch {
@@ -155,7 +153,6 @@ export const store = createStore({
   notificationPrefs: { ...DEFAULT_NOTIFICATION_PREFS },
   unlockedThemes: [],
   fxTheme: null,
-  clubTheme: null,
   clubPromptUntil: 0,
   perfMode: "auto",
 });

@@ -37,7 +37,7 @@ await test("the launch screen is a branded splash (mark with waves, wordmark, li
   assert.ok(!/ style=/.test(main), "no inline styles (the Content-Security-Policy forbids them)");
   assert.match(html, /rel="preload" href="\/src\/assets\/scoutwave-mark-white\.png" as="image"/);
 });
-await test("splash styles: the app's own tokens, club colour from first paint, graceful fallbacks, calm for reduced motion and weak phones", () => {
+await test("splash styles: the app's own tokens, graceful fallbacks, calm for reduced motion and weak phones", () => {
   assert.match(boot, /\.boot-screen\{[^}]*background:var\(--bg,#f2f2f7\)/);
   assert.match(boot, /color-mix\(in srgb,var\(--accent,#d50000\)/);
   assert.match(boot, /@supports \(\(-webkit-mask-image:url\(x\)\) or \(mask-image:url\(x\)\)\)/, "the wordmark cut-out needs a mask, and is simply absent without one");
@@ -46,35 +46,4 @@ await test("splash styles: the app's own tokens, club colour from first paint, g
   assert.match(boot, /\.boot-button\{[^}]*var\(--accent,#d50000\)/, "the error screen shares the look");
 });
 
-const { ClubStep } = await import("../src/components/ClubStep.js");
-await test("club step: choosing updates the cards in place (the grid is never rebuilt, so keyboard focus stays), swaps the hero, enables Continue", () => {
-  let confirmed = null, skipped = 0;
-  const step = ClubStep({ onConfirm: (c) => { confirmed = c.id; }, onSkip: () => { skipped++; } });
-  const grid = all(step).find((n) => /club-step-grid/.test(n.className));
-  const cards = () => all(step).filter((n) => /^club-card( selected)?$/.test(n.className));
-  const hero = all(step).find((n) => n.className === "club-step-hero");
-  const button = all(step).find((n) => n.className === "primary-button");
-  assert.equal(cards().length, 4);
-  assert.equal(grid.attrs.role, "radiogroup");
-  assert.ok(button.disabled, "nothing chosen yet");
-  assert.ok(all(hero).some((n) => n.className === "club-step-brand"), "the Scoutwave mark until a club is chosen");
-  const before = cards(); before[1].click();
-  assert.deepEqual(cards(), before, "same card nodes: nothing was rebuilt");
-  assert.deepEqual(cards().map((c) => c.attrs["aria-checked"]), ["false", "true", "false", "false"]);
-  assert.equal(cards()[1].className, "club-card selected"); assert.equal(grid.className, "club-step-grid club-card-grid has-choice");
-  assert.ok(all(hero).some((n) => n.className === "club-step-plate"), "the crest takes the hero's place");
-  assert.ok(!button.disabled);
-  before[3].click(); assert.deepEqual(cards().map((c) => c.attrs["aria-checked"]), ["false", "false", "false", "true"]);
-  button.click(); assert.equal(confirmed, "man-united");
-  all(step).find((n) => n.className === "club-step-skip").click(); assert.equal(skipped, 1);
-  assert.ok(/Glory glory/.test(step.text()), "each card shows its club's motto");
-});
-await test("club cards: kit stripe, tint, dimmed others, staggered entry that never freezes the pressed/selected transforms, buttons that stay on screen", () => {
-  assert.match(css, /\.club-card::after\{[^}]*linear-gradient\(90deg,var\(--club-1,var\(--accent\)\) 50%,var\(--club-2,var\(--accent\)\) 50%\)/);
-  assert.match(css, /\.club-card-grid\.has-choice \.club-card:not\(\.selected\)\{opacity:\.66\}/);
-  assert.match(css, /\.club-step-grid \.club-card\{animation:club-in \.46s var\(--ease\) backwards;/, "backwards, not both: a forwards fill would override transform");
-  assert.match(css, /html\[data-lowend\] \.club-step-grid \.club-card\{animation:none\}/);
-  assert.match(css, /@supports \(overflow:clip\)\{\.auth-screen\{overflow:clip\}\}/);
-  assert.match(css, /\.club-step-actions\{position:sticky;bottom:0;/);
-});
 console.log(`\n${passed} tests passed`);

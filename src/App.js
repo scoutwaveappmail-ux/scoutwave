@@ -13,7 +13,6 @@ import { initThemeFx, activeFxTheme, fxThemeById, fxPriceOf } from "./themeFxDat
 import { initRemoteConfig, REMOTE_EVENT } from "./remoteConfig.js";
 import { initEntitlements, serverMode, spendCoins, startCheckout, tipCost } from "./entitlements.js";
 import { blockingNotice, blockingScreen, announcementBar } from "./components/RemoteNotices.js";
-import { clubFromSaved, clubSnapshot, isClubId } from "./clubs.js";
 import { initLiveAlerts } from "./liveAlerts.js";
 import { applyRouteSeo } from "./seo.js";
 import { initPerf } from "./perf.js";
@@ -76,7 +75,7 @@ const PROFILE_SUBPAGES = [
   "terms-of-use", "about", "appearance", "themes", "premium", "coins", "avatar", "diary", "hub", "recap",
 ];
 // Screens that only need onBack (and the signed-in user): tab -> component file. Loaded on demand.
-const PLAIN = { "help-centre": "HelpCentreScreen", "report-issue": "ReportIssueScreen", feedback: "FeedbackScreen", "contact-us": "ContactUsScreen", "privacy-policy": "PrivacyPolicyScreen", "terms-of-use": "TermsOfUseScreen", about: "AboutScreen", diary: "DiaryScreen", hub: "HubScreen", recap: "RecapScreen", "my-club": "MyClubScreen" };
+const PLAIN = { "help-centre": "HelpCentreScreen", "report-issue": "ReportIssueScreen", feedback: "FeedbackScreen", "contact-us": "ContactUsScreen", "privacy-policy": "PrivacyPolicyScreen", "terms-of-use": "TermsOfUseScreen", about: "AboutScreen", diary: "DiaryScreen", hub: "HubScreen", recap: "RecapScreen" };
 
 // Actions — the only functions that touch the store or the URL. Components
 // never call store.setState or history directly, they receive these as
@@ -152,15 +151,6 @@ const actions = {
   // checkmark moves to the new choice.
   setTheme: (theme) => store.setState({ theme }),
   setPerfMode: (perfMode) => store.setState({ perfMode }),
-  // Any club, or null for the standard colours; kept on the account too. "No club" stops the club card for good.
-  setClubTheme: (club) => {
-    clubWelcomeOpen = false;
-    store.setState({ clubTheme: clubSnapshot(club), clubPromptUntil: club ? 0 : Number.MAX_SAFE_INTEGER });
-    showToast(club ? `${club.name} colours applied` : "Standard colours restored", "success");
-    if (store.getState().authUser) import("./clubSync.js").then((m) => m.saveClubToAccount(club ? clubSnapshot(club) : "none")).catch(() => {});
-  },
-  // "Not now" on the Home card: ask again in a week.
-  snoozeClubPrompt: () => { clubWelcomeOpen = false; store.setState({ clubPromptUntil: Date.now() + 7 * 86400000 }); },
   applyFxTheme: (id) => {
     store.setState({ fxTheme: id });
     showToast(id ? `${fxThemeById(id)?.name} theme applied` : "Standard theme restored", "success");
@@ -203,16 +193,6 @@ const actions = {
   },
 };
 
-// Right after signing in, someone whose account has no club saved is asked once (full screen) until they answer.
-let clubWelcomeOpen = false;
-// Already answered "which club?" on the account?
-const clubAnsweredOnAccount = (state) => { const remote = state.authUser?.user_metadata?.club; return isClubId(remote) || remote === "none"; };
-// Should we still ask? Not when a club is chosen, "no club" was said, or during a snooze.
-const clubAskable = (state) => !state.clubTheme && !clubAnsweredOnAccount(state) && Date.now() >= state.clubPromptUntil;
-function needsClubWelcome(state) {
-  return !!state.authUser && state.tab === "home" && !state.openFixtureId && !state.openEntity && !state.modal && clubAskable(state);
-}
-
 function App(state) {
   const isUnlocked = (matchId) => state.isVip || state.unlockedMatchIds.includes(matchId);
   const isFavorite = (type, id) => (state.favorites[type] || []).includes(id);
@@ -221,11 +201,7 @@ function App(state) {
   const signIn = () => actions.goTo("auth");
 
   let content;
-  const clubWelcome = clubWelcomeOpen || needsClubWelcome(state);
-  if (clubWelcome) clubWelcomeOpen = true;
-  if (clubWelcome) {
-    content = lazyScreen("ClubWelcome", () => import("./components/ClubWelcome.js"), { onChoose: actions.setClubTheme, onSkip: actions.snoozeClubPrompt });
-  } else if (state.openFixtureId) {
+  if (state.openFixtureId) {
     content = lazyScreen("MatchScreen", () => import("./components/MatchScreen.js"), {
       fixtureId: state.openFixtureId,
       matchTab: state.matchTab,
@@ -256,11 +232,6 @@ function App(state) {
       onSelectDay: actions.selectDay,
       onOpenProfile: () => actions.goTab("profile"),
       onOpenSearch: () => actions.goTo("search"),
-      club: clubFromSaved(state.clubTheme),
-      showClubPrompt: clubAskable(state),
-      onPickClub: actions.setClubTheme,
-      onSnoozeClub: actions.snoozeClubPrompt,
-      onOpenAppearance: () => actions.goTo("appearance"),
     });
   } else if (state.tab === "leagues") {
     content = lazyScreen("LeaguesScreen", () => import("./components/LeaguesScreen.js"));
@@ -292,7 +263,7 @@ function App(state) {
   } else if (state.tab === "notifications") {
     content = lazyScreen("NotificationsScreen", () => import("./components/NotificationsScreen.js"), { prefs: state.notificationPrefs, onTogglePref: actions.toggleNotificationPref, onBack });
   } else if (state.tab === "appearance") {
-    content = lazyScreen("AppearanceScreen", () => import("./components/AppearanceScreen.js"), { current: state.theme, club: state.clubTheme, perfMode: state.perfMode, onPerfMode: actions.setPerfMode, fxActive: fxThemeById(activeFxTheme(state))?.name || "", onSelect: actions.setTheme, onSelectClub: actions.setClubTheme, onBack });
+    content = lazyScreen("AppearanceScreen", () => import("./components/AppearanceScreen.js"), { current: state.theme, perfMode: state.perfMode, onPerfMode: actions.setPerfMode, fxActive: fxThemeById(activeFxTheme(state))?.name || "", onSelect: actions.setTheme, onBack });
   } else if (state.tab === "themes") {
     content = lazyScreen("ThemesScreen", () => import("./components/ThemesScreen.js"), {
       coins: state.coins,
@@ -319,10 +290,6 @@ function App(state) {
       onOpenCoins: actions.openCoins,
       theme: state.theme,
       fxThemeName: fxThemeById(activeFxTheme(state))?.name || "",
-      clubName: clubFromSaved(state.clubTheme)?.name || "",
-      club: clubFromSaved(state.clubTheme),
-      showClubPrompt: !state.clubTheme && !clubAnsweredOnAccount(state) && state.clubPromptUntil !== Number.MAX_SAFE_INTEGER,
-      onPickClub: actions.setClubTheme,
       onNavigate: actions.goTo,
       avatarSrc,
       authUser: state.authUser,
@@ -399,13 +366,6 @@ function render() {
   }
 }
 
-// The club is also kept on the account (src/clubSync.js, loaded once someone is signed in).
-let clubSync = null;
-function syncClub(state) {
-  if (clubSync) return clubSync.syncClubWithAccount(state);
-  if (state.authUser) import("./clubSync.js").then((m) => { clubSync = m; m.syncClubWithAccount(store.getState()); }).catch(() => {});
-}
-
 // A signed-in user has no business on the sign-in / sign-up screens (e.g. after
 // returning from Google). Password reset and "set new password" stay reachable.
 function guardAuthRoute(state) {
@@ -415,7 +375,6 @@ function guardAuthRoute(state) {
 }
 
 store.subscribe(guardAuthRoute);
-store.subscribe(syncClub);
 // Several state changes in the same moment (a tap that sets the tab, the day and a toast) rebuild the
 // screen once, not once per change: less work and less memory churn, and no visible difference.
 let renderQueued = false;
@@ -450,16 +409,6 @@ whenIdle(() => {
   import("./push.js").then((m) => m.initPush()).catch(() => {});
   import("./liveWatch.js").then((m) => m.initLiveWatch()).catch(() => {});
 }, 3000);
-// The colour maths and palettes (src/clubTheme.js) load only for someone who has picked a club; the boot script has
-// already set the accent before first paint, so there is no flash.
-let clubThemeLoading = false;
-function loadClubTheme(state) {
-  if (clubThemeLoading || !state.clubTheme) return;
-  clubThemeLoading = true;
-  import("./clubTheme.js").then((m) => m.initClubTheme()).catch(() => { clubThemeLoading = false; });
-}
-loadClubTheme(store.getState());
-store.subscribe(loadClubTheme);
 initThemeFx();
 initLiveAlerts();
 const authBoot = initializeAuth();

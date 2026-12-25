@@ -24,25 +24,8 @@ const all = (n, out = []) => { out.push(n); (n.children || []).forEach((c) => al
 const words = (n) => n.text().replace(/\s+/g, " ").trim();
 
 
-const { ClubSearch } = await import("../src/components/ClubSearch.js");
 const { SlipGenerator } = await import("../src/components/SlipGenerator.js");
-const { ClubStep } = await import("../src/components/ClubStep.js");
 
-await test("the club search asks for three letters before it searches, and says so", () => {
-  const box = ClubSearch({ onPick() {} });
-  const input = all(box).find((n) => n.tag === "input");
-  input.value = "pa"; input.listeners.input.forEach((f) => f());
-  assert.match(words(box), /at least 3 letters/);
-  input.value = ""; input.listeners.input.forEach((f) => f());
-  assert.doesNotMatch(words(box), /at least 3 letters/);
-});
-await test("the sign-up club step offers the four quick picks and a search for every other club", () => {
-  const step = ClubStep({ primaryLabel: "Continue", onConfirm() {}, onSkip() {} });
-  const nodes = all(step);
-  assert.equal(nodes.filter((n) => n.attrs.role === "radio").length, 4);
-  assert.ok(nodes.some((n) => n.tag === "input" && n.attrs.type === "search"), "a search box");
-  assert.ok(nodes.find((n) => n.tag === "button" && /Continue/.test(words(n))).disabled, "Continue waits for a choice");
-});
 // ---- the full flow with a stubbed network: three matches, predictions for each --------------------------------
 await test("a Premium account builds a slip, then keeps, swaps, removes and rebuilds it", async () => {
   const soon = (h) => new Date(Date.now() + h * 3600000).toISOString();

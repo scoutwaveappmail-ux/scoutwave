@@ -1,3 +1,7 @@
+# Changes: team picker removed, predicted filter
+- Removed "choose the team you support" (sign-up step, welcome screen, Home and Profile prompts, Appearance section, club colours and crest, club card, goal celebration, My club shortcut). Starred clubs are unchanged.
+- Matches page: new All matches / Predicted filter.
+
 # Changes — backend and environment variables on Vercel
 - The backend runs on Vercel again, as serverless functions (`api/`, `server/`), and **every environment variable lives in Vercel**. The Supabase Edge Function (`supabase/functions`), its build script and the `deploy:functions` scripts are removed; nothing needs deploying to Supabase any more.
 - `vercel.json` rewrites the short addresses (`/api/config`, `/api/me`, `/mcp`, `/sitemap.xml`, crawler pages) to the entry points `api/public.js`, `api/account.js` and `api/seo.js`; `api/cron.js` and `api/mingt.js` get a 60 s limit. `.vercelignore` no longer hides `api/` and `server/`.

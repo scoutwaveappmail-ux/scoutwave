@@ -84,17 +84,9 @@ await test("your club: kick-off wording", () => {
   assert.equal(my.seasonFor(Date.UTC(2026, 7, 1)), 2026); assert.equal(my.seasonFor(Date.UTC(2026, 4, 1)), 2025);
   assert.equal(my.recapSeason(new Date(2026, 5, 15).getTime()), 2025); assert.equal(my.recapSeason(new Date(2026, 10, 15).getTime()), null);
 });
-await test("your club: the Home card draws live, next and result without errors", async () => {
-  const { drawWidget } = await import("../src/components/ClubWidget.js");
-  const club = { primary: "#034694", secondary: "#fff" }, now = Date.parse("2026-11-14T15:00:00Z");
-  const fx = game(9, "2026-11-14T20:00:00Z", [49, "Chelsea"], [33, "Man United"], 2, 1, "2H"); fx.fixture.status.elapsed = 67;
-  const live = drawWidget({ kind: "live", fx }, club, now); assert.match(live.attrs["aria-label"], /Live now: Chelsea 2.1 Man United\. 67'/);
-  const next = drawWidget({ kind: "next", fx: { ...fx, fixture: { ...fx.fixture, status: { short: "NS" } } } }, club, now); assert.match(next.attrs["aria-label"], /Next match: Chelsea v Man United/);
-  assert.match(drawWidget({ kind: "result", fx }, club, now).attrs["aria-label"], /Full time/); assert.equal(drawWidget({ kind: "none", fx: null }, club, now), null);
-});
-await test("shortcuts: the app icon offers four, each opening a real screen", () => {
+await test("shortcuts: the app icon offers three, each opening a real screen", () => {
   const manifest = JSON.parse(readFileSync(new URL("../manifest.webmanifest", import.meta.url), "utf8"));
-  assert.equal(manifest.shortcuts.length, 4);
+  assert.equal(manifest.shortcuts.length, 3);
   initRouter();
   for (const s of manifest.shortcuts) {
     assert.ok(s.name && s.short_name.length <= 12 && s.url.startsWith("/") && s.icons?.[0]?.src, s.name);
@@ -204,7 +196,7 @@ await test("rivalry: /h2h/<team>-<team> opens the page; a half-written link does
   const go = (path) => { loc.href = "https://app.myscoutwave.com" + path; navigate(path); return store.getState(); };
   assert.deepEqual(go("/h2h/49-33").openEntity, { type: "h2h", id: 49, vs: 33 });
   assert.equal(go("/h2h/49").openEntity?.type === "h2h", false); assert.equal(go("/h2h/x-y").openEntity?.type === "h2h", false);
-  assert.deepEqual(go("/club/49").openEntity, { type: "club", id: 49 }); assert.equal(go("/diary").tab, "diary"); assert.equal(go("/hub").tab, "hub"); assert.equal(go("/recap").tab, "recap"); assert.equal(go("/my-club").tab, "my-club");
+  assert.deepEqual(go("/club/49").openEntity, { type: "club", id: 49 }); assert.equal(go("/diary").tab, "diary"); assert.equal(go("/hub").tab, "hub"); assert.equal(go("/recap").tab, "recap");
 });
 
 // ---- screens that render without a network -------------------------------------------------------------------------

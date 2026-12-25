@@ -5,7 +5,7 @@ import { observeFixtures } from "../liveAlerts.js";
 import { store } from "../store.js";
 import { pollMs } from "../perf.js";
 import { DateStrip } from "./DateStrip.js";
-import { ClubWordmark } from "../utils/wordmark.js";
+import { isFeatureOn } from "../features.js";
 import { MatchRow } from "./MatchRow.js";
 import { metaLine } from "../utils/ui.js";
 import { SkeletonMatchList } from "./Skeleton.js";
@@ -32,22 +32,8 @@ function leagueSection(group, props) {
   ]);
 }
 
-function clubPrompt(props) {
-  const slot = h("div", { className: "club-tiles-slot" });
-  import("./ClubPicker.js").then((m) => slot.replaceChildren(m.ClubTiles({ onSelect: props.onPickClub, variant: "row" }))).catch(() => {});
-  return h("section", { className: "club-prompt card" }, [
-    h("div", { className: "club-prompt-copy" }, [
-      text("strong", {}, "Which club do you support?"),
-      text("p", {}, "Pick yours and the whole app wears its colours and crest."),
-    ]),
-    slot,
-    props.onOpenAppearance ? text("button", { type: "button", className: "club-prompt-more", onClick: props.onOpenAppearance }, "Another club? Search for it") : null,
-    h("button", { type: "button", className: "club-prompt-skip", onClick: props.onSnoozeClub }, "Not now"),
-  ]);
-}
-
-// "Your club": next match, live score or result as a card (loads after the page, only for supporters).
-const clubWidget = () => { const slot = h("div", { className: "club-widget-slot" }); import("./ClubWidget.js").then((m) => m.mountClubWidget(slot)).catch(() => {}); return slot; };
+// "All" or only the matches with a stored prediction. Kept here so it survives a redraw or a change of day.
+let matchFilter = "all";
 
 export function HomeScreen(props) {
   const offset = props.selectedDayOffset || 0;
@@ -59,24 +45,35 @@ export function HomeScreen(props) {
       h("div", { className: "home-title-wrap", "aria-label": "Scoutwave" }, [
         h("img", { className: "home-logo logo-on-light", src: "/src/assets/scoutwave-wordmark.png", alt: "", width: "181", height: "28", decoding: "async" }),
         h("img", { className: "home-logo logo-on-dark", src: "/src/assets/scoutwave-wordmark-dark.png", alt: "", width: "181", height: "28", decoding: "async" }),
-        ClubWordmark(178),
       ]),
       h("div", { className: "header-actions" }, [
-        props.club ? h("button", { className: "header-icon header-crest", onClick: props.onOpenAppearance, "aria-label": "Your club: " + props.club.name }, [h("img", { className: "club-crest", src: props.club.logo, alt: "", width: "28", height: "28", decoding: "async" })]) : null,
         h("button", { className: "header-icon", onClick: props.onOpenSearch, "aria-label": "Search" }, [h("i", { "data-lucide": "search" })]),
         h("button", { className: "header-icon", onClick: props.onOpenProfile, "aria-label": "Profile" }, [h("i", { "data-lucide": "circle-user-round" })]),
       ]),
     ]),
-    props.showClubPrompt ? clubPrompt(props) : null,
-    props.club && !offset ? clubWidget() : null,
     DateStrip({ selectedOffset: offset, onSelectDay: props.onSelectDay }),
+    filterBar(),
     content,
   ]);
+
+  function filterBar() {
+    if (!isFeatureOn("predictions")) { matchFilter = "all"; return null; }
+    const bar = h("div", { className: "seg seg-wrap", role: "group", "aria-label": "Filter matches" });
+    const paint = () => bar.replaceChildren(...[["all", "All matches"], ["predicted", "Predicted"]].map(([id, label]) =>
+      text("button", { type: "button", className: matchFilter === id ? "active" : "", "aria-pressed": String(matchFilter === id), onClick: () => {
+        if (matchFilter === id) return;
+        matchFilter = id; paint();
+        if (content.getAttribute("aria-busy") !== "true" && loaded) showRows(lastRows);
+      } }, label)));
+    paint();
+    return bar;
+  }
 
   // Live scores: while today's list has a match in play, refresh it once a
   // minute. Goals / half time / full time on starred matches trigger the live
   // alerts; the list is only redrawn when something actually changed.
   let lastRows = [];
+  let loaded = false;
   const signature = (rows) => rows.map((fx) => [fx.fixture?.id, fx.fixture?.status?.short, fx.goals?.home, fx.goals?.away].join(":")).join(",");
   // In play, or due to have kicked off since the list was loaded.
   const mayBeLive = (fx) => {
@@ -102,6 +99,7 @@ export function HomeScreen(props) {
   let drawn = 0;
   function showRows(rows) {
     lastRows = rows;
+    loaded = true;
     // Settle predictions for any matches that have finished. The tracker (and the prediction model it uses)
     // loads on first use, not at startup.
     import("../predictions/tracker.js").then((m) => m.gradeFixtures(rows)).catch(() => {});
@@ -109,11 +107,25 @@ export function HomeScreen(props) {
     content.replaceChildren();
     content.removeAttribute("aria-busy");
     if (!rows.length) {
+      drawn++;
       content.appendChild(h("div", { className: "empty-state" }, "No matches scheduled for this day."));
       return;
     }
-    const mine = ++drawn; // a newer draw (live refresh, day change) makes any unfinished older one stop
-    appendInPieces(content, groupByLeague(rows), (group) => leagueSection(group, props), { first: 10, isStale: () => mine !== drawn });
+    const mine = ++drawn; // a newer draw (live refresh, day change, filter) makes any unfinished older one stop
+    const draw = (list) => appendInPieces(content, groupByLeague(list), (group) => leagueSection(group, props), { first: 10, isStale: () => mine !== drawn });
+    if (matchFilter !== "predicted") return void draw(rows);
+    content.setAttribute("aria-busy", "true");
+    content.append(SkeletonMatchList({ leagues: 2, rows: 3 }));
+    // Locked (Premium) predictions count too: the match has one, even if the pick is hidden.
+    import("../predictions/engine.js").then(async (engine) => {
+      const found = await Promise.all(rows.map((fx) => engine.predictFixture(fx)));
+      if (mine !== drawn) return;
+      content.replaceChildren();
+      content.removeAttribute("aria-busy");
+      const list = rows.filter((_, i) => found[i]);
+      if (list.length) draw(list);
+      else content.appendChild(h("div", { className: "empty-state" }, "No predicted matches for this day."));
+    }).catch((error) => { if (mine === drawn) showError(error); });
   }
 
   function showError(error) {

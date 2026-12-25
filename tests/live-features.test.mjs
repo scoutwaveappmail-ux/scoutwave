@@ -10,7 +10,6 @@ globalThis.document = { documentElement: { dataset: {}, style: {} }, hidden: fal
 
 const { detectEvents, resetLiveAlerts } = await import("../src/liveAlerts.js");
 const { CLUBS } = await import("../src/clubs.js");
-const { confettiPieces, confettiColors, ownClubScored } = await import("../src/goalCelebration.js");
 const { pollDue, pinnedRows } = await import("../src/liveWatch.js");
 const { minuteLabel } = await import("../src/components/LiveCard.js");
 
@@ -24,32 +23,6 @@ await test("a goal says which side scored; the first sighting never alerts", () 
   const away = detectEvents([fx(1, "1H", 1, 1)]); assert.equal(away[0].side, "away");
   const both = detectEvents([fx(1, "2H", 2, 2)]); assert.equal(both[0].side, "both");
   assert.equal(detectEvents([fx(1, "2H", 2, 2)]).length, 0);
-});
-await test("own club: celebrates its own goals (home or away), not the opponent's, and nothing with no club", () => {
-  resetLiveAlerts(); detectEvents([fx(2, "1H", 0, 0), fx(3, "1H", 0, 0, 33, 49)]);
-  const mineHome = detectEvents([fx(2, "1H", 1, 0)])[0], theirsHome = detectEvents([fx(2, "1H", 1, 1)])[0];
-  assert.equal(ownClubScored(mineHome, chelsea), true); assert.equal(ownClubScored(theirsHome, chelsea), false);
-  const mineAway = detectEvents([fx(3, "1H", 0, 1, 33, 49)])[0], theirsAway = detectEvents([fx(3, "1H", 1, 1, 33, 49)])[0];
-  assert.equal(ownClubScored(mineAway, chelsea), true); assert.equal(ownClubScored(theirsAway, chelsea), false);
-  assert.equal(ownClubScored(mineHome, null), false);
-  assert.equal(ownClubScored({ type: "half", fx: mineHome.fx, side: "home" }, chelsea), false);
-  resetLiveAlerts(); detectEvents([fx(4, "1H", 0, 0, 10, 11)]);
-  assert.equal(ownClubScored(detectEvents([fx(4, "1H", 1, 0, 10, 11)])[0], chelsea), false, "a match your club isn't in");
-});
-await test("confetti: a seeded burst flies up in a cone, uses the club's colours and stays inside sane limits", () => {
-  let n = 0; const rand = () => ((n = (n * 9301 + 49297 + 1) % 233280) / 233280);
-  const colors = confettiColors(chelsea);
-  assert.ok(colors.includes(chelsea.primary) && colors.includes(chelsea.secondary) && colors.includes("#ffffff"));
-  assert.ok(colors.every((c) => /^#[0-9a-f]{6}$/i.test(c)));
-  const pieces = confettiPieces(colors, 30, rand);
-  assert.equal(pieces.length, 30);
-  for (const p of pieces) {
-    assert.ok(p.uy < 0, "launched upward"); assert.ok(Math.hypot(p.ux, p.uy) <= 290);
-    assert.ok(p.fall >= 300 && p.fall <= 660); assert.ok(p.dur >= 1.9 && p.dur <= 2.8); assert.ok(p.delay >= 0 && p.delay <= 0.12);
-    assert.ok(colors.includes(p.color));
-  }
-  assert.equal(new Set(pieces.map((p) => p.color)).size, new Set(colors).size);
-  assert.equal(confettiPieces(colors, 0).length, 0);
 });
 
 await test("live card: only starred matches in play, not the one already open, hidden until the next goal", () => {

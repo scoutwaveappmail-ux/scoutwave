@@ -14,7 +14,8 @@ export default async function handler(req, res) {
   list.push(now); seen.set(ip, list); if (seen.size > 5000) seen.clear();
   if (list.length > 10) return res.status(204).end(); // a noisy browser must not be able to flood the counters
   try {
-    const raw = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+    const text = Buffer.isBuffer(req.body) ? req.body.toString("utf8") : req.body; // application/csp-report may arrive as raw bytes
+    const raw = typeof text === "string" ? JSON.parse(text || "{}") : text || {};
     const r = raw["csp-report"] || raw.body || (Array.isArray(raw) ? raw[0]?.body : null) || {};
     const directive = String(r["effective-directive"] || r.effectiveDirective || r["violated-directive"] || r.violatedDirective || "").split(" ")[0];
     await recordUsage("csp", KNOWN.includes(directive) ? directive : "other", 1, 0);

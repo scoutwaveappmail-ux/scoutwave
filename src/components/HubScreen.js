@@ -1,4 +1,4 @@
-// Transfers & injuries: for the club you support and the clubs you've starred, who has joined or left, who is injured,
+// Transfers & injuries: for the clubs you've starred, who has joined or left, who is injured,
 // and the news about both. Reached from Profile and from the News screen.
 import { h, text } from "../utils/h.js";
 import { PageHeader } from "./PageHeader.js";
@@ -50,8 +50,8 @@ export function HubScreen({ onBack }) {
     if (!club) {
       body.appendChild(h("section", { className: "card diary-empty" }, [
         text("strong", {}, "Follow a club first"),
-        text("p", {}, "Pick the club you support, or star a club, and its transfers, injuries and news appear here."),
-        h("button", { type: "button", className: "primary-button", onClick: () => navigate("/appearance") }, "Pick my club"),
+        text("p", {}, "Star a club and its transfers, injuries and news appear here."),
+        h("button", { type: "button", className: "primary-button", onClick: () => navigate("/search") }, "Find a club"),
       ]));
       return;
     }

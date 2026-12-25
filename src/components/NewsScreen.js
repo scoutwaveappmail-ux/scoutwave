@@ -112,7 +112,6 @@ export function NewsScreen() {
   const list = h("div", { className: "news-list", hidden: true });
   const more = h("div", { className: "news-more", hidden: true });
 
-  // "Your club" goes first when its colours are chosen and there is news for it.
   const favouriteId = store.getState().clubTheme?.id;
   const favourite = NEWS_TAGS.find((t) => t.club && t.id === favouriteId);
   const ordered = favourite ? [favourite, ...NEWS_TAGS.filter((t) => t !== favourite)] : NEWS_TAGS;

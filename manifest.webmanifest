@@ -49,19 +49,6 @@
       ]
     },
     {
-      "name": "My club",
-      "short_name": "My club",
-      "description": "Your club's live score or next match",
-      "url": "/my-club",
-      "icons": [
-        {
-          "src": "/icons/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
       "name": "News",
       "short_name": "News",
       "description": "Football news and transfers",
