@@ -204,6 +204,7 @@ button:active,[role=button]:active{opacity:.6}
 .error-state p{margin:0 0 14px}
 .error-state .secondary-button,.app-error-card .secondary-button{margin:0 auto}
 /* UI polish */
+.home-screen .seg{margin:4px 16px 10px}
 .error-state,.async-error-state{margin:24px 16px;padding:24px 20px;border-radius:18px;background:var(--card,rgba(128,128,128,.12));color:inherit}
 .bottom-nav .bottom-nav-item{font-size:11.5px;font-weight:600}
 .news-head,.page-intro-row .text-action{white-space:nowrap}
