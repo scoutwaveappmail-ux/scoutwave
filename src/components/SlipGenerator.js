@@ -77,15 +77,18 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
   const modeButtons = [["games", "Number of games"], ["target", "Target odds"]].map(([id, label]) => h("button", { type: "button", role: "radio", onClick: () => { if (state.mode !== id) { state.mode = id; clearSlip(); paintControls(); } } }, label));
   const targetButtons = TARGET_ODDS.map((n) => h("button", { type: "button", className: "slip-chip", "aria-pressed": "false", onClick: () => { state.target = n; paintControls(); } }, "About " + n));
   const chanceValue = h("output", { className: "slip-chance-value" }, "Auto");
-  const chanceSlider = h("input", { type: "range", className: "slip-range", min: "35", max: "85", step: "5", value: String(Math.round((state.minChance ?? RISKS[state.risk].minP) * 100)), "aria-label": "Minimum chance per pick", onInput: (e) => { state.minChance = Number(e.target.value) / 100; chanceValue.textContent = e.target.value + "%"; }, onChange: () => saveSettings(state) });
+  const chanceSlider = h("input", { type: "range", className: "slip-range", min: "35", max: "85", step: "5", value: String(Math.round((state.minChance ?? RISKS[state.risk].minP) * 100)), "aria-label": "Minimum chance per pick", onInput: (e) => { state.minChance = Number(e.target.value) / 100; chanceValue.textContent = e.target.value + "%"; paintRange(e.target); }, onChange: () => saveSettings(state) });
   const chanceAuto = h("button", { type: "button", className: "slip-link", onClick: () => { state.minChance = null; paintControls(); } }, "Use the risk level's own");
   const spreadInput = h("input", { type: "checkbox", role: "switch", className: "slip-switch-input", "aria-label": "Spread bet types", onChange: (e) => { state.spread = e.target.checked; paintControls(); } });
   const gamesGroup = h("div", { className: "slip-group" }, [text("h3", { className: "slip-label" }, "Number of games"), h("div", { className: "slip-counts" }, gameButtons)]);
   const targetGroup = h("div", { className: "slip-group" }, [text("h3", { className: "slip-label" }, "Target total odds"), h("div", { className: "slip-chips" }, targetButtons), text("p", { className: "slip-hint" }, "Finds the most likely slip that pays about this much, using as many games as it takes (up to 7).")]);
   const oddsValue = h("output", { className: "slip-odds-value" }, fmt(state.minOdds));
-  const slider = h("input", { type: "range", className: "slip-range", min: String(ODDS_RANGE.min), max: String(ODDS_RANGE.max), step: String(ODDS_RANGE.step), value: String(state.minOdds), "aria-label": "Minimum odds per match", onInput: (e) => { state.minOdds = Number(e.target.value); oddsValue.textContent = fmt(state.minOdds); }, onChange: () => saveSettings(state) });
+  const slider = h("input", { type: "range", className: "slip-range", min: String(ODDS_RANGE.min), max: String(ODDS_RANGE.max), step: String(ODDS_RANGE.step), value: String(state.minOdds), "aria-label": "Minimum odds per match", onInput: (e) => { state.minOdds = Number(e.target.value); oddsValue.textContent = fmt(state.minOdds); paintRange(e.target); }, onChange: () => saveSettings(state) });
   const button = h("button", { type: "button", className: "primary-button slip-generate", onClick: () => generate(false) }, [h("i", { "data-lucide": "zap", "aria-hidden": "true" }), text("span", {}, "Generate slip")]);
   const result = h("div", { className: "slip-result", "aria-live": "polite" });
+
+  // The filled part of a slider's track follows its value.
+  const paintRange = (el) => el.style?.setProperty?.("--pos", String((Number(el.value) - Number(el.min)) / (Number(el.max) - Number(el.min))));
 
   function paintControls() {
     saveSettings(state);
@@ -94,7 +97,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
     targetButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(TARGET_ODDS[i] === state.target)));
     const floor = state.minChance ?? RISKS[state.risk].minP;
     chanceSlider.value = String(Math.round(floor * 100)); chanceValue.textContent = state.minChance === null ? "Auto, " + Math.round(floor * 100) + "%" : Math.round(floor * 100) + "%";
-    chanceAuto.hidden = state.minChance === null; spreadInput.checked = state.spread;
+    chanceAuto.hidden = state.minChance === null; paintRange(chanceSlider); paintRange(slider); spreadInput.checked = state.spread;
     gameButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(MIN_GAMES + i === state.games)));
     riskButtons.forEach((b, i) => b.className = Object.keys(RISKS)[i] === state.risk ? "active" : "");
     riskButtons.forEach((b, i) => b.setAttribute("aria-checked", String(Object.keys(RISKS)[i] === state.risk)));
@@ -117,7 +120,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
       ];
       leagueRow.replaceChildren(...leagueChips);
       paintControls();
-    }).catch(() => { if (mine === leaguesAsk) leagueRow.replaceChildren(h("span", { className: "slip-chips-note" }, "Leagues couldn't be loaded")); });
+    }).catch(() => { if (mine === leaguesAsk) leagueRow.replaceChildren(h("span", { className: "slip-chips-note" }, "Leagues couldn't be loaded"), h("button", { type: "button", className: "slip-link", onClick: refreshLeagues }, "Try again")); });
   }
 
   // ---- the slip ---------------------------------------------------------------------------------------------
@@ -274,7 +277,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
       group("Risk level", h("div", { className: "seg slip-risk", role: "radiogroup", "aria-label": "Risk level" }, riskButtons)),
       h("label", { className: "slip-today" }, [h("span", { className: "slip-today-copy" }, [text("strong", {}, "Today's matches only"), text("small", {}, "Otherwise the next " + DAYS_AHEAD + " days are used")]), todayInput]),
       group("Leagues", leagueRow),
-      group("Bet types", h("div", { className: "slip-chips" }, typeButtons)),
+      group("Bet types", h("div", { className: "slip-chips slip-wrap" }, typeButtons)),
       group("Minimum odds per match", h("div", { className: "slip-odds-row" }, [text("span", { className: "slip-bound" }, fmt(ODDS_RANGE.min)), oddsValue, text("span", { className: "slip-bound" }, fmt(ODDS_RANGE.max))])),
       slider,
       h("details", { className: "slip-advanced" }, [
