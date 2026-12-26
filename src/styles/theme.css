@@ -2536,6 +2536,19 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .slip-pick{position:relative}
 .slip-weak{position:absolute;top:-8px;right:14px;padding:3px 10px;border-radius:999px;background:#ff9f0a;color:#1c1c1e;font-size:12px;font-weight:700}
 
+/* News: a photo-led top story, then headlines with the picture on the right. */
+.news-screen .page-intro{padding-bottom:4px}
+.news-screen .news-featured{border-radius:20px}
+.news-screen .news-featured.has-image{min-height:0;aspect-ratio:4/3;max-height:340px}
+.news-screen .news-featured-title{font-size:23px;line-height:1.18}
+.news-screen .news-featured p,.news-screen .news-featured .news-read-more{display:none}
+.news-screen .news-item{flex-direction:row-reverse;gap:16px;padding:16px 14px}
+.news-screen .news-thumb{width:92px;height:92px;flex:0 0 92px;border-radius:12px}
+.news-screen .news-copy p{display:none}
+.news-screen .news-copy strong{font-size:16px;line-height:1.32}
+.news-screen .news-item .news-article-tag{padding:0;background:none}
+.fixture-card .pred-strip{grid-column:auto;margin-top:0;padding-right:0}
+
 /* =====================================================================================================================
    Responsive layout
    Phones (under 700px) are unchanged. The app column is sized by --app-w, which every centred, fixed element reads.

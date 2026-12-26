@@ -97,6 +97,8 @@ const ago = (iso) => {
   return new Date(iso).toLocaleDateString();
 };
 const when = (iso) => (iso ? new Date(iso).toLocaleString() : "");
+// Date cells carry the real time, so sorting a column doesn't compare words like "3 d ago".
+const stamp = (iso) => String(iso ? new Date(iso).getTime() : 0);
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
 // ---------------------------------------------------------------- state
@@ -119,6 +121,7 @@ const VIEWS = NAV.flatMap(([, items]) => items.map(([id, label]) => [id, label])
 function logout(notice) {
   const deliberate = typeof notice !== "string";
   if (deliberate && session.token) api("logout").catch(() => {});
+  document.querySelectorAll("dialog").forEach((d) => d.close()); // nothing from the session stays over the sign-in screen
   clearTimers(); // otherwise the session clock fires again and shows a false "session expired" notice
   session.clear();
   overviewCache = null;
@@ -263,8 +266,11 @@ function applyStatus(data) {
   box.replaceChildren(...chips);
   updateInboxCount(data.inbox?.new);
 }
+// The background refresh counts as use on the server, so it only runs while someone is actually here.
+let lastActive = Date.now();
+for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) document.addEventListener(type, () => { lastActive = Date.now(); }, { passive: true });
 async function refreshStatus() {
-  if (document.hidden || !session.token) return;
+  if (document.hidden || !session.token || Date.now() - lastActive > 120000) return;
   try { const data = await api("overview"); overviewCache = data; applyStatus(data); } catch { /* a failed background check stays quiet */ }
 }
 
@@ -312,10 +318,12 @@ function route() {
   document.title = label + " - Scoutwave control room";
   const main = $("#main");
   if (!main) return;
-  main.replaceChildren(skeleton());
+  // Each visit draws into its own box, so a slow section can't paint over the one opened after it.
+  const page = el("div", { class: "page" }, [skeleton()]);
+  main.replaceChildren(page);
   window.scrollTo(0, 0);
   const render = { overview: viewOverview, insights: viewInsights, broadcast: viewBroadcast, config: viewConfig, messages: viewMessages, users: viewUsers, usage: viewUsage, errors: viewErrors, placements: viewPlacements, seo: viewSeo, security: viewSecurity, predictions: viewPredictions, audit: viewAudit }[view];
-  render(main).catch((err) => main.replaceChildren(el("div", { class: "error", role: "alert", text: err.message || "Could not load this section." })));
+  render(page).catch((err) => page.replaceChildren(el("div", { class: "error", role: "alert", text: err.message || "Could not load this section." })));
   main.focus({ preventScroll: true });
 }
 
@@ -593,16 +601,21 @@ async function viewMessages(main) {
   const more = el("div", { class: "row" });
   const search = el("input", { type: "search", placeholder: "Search messages, names, emails…", "aria-label": "Search messages" });
   const pills = ["all", "new", "read", "resolved"].map((s) => el("button", { class: "pill", type: "button", "aria-pressed": String(s === "all"), text: s[0].toUpperCase() + s.slice(1), onClick: () => { st.status = s; pills.forEach((p, i) => p.setAttribute("aria-pressed", String(["all", "new", "read", "resolved"][i] === s))); load(true); } }));
-  let timer;
+  let timer, latest = 0, loadingMore = false;
   search.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => { st.q = search.value; load(true); }, 350); });
 
   async function load(reset) {
+    if (!reset && loadingMore) return;
+    loadingMore = !reset;
+    const mine = ++latest;
     if (reset) { st.items = []; st.offset = 0; list.replaceChildren(el("p", { class: "boot", text: "Loading…" })); }
     try {
       const data = await api("messages_list", { status: st.status === "all" ? undefined : st.status, q: st.q, offset: st.offset });
+      if (mine !== latest) return;
       st.items = st.items.concat(data.items); st.total = data.total ?? st.items.length; st.offset = st.items.length;
       draw();
-    } catch (err) { list.replaceChildren(el("div", { class: "error", role: "alert", text: err.message })); }
+    } catch (err) { if (mine !== latest) return; if (reset) list.replaceChildren(el("div", { class: "error", role: "alert", text: err.message })); else toast(err.message, true); }
+    finally { if (mine === latest) loadingMore = false; }
   }
 
   function draw() {
@@ -610,9 +623,17 @@ async function viewMessages(main) {
     more.replaceChildren(...(st.items.length < st.total ? [el("button", { class: "btn", type: "button", text: `Load more (${st.total - st.items.length} left)`, onClick: () => load(false) })] : []));
   }
 
+  // A message that leaves the list also leaves the server's filtered results, so the next page starts one earlier.
+  function drop(id) {
+    st.items = st.items.filter((x) => x.id !== id); st.total = Math.max(0, st.total - 1); st.offset = st.items.length;
+    if (!st.items.length && st.total) load(true);
+  }
+  const bumpInbox = (by) => { if (by) updateInboxCount(Math.max(0, (Number($("#msg-count")?.textContent) || 0) + by)); };
+
   function card(m) {
-    const note = el("textarea", { "aria-label": "Private note", placeholder: "Private note (only you see this)", maxlength: "500" }); note.value = m.note || "";
-    const setStatus = async (status) => { try { await api("message_update", { id: m.id, status }); m.status = status; toast("Marked " + status); draw(); } catch (e) { toast(e.message, true); } };
+    const note = el("textarea", { "aria-label": "Private note", placeholder: "Private note (only you see this)", maxlength: "500" }); note.value = m.draft ?? m.note ?? "";
+    note.addEventListener("input", () => { m.draft = note.value; });
+    const setStatus = async (status) => { try { await api("message_update", { id: m.id, status }); bumpInbox((status === "new") - (m.status === "new")); m.status = status; if (st.status !== "all" && st.status !== status) drop(m.id); toast("Marked " + status); draw(); } catch (e) { toast(e.message, true); } };
     const email = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m.email || "") ? m.email : "";
     return el("article", { class: "card msg" }, [
       el("div", { class: "msg-head" }, [
@@ -631,9 +652,9 @@ async function viewMessages(main) {
         m.status !== "resolved" ? el("button", { class: "btn small", type: "button", text: "Resolve", onClick: () => setStatus("resolved") }) : null,
         m.status !== "new" ? el("button", { class: "btn small", type: "button", text: "Reopen", onClick: () => setStatus("new") }) : null,
         email ? el("a", { class: "btn small", href: "mailto:" + email + "?subject=" + encodeURIComponent("Re: your Scoutwave " + m.kind), text: "Reply by email" }) : null,
-        el("button", { class: "btn small", type: "button", text: "Save note", onClick: async () => { try { await api("message_update", { id: m.id, note: note.value }); toast("Note saved"); } catch (e) { toast(e.message, true); } } }),
+        el("button", { class: "btn small", type: "button", text: "Save note", onClick: async () => { try { await api("message_update", { id: m.id, note: note.value }); m.note = note.value; toast("Note saved"); } catch (e) { toast(e.message, true); } } }),
         el("span", { class: "spacer" }),
-        el("button", { class: "btn small danger", type: "button", text: "Delete", onClick: async () => { if (!(await confirmDialog({ title: "Delete this message?", message: "This cannot be undone.", ok: "Delete", danger: true }))) return; try { await api("message_delete", { id: m.id }); st.items = st.items.filter((x) => x.id !== m.id); st.total = Math.max(0, st.total - 1); toast("Deleted"); draw(); } catch (e) { toast(e.message, true); } } }),
+        el("button", { class: "btn small danger", type: "button", text: "Delete", onClick: async () => { if (!(await confirmDialog({ title: "Delete this message?", message: "This cannot be undone.", ok: "Delete", danger: true }))) return; try { await api("message_delete", { id: m.id }); drop(m.id); if (m.status === "new") bumpInbox(-1); toast("Deleted"); draw(); } catch (e) { toast(e.message, true); } } }),
       ]),
     ]);
   }
@@ -664,16 +685,20 @@ async function viewUsers(main) {
       const rows = [["Email", "Signed up", "Last sign-in", "Sign-in methods", "Premium", "Premium until", "Coins", "Confirmed", "Banned until"]];
       for (const x of out.users) rows.push([x.email, x.createdAt, x.lastSignInAt || "", x.providers.join(" "), x.premium ? "yes" : "no", x.premiumUntil || "", x.coins ?? "", x.confirmed ? "yes" : "no", x.bannedUntil || ""]);
       downloadCsv(`scoutwave-users-${new Date().toISOString().slice(0, 10)}.csv`, rows);
-      toast(`${out.users.length} user${out.users.length === 1 ? "" : "s"} exported`);
+      toast(`${out.users.length} user${out.users.length === 1 ? "" : "s"} exported${out.capped ? " (first 5,000 accounts only)" : ""}`);
     } catch (e) { toast(e.message, true); } finally { exportBtn.disabled = false; }
   });
 
+  let latest = 0; // a slow answer to an earlier search must not replace a newer one
   async function load() {
+    const mine = ++latest;
     body.replaceChildren(el("p", { class: "boot", text: "Loading…" }));
     try {
       const data = await api("users_search", { q: st.q, filter: st.filter, page: st.page });
+      if (mine !== latest) return;
+      if (!data.users.length && st.page > 1) { st.page--; return load(); }
       st.users = data.users; st.total = data.total; st.capped = data.capped; draw();
-    } catch (e) { body.replaceChildren(el("div", { class: "error", role: "alert", text: e.message })); }
+    } catch (e) { if (mine === latest) body.replaceChildren(el("div", { class: "error", role: "alert", text: e.message })); }
   }
   function draw() {
     const rows = st.users;
@@ -683,8 +708,8 @@ async function viewUsers(main) {
       el("tbody", {}, rows.map((u) => el("tr", {}, [
         el("td", { class: "mono", text: u.email || "(no email)" }),
         el("td", { text: u.providers.join(", ") || "email" }),
-        el("td", { title: when(u.createdAt), text: ago(u.createdAt) }),
-        el("td", { title: when(u.lastSignInAt), text: ago(u.lastSignInAt) }),
+        el("td", { title: when(u.createdAt), "data-sort": stamp(u.createdAt), text: ago(u.createdAt) }),
+        el("td", { title: when(u.lastSignInAt), "data-sort": stamp(u.lastSignInAt), text: ago(u.lastSignInAt) }),
         el("td", {}, [u.premium ? el("span", { class: "chip ok", title: u.premiumUntil ? "Until " + when(u.premiumUntil) : "No end date", text: u.premiumUntil ? "Until " + new Date(u.premiumUntil).toLocaleDateString() : "Premium" }) : el("span", { class: "chip", text: "No" })]),
         el("td", { class: "mono", text: u.coins == null ? "–" : String(u.coins) }),
         el("td", {}, [banned(u) ? el("span", { class: "chip bad", text: "Banned" }) : el("span", { class: "chip " + (u.confirmed ? "ok" : "warn"), text: u.confirmed ? "Active" : "Unconfirmed" })]),
@@ -745,7 +770,7 @@ async function viewAudit(main) {
   const isAlert = (a) => /failed|locked|replayed|rejected|ip_changed/.test(a.action);
   const keep = (a) => {
     const kind = st.kind === "all" || (st.kind === "login" && isLogin(a)) || (st.kind === "change" && !isLogin(a)) || (st.kind === "alert" && isAlert(a));
-    return kind && (!st.q || `${a.action} ${JSON.stringify(a.detail || {})} ${a.ip || ""}`.toLowerCase().includes(st.q));
+    return kind && (!st.q || `${a.actor || ""} ${a.action} ${JSON.stringify(a.detail || {})} ${a.ip || ""}`.toLowerCase().includes(st.q));
   };
   const body = el("div", { class: "card tablewrap" });
   const count = el("span", { class: "sub" });
@@ -753,9 +778,10 @@ async function viewAudit(main) {
     const rows = items.filter(keep);
     count.textContent = `${rows.length} of ${items.length} shown`;
     body.replaceChildren(rows.length ? el("table", {}, [
-      el("thead", {}, [el("tr", {}, ["When", "Action", "Details", "IP"].map((h) => el("th", { text: h })))]),
+      el("thead", {}, [el("tr", {}, ["When", "Who", "Action", "Details", "IP"].map((h) => el("th", { text: h })))]),
       el("tbody", {}, rows.map((a) => el("tr", {}, [
-        el("td", { title: when(a.at), text: ago(a.at) }),
+        el("td", { title: when(a.at), "data-sort": stamp(a.at), text: ago(a.at) }),
+        el("td", { text: a.actor || "" }),
         el("td", {}, [el("code", { text: a.action })]),
         el("td", { class: "audit-detail", text: a.detail && Object.keys(a.detail).length ? JSON.stringify(a.detail).slice(0, 300) : "" }),
         el("td", { class: "mono", text: a.ip || "" }),
@@ -766,7 +792,7 @@ async function viewAudit(main) {
   const search = el("input", { type: "search", placeholder: "Search actions, details, IP addresses…", "aria-label": "Search the audit log" });
   search.addEventListener("input", () => { st.q = search.value.toLowerCase(); draw(); });
   const exportBtn = el("button", { class: "btn small", type: "button", onClick: () => {
-    downloadCsv(`scoutwave-audit-${new Date().toISOString().slice(0, 10)}.csv`, [["When", "Action", "Details", "IP"], ...items.filter(keep).map((a) => [a.at, a.action, a.detail && Object.keys(a.detail).length ? JSON.stringify(a.detail) : "", a.ip || ""])]);
+    downloadCsv(`scoutwave-audit-${new Date().toISOString().slice(0, 10)}.csv`, [["When", "Who", "Action", "Details", "IP"], ...items.filter(keep).map((a) => [a.at, a.actor || "", a.action, a.detail && Object.keys(a.detail).length ? JSON.stringify(a.detail) : "", a.ip || ""])]);
   } }, [icon("download"), "Export CSV"]);
   main.replaceChildren(...header("Audit log", "Every sign-in and change made from this dashboard.", [exportBtn]), el("div", { class: "filters" }, [...pills, search]), body, count);
   draw();
@@ -795,11 +821,10 @@ async function viewSecurity(main) {
   main.replaceChildren(
     ...header("Security", "How the admin sign-in is protected, who is signed in, and what has been tried."),
     el("div", { class: "stack" }, [
-      r.protectionsActive && !r.degradedSession ? null : el("div", { class: "card notice bad" }, [el("strong", { text: "Reduced protection" }), el("p", { class: "sub", text: "A one-time update is needed for full sign-in protection. Until then lockouts are short-lived and sessions can't be listed or revoked." })]),
+      r.protectionsActive && !r.degradedSession ? null : el("div", { class: "card notice bad" }, [el("strong", { text: "Reduced protection" }), el("p", { class: "sub", text: "A one-time update is needed for full sign-in protection. Until then sessions can't be listed or revoked." })]),
       el("div", { class: "card" }, [
-        el("h2", { text: "Three layers on sign-in" }),
+        el("h2", { text: "Sign-in protection" }),
         item(true, "Listed admin emails only", "Sign in to Scoutwave with a confirmed email on the admin list."),
-        item(r.protectionsActive, "Lockout that survives restarts", "5 failures from one address lock it for 15 minutes, doubling each time (up to a day). 20 failures from anywhere in an hour lock sign-in for 15 minutes."),
         item(r.protectionsActive, `Server-side sessions, ${r.idleMinutes}-minute idle limit`, "Tied to the browser that signed in" + (r.bindIp ? " and its network (ADMIN_BIND_IP)" : "; set ADMIN_BIND_IP=1 to tie them to the network as well") + ". Revocable below."),
       ]),
       el("div", { class: "card" }, [
@@ -814,7 +839,7 @@ async function viewSecurity(main) {
         r.sessions.length ? el("table", {}, [
           el("thead", {}, [el("tr", {}, ["Device", "Address", "Signed in", "Last active", ""].map((x) => el("th", { text: x })))]),
           el("tbody", {}, r.sessions.map((x) => el("tr", {}, [
-            el("td", { text: x.device + (x.current ? " (this one)" : "") }), el("td", {}, [el("code", { text: x.ip || "–" })]), el("td", { text: ago(x.createdAt) }), el("td", { text: ago(x.lastSeen) }),
+            el("td", { text: x.device + (x.current ? " (this one)" : "") }), el("td", {}, [el("code", { text: x.ip || "–" })]), el("td", { "data-sort": stamp(x.createdAt), text: ago(x.createdAt) }), el("td", { "data-sort": stamp(x.lastSeen), text: ago(x.lastSeen) }),
             el("td", {}, [el("button", { class: "btn small", type: "button", text: x.current ? "Sign out" : "End", onClick: () => revoke(x.id, x.current) })]),
           ]))),
         ]) : el("div", { class: "empty", text: r.protectionsActive ? "No active sessions." : "Sessions can't be listed until the migration is run." }),
@@ -824,7 +849,7 @@ async function viewSecurity(main) {
         el("h2", { text: "Recent sign-in activity" }),
         r.events.length ? el("table", {}, [
           el("thead", {}, [el("tr", {}, ["When", "What", "Address"].map((x) => el("th", { text: x })))]),
-          el("tbody", {}, r.events.map((e) => el("tr", {}, [el("td", { text: ago(e.at) }), el("td", { text: EVENT_LABELS[e.action] || e.action }), el("td", {}, [el("code", { text: e.ip || "–" })])]))),
+          el("tbody", {}, r.events.map((e) => el("tr", {}, [el("td", { "data-sort": stamp(e.at), text: ago(e.at) }), el("td", { text: EVENT_LABELS[e.action] || e.action }), el("td", {}, [el("code", { text: e.ip || "–" })])]))),
         ]) : el("div", { class: "empty", text: "Nothing recorded yet." }),
       ]),
     ])
@@ -952,7 +977,7 @@ async function viewErrors(main) {
           el("td", {}, [el("strong", { text: SERVICE_NAMES[p.source] || p.source }), el("br"), el("span", { class: "chip " + tone(p.kind), text: p.label }), " ", el("code", { text: p.endpoint })]),
           el("td", {}, [el("span", { text: p.reason }), p.status ? el("small", { class: "sub", text: " (HTTP " + p.status + ")" }) : null]),
           el("td", { text: String(p.count) }),
-          el("td", { text: when(p.lastAt) }),
+          el("td", { "data-sort": stamp(p.lastAt), text: when(p.lastAt) }),
         ]))),
       ]) : el("div", { class: "empty", text: "No failures recorded. If something looks broken, the next failure will show up here with its reason." })]),
     ])
@@ -1144,14 +1169,17 @@ function predictedMatchesCard() {
   const pickText = (m) => (m.pick === "home" ? m.home : m.pick === "away" ? m.away : m.pick === "draw" ? "Draw" : "–");
   const conf = (c) => el("span", { class: "chip " + (c === "high" ? "ok" : c === "low" ? "" : "warn"), text: c || "–" });
 
+  let latest = 0;
   async function load() {
+    const mine = ++latest;
     body.replaceChildren(el("div", { class: "empty", text: "Loading…" }));
     try {
       const data = await api("predictions_list", { status: st.status, q: st.q, page: st.page });
+      if (mine !== latest) return;
       body.replaceChildren(data.matches.length ? el("div", { class: "tablewrap" }, [el("table", {}, [
         el("thead", {}, [el("tr", {}, ["Kick-off", "Match", "Our pick", "Home / Draw / Away", "Likely score", "Goals O2.5 / BTTS", "Confidence", "Result"].map((h) => el("th", { text: h })))]),
         el("tbody", {}, data.matches.map((m) => el("tr", {}, [
-          el("td", { title: `Predicted ${when(m.madeAt)}`, text: when(m.kickoff) }),
+          el("td", { title: `Predicted ${when(m.madeAt)}`, "data-sort": stamp(m.kickoff), text: when(m.kickoff) }),
           el("td", {}, [el("strong", { text: `${m.home} v ${m.away}` }), el("small", { class: "block muted", text: m.league || "" })]),
           el("td", { text: m.pick ? `${pickText(m)}${m.probs?.[m.pick] != null ? ` (${m.probs[m.pick]}%)` : ""}` : "–" }),
           el("td", { class: "mono", text: m.probs ? `${m.probs.home}% / ${m.probs.draw}% / ${m.probs.away}%` : "–" }),
@@ -1168,7 +1196,7 @@ function predictedMatchesCard() {
         el("span", { class: "sub", text: `Page ${data.page}${data.hasMore ? "" : " (last)"}` }),
         el("button", { class: "btn small", type: "button", text: "Next", disabled: !data.hasMore, onClick: () => { st.page++; load(); } })
       );
-    } catch (err) { body.replaceChildren(el("div", { class: "error", role: "alert", text: err.message })); pager.replaceChildren(); }
+    } catch (err) { if (mine !== latest) return; body.replaceChildren(el("div", { class: "error", role: "alert", text: err.message })); pager.replaceChildren(); }
   }
   load();
   return el("div", { class: "card" }, [
@@ -1277,7 +1305,7 @@ function openPalette() {
     const raw = input.value.trim(), t = raw.toLowerCase();
     items = [];
     for (const [id, label, ic] of NAV.flatMap(([, i]) => i)) if (!t || label.toLowerCase().includes(t) || id.includes(t)) items.push({ label: "Go to " + label, ic, run: () => { location.hash = "#/" + id; } });
-    if (raw) items.push({ label: `Find users matching “${raw}”`, ic: "users", run: () => { location.hash = "#/users?q=" + encodeURIComponent(raw); route(); } });
+    if (raw) items.push({ label: `Find users matching “${raw}”`, ic: "users", run: () => { const next = "#/users?q=" + encodeURIComponent(raw); if (location.hash === next) route(); else location.hash = next; } });
     if (!t || "theme dark light".includes(t)) items.push({ label: "Switch theme (auto, light, dark)", ic: "panel", run: () => { const order = ["auto", "light", "dark"]; prefs.set("theme", order[(order.indexOf(prefs.get("theme", "auto")) + 1) % 3]); applyAppearance(); toast("Theme: " + prefs.get("theme", "auto")); } });
     if (!t || "keyboard shortcuts help".includes(t)) items.push({ label: "Keyboard shortcuts", ic: "keyboard", run: () => openShortcuts() });
     if (!t || "sign out".includes(t)) items.push({ label: "Sign out", ic: "shield", run: () => logout() });
@@ -1413,27 +1441,30 @@ async function viewBroadcast(main) {
   const pvTitle = el("strong", { text: "Your title" }), pvBody = el("span", { text: "Your message appears here." });
   const counter = (input, max) => el("span", { class: "hint", text: `0 / ${max}` });
   const titleCount = counter(title, 60), textCount = counter(text, 140);
+  let sending = false, counting = 0;
   const sync = () => {
     pvTitle.textContent = title.value.trim() || "Your title"; pvBody.textContent = text.value.trim() || "Your message appears here.";
     titleCount.textContent = `${title.value.length} / 60`; textCount.textContent = `${text.value.length} / 140`;
-    send.disabled = !first.configured || !title.value.trim() || !text.value.trim() || !recipients;
+    send.disabled = sending || !first.configured || !title.value.trim() || !text.value.trim() || !recipients;
   };
   title.addEventListener("input", sync); text.addEventListener("input", sync);
   aud.addEventListener("change", async () => {
     count.textContent = "Counting…"; recipients = 0; sync();
-    try { const c = await api("broadcast_preview", { audience: aud.value }); recipients = c.count; count.textContent = `${c.count} device${c.count === 1 ? "" : "s"}`; } catch (e) { count.textContent = "–"; toast(e.message, true); }
+    const mine = ++counting;
+    try { const c = await api("broadcast_preview", { audience: aud.value }); if (mine !== counting) return; recipients = c.count; count.textContent = `${c.count} device${c.count === 1 ? "" : "s"}`; } catch (e) { if (mine !== counting) return; count.textContent = "–"; toast(e.message, true); }
     sync();
   });
   send.addEventListener("click", async () => {
     const ok = await confirmDialog({ title: `Send to ${recipients} device${recipients === 1 ? "" : "s"}?`, message: `“${title.value.trim()}”\n${text.value.trim()}\n\nIt goes out right away and can't be recalled.`, ok: "Send now", danger: true });
     if (!ok) return;
-    send.disabled = true;
+    sending = true; sync();
     try {
       const out = await api("broadcast_send", { audience: aud.value, title: title.value, body: text.value, url: link.value, confirm: true });
       toast(`Sent to ${out.sent} device${out.sent === 1 ? "" : "s"}`);
       result.replaceChildren(el("div", { class: "card" }, [el("h2", { text: "Sent" }), el("div", { class: "row" }, [el("span", { class: "chip ok", text: `${out.sent} delivered` }), el("span", { class: "chip " + (out.failed ? "warn" : ""), text: `${out.failed} failed` }), el("span", { class: "chip", text: `${out.removed} dead devices removed` })]), el("p", { class: "sub", text: "“Delivered” means the push service accepted it. Devices that are off or offline get it when they are back." })]));
       title.value = ""; text.value = ""; link.value = "";
     } catch (e) { toast(e.message, true); }
+    sending = false;
     sync();
   });
   main.replaceChildren(

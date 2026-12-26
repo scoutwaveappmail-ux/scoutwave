@@ -18,8 +18,7 @@ function whenNear(el, run) {
 }
 
 // The stored prediction for this match, set into the row once it arrives. Rows without one stay exactly as they were.
-export function showPrediction(row, fx, label) {
-  const main = row.children[0]; // the row's button
+export function showPrediction(row, fx, label, main = row.children[0]) { // main: the button the strip goes into
   if (!isFeatureOn("predictions")) return; // switched off: the row asks for nothing
   whenNear(row, () => {
     // the prediction code loads on first use, so the list itself starts without it

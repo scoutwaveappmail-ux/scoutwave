@@ -129,9 +129,7 @@ export function NewsScreen() {
 
   const root = h("main", { className: "screen news-screen" }, [
     h("header", { className: "page-intro" }, [
-      text("span", { className: "section-kicker" }, "Football"),
       h("div", { className: "page-intro-row" }, [text("h1", {}, "News"), h("button", { type: "button", className: "text-action", onClick: () => navigate("/hub") }, "Transfers & injuries")]),
-      text("p", {}, "Football headlines. Tap a story for the summary; the full article opens on the publisher's site."),
     ]),
     tagRow,
     body,

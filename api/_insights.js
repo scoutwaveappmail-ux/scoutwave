@@ -18,6 +18,18 @@ const lastDays = (n, now) => Array.from({ length: n }, (_, i) => dayOf(now - (n 
 const safe = async (fn) => { try { return await fn(); } catch { return null; } };
 const isBanned = (u, now) => !!u.bannedUntil && new Date(u.bannedUntil).getTime() > now;
 
+// The database answers at most 1,000 rows per request whatever "limit" asks for, so long lists are read in pages.
+export async function allRows(path, max = PAGE * MAX_PAGES) {
+  const out = [];
+  for (let offset = 0; offset < max; offset += PAGE) {
+    const part = await sb(`${path}&limit=${q.int(PAGE)}&offset=${q.int(offset)}`);
+    if (!Array.isArray(part)) return offset ? out : part;
+    out.push(...part);
+    if (part.length < PAGE) break;
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- users
 export async function loadUsers({ now = Date.now() } = {}) {
   const list = [];
@@ -29,7 +41,7 @@ export async function loadUsers({ now = Date.now() } = {}) {
     list.push(...part);
     if (part.length < PAGE) break;
   }
-  const rows = await safe(() => sb(`/rest/v1/entitlements?select=*&limit=${q.int(PAGE * MAX_PAGES)}`));
+  const rows = await safe(() => allRows("/rest/v1/entitlements?select=*&order=user_id.asc"));
   const byUser = new Map((Array.isArray(rows) ? rows : []).map((r) => [r.user_id, effective(r, now)]));
   return list.map((u) => ({
     id: u.id, email: u.email || "", createdAt: u.created_at, lastSignInAt: u.last_sign_in_at || null,
@@ -73,10 +85,10 @@ export async function insightsReport({ now = Date.now() } = {}) {
   const days30 = lastDays(30, now);
   const [users, messages, upcoming, pipeline, push] = await Promise.all([
     safe(() => loadUsers({ now })),
-    safe(() => sb(`/rest/v1/support_messages?created_at=gte.${q.iso(now - 29 * DAY)}&select=created_at,status,rating,kind&limit=5000`)),
-    safe(() => sb(`/rest/v1/predictions?model=eq.${q.word(MODEL_VERSION)}&kickoff=gte.${q.iso(now)}&select=kickoff,league_name&limit=5000`)),
-    safe(() => sb(`/rest/v1/predictions?model=eq.${q.word(MODEL_VERSION)}&select=status&order=made_at.desc&limit=5000`)),
-    safe(() => sb("/rest/v1/push_subscriptions?select=user_id,prefs,fail_count&limit=5000")),
+    safe(() => allRows(`/rest/v1/support_messages?created_at=gte.${q.iso(now - 29 * DAY)}&select=created_at,status,rating,kind&order=id.asc`)),
+    safe(() => allRows(`/rest/v1/predictions?model=eq.${q.word(MODEL_VERSION)}&kickoff=gte.${q.iso(now)}&select=kickoff,league_name&order=fixture_id.asc`)),
+    safe(() => allRows(`/rest/v1/predictions?model=eq.${q.word(MODEL_VERSION)}&select=status&order=made_at.desc`)),
+    safe(() => allRows("/rest/v1/push_subscriptions?select=user_id,prefs,fail_count&order=endpoint.asc")),
   ]);
   const report = { generatedAt: new Date(now).toISOString(), days: days30, users: null, messages: null, predictions: null, push: null };
 
@@ -158,7 +170,7 @@ const MAX_SENDS = 2000, COOLDOWN_MS = 10 * 60000;
 
 async function recipients(kind) {
   if (!Object.prototype.hasOwnProperty.call(AUDIENCES, kind)) throw new HttpError(400, "Choose who should get this.");
-  const subs = await sb(`/rest/v1/push_subscriptions?select=endpoint,p256dh,auth,prefs,fail_count,user_id&limit=${q.int(MAX_SENDS)}`);
+  const subs = await allRows("/rest/v1/push_subscriptions?select=endpoint,p256dh,auth,prefs,fail_count,user_id&order=endpoint.asc", MAX_SENDS);
   const list = Array.isArray(subs) ? subs : [];
   const has = (s, k) => (s.prefs || {})[k] === true;
   if (kind === "goals") return list.filter((s) => has(s, "goals"));

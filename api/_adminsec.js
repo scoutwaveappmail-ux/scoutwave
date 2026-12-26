@@ -85,8 +85,8 @@ const REASONS = {
 };
 export const reasonText = (r) => REASONS[r] || REASONS.unknown;
 
-async function endSession(id, reason) {
-  await sb(`/rest/v1/admin_sessions?id=eq.${q.uuid(id)}&revoked_at=is.null`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { revoked_at: new Date().toISOString(), revoked_reason: reason } }).catch(() => {});
+async function endSession(id, reason, { strict = false } = {}) {
+  await sb(`/rest/v1/admin_sessions?id=eq.${q.uuid(id)}&revoked_at=is.null`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { revoked_at: new Date().toISOString(), revoked_reason: reason } }).catch((error) => { if (strict) throw error; });
 }
 
 // -> { ok: true, ipChanged? } | { ok: false, reason }   (throws HttpError(503) if storage is down: fail closed)
@@ -122,7 +122,7 @@ export async function listSessions(currentId, now = Date.now()) {
   return (Array.isArray(rows) ? rows : []).map((r) => ({ id: r.id, createdAt: r.created_at, lastSeen: r.last_seen, ip: r.last_ip || r.ip, device: describe(r.ua || ""), current: r.id === currentId }));
 }
 
-export const revokeSession = (id, reason = "manual") => endSession(id, reason);
+export const revokeSession = (id, reason = "manual") => endSession(id, reason, { strict: true });
 export async function revokeAll(reason = "sign-out-everywhere") {
   await sb("/rest/v1/admin_sessions?revoked_at=is.null", { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { revoked_at: new Date().toISOString(), revoked_reason: reason } });
 }

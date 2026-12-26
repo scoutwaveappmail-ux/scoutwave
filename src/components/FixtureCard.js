@@ -14,7 +14,7 @@ export function FixtureCard(fx, { teamId = null, showLeague = false, showRound =
   const home = fx.teams?.home || {};
   const away = fx.teams?.away || {};
 
-  return h("button", {
+  const card = h("button", {
     type: "button", className: "fixture-card" + (live ? " is-live" : ""),
     onClick: () => navigate("/match/" + fx.fixture.id),
     "aria-label": (home.name || "Home") + " vs " + (away.name || "Away"),
@@ -31,6 +31,8 @@ export function FixtureCard(fx, { teamId = null, showLeague = false, showRound =
     showLeague ? metaLine([fx.league?.name, roundLabel(fx.league?.round)], "meta-line fixture-league")
       : showRound && fx.league?.round ? metaLine([roundLabel(fx.league.round)], "meta-line fixture-league") : null,
   ]);
+  import("./predictionRow.js").then((m) => m.showPrediction(card, fx, (home.name || "Home") + " vs " + (away.name || "Away"), card)).catch(() => {});
+  return card;
 }
 
 // Groups fixtures under day headings: [{ label, items }]

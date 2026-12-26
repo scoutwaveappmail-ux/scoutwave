@@ -20,29 +20,27 @@ The URL is only obscurity. The protection is the sign-in and the server checks d
 1. **Database.** In the Supabase SQL editor run `supabase/migrations/001_admin.sql`, then `002_entitlements.sql` (Premium and coins on accounts), and `006_admin_security.sql` (sign-in lockout and sessions; the later migrations 003-005 are for payments, predictions, usage and push). It creates
    `app_config`, `support_messages` and `admin_audit` with Row Level Security **on and no
    policies**, so the browser can read and write nothing; only the server can.
-2. **Secrets.** Run `node scripts/admin-setup.mjs "a long passphrase"` and paste the printed lines into
-   the Vercel environment variables (then redeploy):
-   - `ADMIN_PASSWORD_HASH`: scrypt hash of your passphrase (the passphrase itself is never stored)
-   - `ADMIN_SESSION_SECRET`: signs session tokens (48+ random characters)
-   - `ADMIN_TOTP_SECRET`: two-factor secret; add it to an authenticator app. **Required**: without it nobody can sign in
+2. **Environment variables** (Vercel, then redeploy):
+   - `SUPABASE_SERVICE_ROLE_KEY`: from Supabase, Project Settings, API. **Server only.** Never put it in the app.
+   - `ADMIN_SESSION_SECRET`: optional; signs session tokens (48+ random characters)
    - `ADMIN_EMAIL`: optional extra admin addresses, comma separated. The main admin list is the
      `admin_emails` table (`supabase/migrations/013_admin_emails.sql`)
-   - `SUPABASE_SERVICE_ROLE_KEY`: from Supabase, Project Settings, API. **Server only.** Never put it in the app.
    - `SUPABASE_URL`: optional (defaults to the project the app already uses)
-3. Redeploy, open `https://your-site/mingt-t`, sign in with the passphrase and the 6-digit code.
+3. Sign in to Scoutwave with an admin email, then open `https://your-site/mingt-t`.
    The Overview health checks tell you if anything is missing.
 
 ## Security design
 
-**Three layers guard the sign-in:**
+**Sign-in** uses your Scoutwave account: the email must be confirmed, on the admin list and not banned. The
+dashboard itself asks for no second code and has no lockout of its own, so protect each admin email account with
+a strong password and two-step verification.
 
-1. **Required two-factor, every code works once.** Sign-in needs the passphrase, the optional email *and* a 6-digit authenticator code. There is no way to switch the code off: with no `ADMIN_TOTP_SECRET` the sign-in refuses to start. Each code can be used once, so one that was seen over a shoulder, on a phishing page or in a log cannot be replayed; a reused code is refused and recorded. The error never says which of the three details was wrong.
-2. **Lockout that survives restarts.** Failed attempts are counted in the database, not in a server's memory (which serverless resets constantly). 5 failures from one address lock it for 15 minutes, doubling each time it happens again (up to a day), even if the next attempt is correct. 20 failures from anywhere within an hour lock sign-in for everyone for 15 minutes, so spreading guesses over many addresses doesn't help. (During such an attack you may be locked out for those 15 minutes too: that is the price of the overall limit.) Failures are also slowed down, and locks and replayed codes are written to the audit log.
-3. **Server-side sessions you can see and end.** Every sign-in creates a session record. A session ends after 30 idle minutes (`ADMIN_IDLE_MINUTES`, 5 to 240) or 8 hours, is tied to the browser that signed in (a stolen token used from a different browser is rejected and the session killed; `ADMIN_BIND_IP=1` ties it to the network as well, which can sign you out when a phone changes network), and can be ended from **Security** in the dashboard: one session, or *Sign out everywhere*. Signing out ends the session on the server, not just in the tab. A token that was never recorded is useless even if forged.
+**Sessions** are recorded on the server. One ends after 30 idle minutes (`ADMIN_IDLE_MINUTES`, 5 to 240) or 8 hours,
+is tied to the browser that signed in (`ADMIN_BIND_IP=1` ties it to the network too), and can be ended from
+**Security** in the dashboard. Removing an email from the admin list ends its access at once.
 
-If the database can't be reached **at sign-in** (for instance migration 006 hasn't been run yet) you can still get in, with reduced protection and a visible warning, so a missing migration can never lock the owner out. Once a session exists it is always checked; if the database is unreachable then, the request is refused.
-
-**If you lose your authenticator**, run `node scripts/admin-setup.mjs` again, put the new `ADMIN_TOTP_SECRET` in the Vercel environment variables, then redeploy. There are no recovery codes to leak. Rotating `ADMIN_SESSION_SECRET` also ends every session at once.
+If session storage can't be reached **at sign-in** (for instance migration 006 hasn't been run) you can still get
+in, with reduced protection and a visible warning.
 
 **Also in place:**
 - A successful sign-in returns an 8-hour HMAC-signed token, kept in `sessionStorage` (gone when

@@ -1,3 +1,22 @@
+# Changes: admin panel bug fixes
+- A slow section no longer paints over the one opened after it; search and audience counts ignore late answers.
+- Clearing a coin price is now an error instead of saving it as free.
+- The background status refresh no longer stops the idle sign-out.
+- Broadcast can't be sent twice while the first send is still running.
+- Messages: deleting or re-filing no longer skips messages on "Load more"; unsaved notes and the unread badge are kept right.
+- Lists past 1,000 rows (users' Premium and coins, insights, broadcast devices) are read in full.
+- Date columns sort by date; audit search covers "Who"; sign-ins are logged under the admin's email.
+- A failed "End session" reports the failure; a database hiccup no longer signs out table-listed admins as removed.
+- Security page and docs/ADMIN.md no longer claim two-factor or lockout on sign-in.
+
+# Changes: news layout, predictions on match cards, admin fixes
+- News: photo-led top story, headlines with the picture on the right; the intro text and kicker are gone.
+- Club, league and venue match cards show the stored prediction.
+- New Google icon.
+- Admin: removing an email from the admin list ends that person's access at once; the audit log has a "Who" column.
+- Admin: slow searches no longer overwrite newer ones; saved message notes stay after a redraw.
+- Admin Overview: the two-factor check is removed. (Admin sign-in does not currently ask for a two-factor code.)
+
 # Changes: admin email list, league ordering
 - Admin sign-in: allowed emails now come from the new `admin_emails` table (`supabase/migrations/013_admin_emails.sql`) as well as `ADMIN_EMAIL`, which is now optional. **Run the migration once.**
 - VIP tips, the Predicted filter on Home and the Slip Generator league chips now list top leagues first (`src/predictions/tiers.js`).

@@ -3,14 +3,9 @@
 // exposing this file as a route.
 //
 // Security model (the URL /mingt-t is only obscurity, the real protection is here):
-//  Three layers guard the sign-in (see api/_adminsec.js and docs/ADMIN.md):
-//   1. Two-factor is REQUIRED (ADMIN_TOTP_SECRET) and every code works once.
-//   2. Failed logins lock out per IP and overall, stored in the database so
-//      it survives serverless restarts, with lock times that double.
-//   3. Sessions are recorded on the server: idle timeout, tied to the browser,
-//      listed and revocable ("sign out everywhere").
-//  - The admin signs in with ADMIN_PASSWORD_HASH (scrypt) or ADMIN_PASSWORD, an
-//    optional ADMIN_EMAIL, and the authenticator code.
+//  - The admin signs in with their Scoutwave account; the confirmed email must be on the admin list
+//    (see api/mingt.js). Sessions are recorded on the server (api/_adminsec.js). The passphrase,
+//    two-factor and lockout helpers below are not used by the current sign-in.
 //  - A successful login returns a short-lived HMAC-signed token (ADMIN_SESSION_SECRET).
 //    It travels in an Authorization header (never a cookie), so cross-site
 //    request forgery can't use it.
@@ -105,10 +100,13 @@ const sessionSecret = () => env("ADMIN_SESSION_SECRET") || (env("SUPABASE_SERVIC
 // Who may open the dashboard: the admin_emails table (migration 013) plus ADMIN_EMAIL (one address or several separated by commas).
 export const adminEmails = () => env("ADMIN_EMAIL").toLowerCase().split(",").map((e) => e.trim()).filter(Boolean);
 export const adminConfigured = () => !!env("SUPABASE_SERVICE_ROLE_KEY");
-export async function allowedAdminEmails() {
+export async function allowedAdminEmails({ strict = false } = {}) {
   let rows = [];
   // If the table can't be read, only the ADMIN_EMAIL addresses are let in.
-  try { rows = await sb("/rest/v1/admin_emails?select=email"); } catch { console.error("Could not read admin_emails."); }
+  try { rows = await sb("/rest/v1/admin_emails?select=email"); } catch {
+    console.error("Could not read admin_emails.");
+    if (strict) throw new HttpError(503, "Can't verify your session right now. Try again in a moment.");
+  }
   return [...adminEmails(), ...(Array.isArray(rows) ? rows.map((r) => String(r.email || "").toLowerCase()) : [])].filter(Boolean);
 }
 
@@ -227,6 +225,8 @@ export const KNOWN_FLAGS = Object.keys(DEFAULT_CONFIG.flags);
 
 export const PLACEMENT_LABELS = ["Sponsored", "Ad", "Partner", "Promoted"];
 
+// An emptied price box must be an error, not a free item: Number("") is 0.
+const wholeNumber = (v) => (String(v).trim() === "" ? NaN : Number(v));
 const isSemver = (v) => /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v);
 const clean = (v, max) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim().slice(0, max);
 
@@ -285,11 +285,11 @@ export function validateConfig(input) {
   out.minVersion = minVersion;
 
   for (const key of FX_PRICE_KEYS) {
-    const v = Number(input.fxPrices?.[key] ?? DEFAULT_CONFIG.fxPrices[key]);
+    const v = wholeNumber(input.fxPrices?.[key] ?? DEFAULT_CONFIG.fxPrices[key]);
     if (!Number.isInteger(v) || v < 0 || v > 5000) throw new HttpError(400, `The ${key} theme price must be a whole number from 0 to 5000 coins.`);
     out.fxPrices[key] = v;
   }
-  const tip = Number(input.tipCost ?? DEFAULT_CONFIG.tipCost);
+  const tip = wholeNumber(input.tipCost ?? DEFAULT_CONFIG.tipCost);
   if (!Number.isInteger(tip) || tip < 0 || tip > 500) throw new HttpError(400, "The tip unlock cost must be a whole number from 0 to 500 coins.");
   out.tipCost = tip;
   return out;

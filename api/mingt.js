@@ -1,7 +1,7 @@
 // Admin API for the dashboard at /mingt-t. One endpoint, POST only, JSON in and
 // out: { action, ...params }. Everything except "login" needs a valid token.
 import crypto from "node:crypto";
-import { allowedAdminEmails,
+import { allowedAdminEmails, adminEmails,
   env, adminConfigured, signToken, verifyToken, TOKEN_TTL_MS, clientIp, supabaseConfigured, sb, HttpError, validateConfig, readConfig, writeConfig, audit, KNOWN_FLAGS, DEFAULT_CONFIG,
 } from "./_admin.js";
 import { adminSet, effective, isUuid } from "./_account.js";
@@ -91,7 +91,6 @@ async function overview() {
       { id: "adminsec", label: "Admin sign-in protection", ok: adminSecReady === true, detail: adminSecReady !== true ? "Run supabase/migrations/006_admin_security.sql (session controls are reduced until then)" : `Listed admin emails only, ${Math.round(idleMs() / 60000)}-minute idle sessions` },
       { id: "seo", label: "Search engine setup", ok: seoOk, detail: seoOk ? `SITE_URL set${env("GOOGLE_SITE_VERIFICATION") ? "" : " · add GOOGLE_SITE_VERIFICATION to claim the site in Search Console"} · full check on the SEO page` : "Set SITE_URL to your https address so canonical links and sitemaps never use a preview address" },
       { id: "site", label: "Public site URL", ok: flag("SITE_URL"), detail: flag("SITE_URL") ? env("SITE_URL") : "SITE_URL not set (the request host is used for canonical links)" },
-      { id: "twofa", label: "Admin two-factor sign-in", ok: flag("ADMIN_TOTP_SECRET"), detail: flag("ADMIN_TOTP_SECRET") ? "Enabled" : "Not enabled: strongly recommended (ADMIN_TOTP_SECRET)" },
     ],
     football: football ? { ...football, keepFreeShare: keepFreeShare() } : { configured: false },
     recentErrors: Array.isArray(recentErrors) ? recentErrors.map((r) => ({ ...r, label: KIND_LABELS[r.kind] || KIND_LABELS.other })) : [],
@@ -457,31 +456,33 @@ export default async function handler(req, res) {
       if (!user?.email) return res.status(401).json({ error: "Your Scoutwave sign-in has expired. Sign in again." });
       const email = user.email.toLowerCase();
       if (!user.email_confirmed_at || !(await allowedAdminEmails()).includes(email) || (user.banned_until && new Date(user.banned_until) > new Date())) {
-        await audit("admin", "login.failed", {}, ip);
+        await audit(email, "login.failed", {}, ip);
         return res.status(403).json({ error: "This account is not an admin." });
       }
       const now = Date.now();
       req.__ip = ip;
       const session = await createSession(req, { now, ttl: TOKEN_TTL_MS });
       const degraded = !!session.degraded;
-      const token = signToken({ sub: "admin", iat: now, exp: now + TOKEN_TTL_MS, jti: session.id, ...(degraded ? { deg: 1 } : {}) });
-      await audit("admin", "login", { email, degraded }, ip);
+      const token = signToken({ sub: "admin", em: email, iat: now, exp: now + TOKEN_TTL_MS, jti: session.id, ...(degraded ? { deg: 1 } : {}) });
+      await audit(email, "login", { email, degraded }, ip);
       return res.status(200).json({ token, expiresAt: now + TOKEN_TTL_MS, idleMinutes: Math.round(idleMs() / 60000), degraded, version: APP_VERSION });
     }
 
     const header = String(req.headers?.authorization || "");
     const parsed = verifyToken(header.startsWith("Bearer ") ? header.slice(7) : "");
     if (!parsed) return res.status(401).json({ error: "Your session has ended. Sign in again.", code: "SESSION" });
+    // Someone taken off the admin list loses access at once, not when their session ends.
+    if (parsed.em && !adminEmails().includes(parsed.em) && !(await allowedAdminEmails({ strict: true })).includes(parsed.em)) return res.status(401).json({ error: "This account is no longer an admin.", code: "SESSION" });
     const live = await checkSession(parsed, req, ip);
     if (!live.ok) {
-      if (live.reason === "device" || live.reason === "network") await audit("admin", "session.rejected", { reason: live.reason }, ip);
+      if (live.reason === "device" || live.reason === "network") await audit(parsed.em || "admin", "session.rejected", { reason: live.reason }, ip);
       return res.status(401).json({ error: reasonText(live.reason), code: "SESSION" });
     }
-    if (live.ipChanged) await audit("admin", "session.ip_changed", { from: live.from }, ip);
+    if (live.ipChanged) await audit(parsed.em || "admin", "session.ip_changed", { from: live.from }, ip);
 
     const run = Object.prototype.hasOwnProperty.call(ACTIONS, body.action) ? ACTIONS[body.action] : null;
     if (!run) return res.status(400).json({ error: "Unknown action" });
-    const result = await run(body, { actor: "admin", ip, token: parsed, origin: siteOrigin(req) });
+    const result = await run(body, { actor: parsed.em || "admin", ip, token: parsed, origin: siteOrigin(req) });
     return res.status(200).json(result);
   } catch (error) {
     if (error instanceof HttpError) return res.status(error.status).json({ error: error.message });
