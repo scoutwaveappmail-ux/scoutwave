@@ -1,15 +1,12 @@
 {
   "name": "scoutwave-app-vanilla",
   "private": true,
-  "version": "0.44.0",
+  "version": "0.45.0",
   "type": "module",
   "scripts": {
     "dev": "vercel dev",
     "dev:static": "npx serve -s . -l 5173",
     "build:shell": "node scripts/build-shell.mjs",
     "test": "node tests/run.mjs"
-  },
-  "dependencies": {
-    "web-push": "3.6.7"
   }
 }

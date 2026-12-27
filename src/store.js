@@ -1,9 +1,10 @@
 
 const STORAGE_KEY = "scoutwave.app.state.v2";
+const CLEARED_KEY = "scoutwave.prototype.cleared";
 const PERSISTED_KEYS = [
   "isVip", "coins", "unlockedMatchIds", "favorites",
   "selectedDayOffset", "avatarId", "notificationPrefs", "theme",
-  "unlockedThemes", "fxTheme", "perfMode"
+  "unlockedThemes", "fxTheme"
 ];
 const THEME_VALUES = new Set(["system", "light", "dark"]);
 
@@ -16,10 +17,7 @@ export const COIN_THEME_IDS = ["fire", "ice", "bubbles"];
 export const DEFAULT_NOTIFICATION_PREFS = {
   kickoff: true,
   goals: true,
-  goalVibration: true,
-  whistles: true,
   goalCelebration: true,
-  liveCard: true,
   lineups: true,
   players: true,
 };
@@ -47,6 +45,12 @@ function readPersisted() {
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return {};
+    // Once per device: forget what the old free prototype checkout handed out. Paid accounts get theirs back from the server.
+    if (!localStorage.getItem(CLEARED_KEY)) {
+      for (const key of ["isVip", "coins", "unlockedMatchIds", "unlockedThemes", "fxTheme"]) delete parsed[key];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      localStorage.setItem(CLEARED_KEY, "1");
+    }
 
     const safe = {};
     if (typeof parsed.isVip === "boolean") safe.isVip = parsed.isVip;
@@ -74,7 +78,6 @@ function readPersisted() {
       safe.unlockedThemes = [...new Set(parsed.unlockedThemes.filter((id) => COIN_THEME_IDS.includes(id)))];
     }
     if (parsed.fxTheme === null || FX_THEME_IDS.includes(parsed.fxTheme)) safe.fxTheme = parsed.fxTheme;
-    if (["auto", "on", "off"].includes(parsed.perfMode)) safe.perfMode = parsed.perfMode;
     // One of the four clubs (colours from our own table) or a searched club (every field checked); else standard colours.
     if (Number.isFinite(parsed.clubPromptUntil) && parsed.clubPromptUntil >= 0) safe.clubPromptUntil = parsed.clubPromptUntil;
     return safe;
@@ -154,7 +157,6 @@ export const store = createStore({
   unlockedThemes: [],
   fxTheme: null,
   clubPromptUntil: 0,
-  perfMode: "auto",
 });
 
 export const UNLOCK_COST = 5;

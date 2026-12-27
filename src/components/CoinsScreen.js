@@ -20,6 +20,6 @@ export function CoinsScreen({coins,live,onBuy,onBack}){
    text("small",{className:"mono"},naira(t.price)),
    text("span",{className:"coin-pack-action"},"Add coins")
   ]))),
-  h("section",{className:"card coin-note"},[h("i",{"data-lucide":"info"}),text("span",{},live?"Secure checkout by Paystack. Coins are added to your account as soon as the payment clears.":"Prototype purchases only. No real payment is processed.")])
+  h("section",{className:"card coin-note"},[h("i",{"data-lucide":"info"}),text("span",{},live?"Secure checkout by Paystack. Coins are added to your account as soon as the payment clears.":"Sign in to buy coins.")])
  ]);
 }

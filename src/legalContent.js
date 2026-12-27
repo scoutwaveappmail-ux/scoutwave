@@ -24,7 +24,7 @@ export const ABOUT_SECTIONS = [
     "Browse league tables, clubs, players and stadiums, and star the ones you care about as favourites.",
     "Read football news from many publishers in one feed, with links back to the original source.",
     "See our predictions for each match, with a record of how past ones turned out.",
-    "Turn on notifications for kick-offs, goals and final whistles for the matches and clubs you follow.",
+    "Turn on notifications for kick-offs and goals for the matches and clubs you follow.",
     "Switch between light and dark, or pick your club's colours or an animated theme.",
   ] },
   { h: "How our predictions work", p: [
@@ -61,7 +61,6 @@ export const PRIVACY_SECTIONS = [
   { h: "2. What we collect", p: ["What we collect depends on how you use the app. You can use much of Scoutwave without an account."], ul: [
     "Account details: your email address and password when you sign up. Passwords are handled by our authentication provider and are not readable by us. If you continue with Google, we receive your email address and name from Google. You may also add a display name and choose an avatar.",
     "Purchases: your Premium status and end date, your coin balance, the themes and tips you have unlocked, a ledger of coin movements, and a record of each paid order (order number, product and whether it was refunded). We never see your card number.",
-    "Notification settings: if you turn on alerts, the address your browser or device gives us for push messages, your alert preferences, and the matches and clubs you starred.",
     "Messages you send us: the text, your email address, optional name and rating, and some technical context such as the app version, the page you were on and your browser type.",
     "Technical data: like any website, our servers and hosting provider process your IP address and request details to deliver the app, prevent abuse and keep it secure.",
   ] },
@@ -83,7 +82,6 @@ export const PRIVACY_SECTIONS = [
     "Vercel, for hosting and delivering the app.",
     "Paystack, for checkout and payment. Paystack collects your payment and billing details directly under its own privacy policy.",
     "Formspree, which emails us the support and feedback messages you submit.",
-    "Your browser's push service (operated by Google, Mozilla, Apple or Microsoft), which delivers notifications to your device.",
     "Adsterra, whose network supplies the display ads shown in the app (Premium members do not see them). Your browser contacts the ad network directly to load each ad, which reveals your IP address and browser details to it, and it may use cookies or similar technology to choose and measure ads. Ads are loaded in a separate frame that has no access to your Scoutwave account or saved settings. We do not give the network your name, email or account details.",
     "Google Fonts, which supplies the typeface. Your browser contacts Google to download it, which reveals your IP address to Google. The font is skipped on slow connections and in data saver mode.",
     "Football and news data providers. We request match and news data from our servers, so these providers do not receive your personal details.",
@@ -92,7 +90,7 @@ export const PRIVACY_SECTIONS = [
     "When you buy Premium or coins you are sent to Paystack's hosted checkout page. We pass along your email address and an internal account reference so we can match the payment to your account. Paystack tells us when a payment is paid or refunded, and we record the payment reference, the product and the result. We decide what each product is worth on our own server, so nothing sent from your browser can change a price or a reward.",
   ] },
   { h: "7. How long we keep it", p: [
-    "We keep account and purchase data while your account exists. If your account is deleted, the entitlements, coin ledger, order records and notification subscriptions linked to it are deleted too, apart from limited records we are required to keep for accounting, tax or legal reasons. Support messages are kept for as long as needed to handle your request and to understand recurring problems. Push subscriptions that stop working are removed automatically. Aggregated counts that contain no personal data may be kept indefinitely.",
+    "We keep account and purchase data while your account exists. If your account is deleted, the entitlements, coin ledger, order records linked to it are deleted too, apart from limited records we are required to keep for accounting, tax or legal reasons. Support messages are kept for as long as needed to handle your request and to understand recurring problems. Push subscriptions that stop working are removed automatically. Aggregated counts that contain no personal data may be kept indefinitely.",
   ] },
   { h: "8. Security", p: [
     "Data travels over encrypted connections. Account and purchase tables are not readable from the browser at all, and only our servers can change them. Webhooks from our payment provider are verified with a cryptographic signature before anything is granted. No system is perfectly secure, so please use a strong, unique password and tell us straight away if you suspect your account has been misused.",
@@ -143,28 +141,25 @@ export const TERMS_SECTIONS = [
     "probe, disrupt or overload our systems, or try to access accounts or data that are not yours;",
     "upload malicious code, or send abusive, misleading or spam messages through our forms.",
   ] },
-  { h: "9. Notifications", p: [
-    "If you turn on push notifications, you agree to receive the alerts you selected. Alerts depend on third-party data and push services, so they can be late or missed. Do not rely on them for anything time-critical. You can turn them off at any time.",
-  ] },
-  { h: "10. Our content and third-party content", p: [
+  { h: "9. Our content and third-party content", p: [
     "The Scoutwave app, design, wordmark, prediction model and written content belong to us or our licensors. We give you a personal, non-commercial, revocable licence to use the app. You may share the images the app creates for you, such as match cards, for personal use. Club names, crests, player photos and competition marks belong to their owners and appear only to identify them. News headlines belong to their publishers and link to the original article.",
   ] },
-  { h: "11. Feedback you send us", p: [
+  { h: "10. Feedback you send us", p: [
     "If you send ideas or feedback, you let us use them freely to improve Scoutwave, without payment or credit. Please do not include sensitive information in your messages.",
   ] },
-  { h: "12. Availability and changes", p: [
+  { h: "11. Availability and changes", p: [
     "We work hard to keep Scoutwave running, but we provide it as it is and as it is available. We may change, pause or remove features, for example because a data provider changes, and the service may be interrupted for maintenance or reasons outside our control.",
   ] },
-  { h: "13. Limits of liability", p: [
+  { h: "12. Limits of liability", p: [
     "To the fullest extent the law allows, Scoutwave is not liable for indirect or consequential losses, lost profits or lost data, or for decisions you make based on predictions, odds or statistics. Our total liability to you for any claim relating to the service is limited to the amount you paid us in the twelve months before the claim, or zero if you paid nothing. Nothing in these terms excludes liability that cannot be excluded by law, including for death or personal injury caused by negligence, fraud, or your statutory consumer rights.",
   ] },
-  { h: "14. Suspension and ending", p: [
+  { h: "13. Suspension and ending", p: [
     "You can stop using Scoutwave at any time and can ask us to delete your account. We may suspend or close an account that breaks these terms, puts the service or other people at risk, or is involved in fraud or chargeback abuse. When we do, we will explain why unless the law prevents it. Sections that by their nature should continue, such as those on liability and intellectual property, continue afterwards.",
   ] },
-  { h: "15. Changes to these terms", p: [
+  { h: "14. Changes to these terms", p: [
     "We may update these terms as the service evolves. When we make a material change we will update the date below and tell you in the app. If you keep using Scoutwave after a change takes effect, you accept the new terms. These terms were last updated on " + LEGAL_UPDATED + ".",
   ] },
-  { h: "16. Governing law and contact", p: [
+  { h: "15. Governing law and contact", p: [
     "These terms are governed by the law of the country where the Scoutwave operator is established, without taking away the mandatory consumer protections of the country where you live. Questions about these terms can be sent to " + SUPPORT_EMAIL + ".",
   ] },
 ];

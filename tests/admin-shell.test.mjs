@@ -38,7 +38,7 @@ must(q('.shell'),'shell rendered'); must(q('.topbar'),'top bar'); must(q('.tabba
 must(q('#crumb-page').textContent==='Overview','breadcrumb page = Overview '+q('#crumb-page').textContent);
 must(q('#crumb-group').textContent==='Monitor','breadcrumb group');
 must(body.querySelectorAll('.nav-group').length===4,'four nav groups');
-must(body.querySelectorAll('.side [data-view]').length===13,'13 nav items');
+must(body.querySelectorAll('.side [data-view]').length===12,'12 nav items');
 must(q('.nav-btn[aria-current=page]')?.dataset.view==='overview','overview is the current item');
 must(q('.banner.bad'),'banner shows attention (bad) state: '+(q('.banner')?.className));
 must(q('.quota .marker')?.style.left==='70%','quota marker at 70%: '+q('.quota .marker')?.style.left);
@@ -50,7 +50,7 @@ q('.rail-btn').click(); must(q('.shell').classList.contains('rail')&&localStorag
 q('.seg button[data-value=dark]').click(); must(doc.dataset.theme==='dark','dark theme applied');
 q('.seg button[data-value=auto]').click(); must(!('theme' in doc.dataset),'auto theme removes override');
 // other sections render without throwing
-for (const v of ['insights','usage','errors','messages','users','broadcast','config','predictions','placements','seo','security','audit']) { location.hash='#/'+v; const route=null; }
+for (const v of ['insights','usage','errors','messages','users','config','predictions','placements','seo','security','audit']) { location.hash='#/'+v; const route=null; }
 
 // sortable tables: run the real function against a small table
 const src=(await import('node:fs')).readFileSync(new URL('../mingt-t/admin.js', import.meta.url),'utf8');
@@ -66,7 +66,7 @@ th.rows[0].cells[1].listeners.click[0]();must(order()==='cab','second click sort
 th.rows[0].cells[0].listeners.click[0]();must(order()==='abc','text sorts: '+order());
 must(!th.rows[0].cells[2].classList.contains('sortable'),'empty header (actions column) is not sortable');
 // mobile More sheet and shortcuts dialog
-q('#tab-more').click();must(q('dialog.sheet')&&body.querySelectorAll('dialog.sheet .palette-item').length===13,'More sheet lists all 13 sections');
+q('#tab-more').click();must(q('dialog.sheet')&&body.querySelectorAll('dialog.sheet .palette-item').length===12,'More sheet lists all 12 sections');
 q('dialog.sheet').close();
 const key=(k,target=body)=>{for(const f of (globalThis.docH?.keydown||[]))f({key:k,target,metaKey:false,ctrlKey:false,altKey:false,preventDefault(){}})};
 key('?');must(q('dialog.shortcuts'),'? opens the shortcuts list');q('dialog.shortcuts').close();

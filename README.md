@@ -29,4 +29,4 @@ Docs are in `docs/` (start with `SETUP.md` and `DEPLOY.md`); history is in `CHAN
 
 ## Still prototype
 
-VIP tips (sample data), coins/premium (free, stored in localStorage), news (TheNewsAPI via server/news.js, needs NEWS_ACCESS), language and notification settings (saved, not applied). See CHANGES.md.
+VIP tips (sample data), news (TheNewsAPI via server/news.js, needs NEWS_ACCESS), language and notification settings (saved, not applied). See CHANGES.md.

@@ -7,9 +7,10 @@
 //     connection. A fresh copy is saved either way.
 //   - images / fonts: cache first.
 //   - API and auth traffic is never cached here (the app caches API data itself).
-// Bump CACHE to drop every previously cached file.
-const CACHE = "scoutwave-shell-v49";
+// CACHE is stamped by scripts/build-shell.mjs from the files' contents, so every change drops the old cache.
+const CACHE = "scoutwave-shell-e9baf47543";
 const NAV_TIMEOUT_MS = 2500;
+const CODE_TIMEOUT_MS = 5000;
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png"];
 // Saved fresh at install (straight from the server, never from the browser's own cache) so the font, and the
 // stylesheets that declare it, always come from the same release. A failure here never blocks the install.
@@ -31,6 +32,8 @@ self.addEventListener("activate", (event) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
+      // Push alerts were removed: give up any subscription this device still holds.
+      .then(() => self.registration.pushManager?.getSubscription().then((sub) => sub?.unsubscribe()).catch(() => {}))
   );
 });
 
@@ -71,13 +74,16 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Code is network first, so a deploy shows up on the next load and old and new files are never mixed while online.
+  // The saved copy is only for being offline, or a connection too slow to wait for.
   if (sameOrigin && /\.(js|css|webmanifest)$/i.test(url.pathname)) {
+    const fresh = fetch(request, { cache: "no-cache" }).then((response) => save(request, response));
+    event.waitUntil(fresh.then(() => {}, () => {}));
     event.respondWith(
-      caches.open(CACHE).then(async (cache) => {
-        const hit = await cache.match(request);
-        const refresh = fetch(request, { cache: "no-cache" }).then((response) => save(request, response));
-        if (hit) { event.waitUntil(refresh.catch(() => {})); return hit; }
-        return refresh;
+      caches.match(request).then((hit) => {
+        if (!hit) return fresh;
+        const slow = new Promise((resolve) => setTimeout(resolve, CODE_TIMEOUT_MS, hit));
+        return Promise.race([fresh.then((response) => (response.ok ? response : hit), () => hit), slow]);
       })
     );
     return;
@@ -96,38 +102,3 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-// ---------------------------------------------------------------------------
-// Push alerts (goals, kick-offs, half-time, full-time) sent by the server.
-// The payload is { title, body, tag, url }. If Scoutwave is open and in view the app
-// already shows its own banner, so nothing extra is shown then.
-// ---------------------------------------------------------------------------
-self.addEventListener("push", (event) => {
-  let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
-  const title = typeof data.title === "string" && data.title ? data.title.slice(0, 80) : "Scoutwave";
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
-      // Match alerts are skipped while the app is open (it shows its own banner); an announcement from the team is always shown.
-      if (data.type !== "announce" && windows.some((w) => w.visibilityState === "visible")) return undefined;
-      return self.registration.showNotification(title, {
-        body: typeof data.body === "string" ? data.body.slice(0, 160) : "",
-        tag: typeof data.tag === "string" ? data.tag.slice(0, 64) : undefined,
-        icon: "/icons/icon-192.png",
-        badge: "/icons/icon-192.png",
-        data: { url: typeof data.url === "string" && data.url.startsWith("/") && !data.url.startsWith("//") ? data.url : "/" },
-      });
-    })
-  );
-});
-
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const target = new URL(event.notification.data?.url || "/", self.location.origin).href;
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
-      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
-      if (open) return open.focus().then((w) => (w && "navigate" in w ? w.navigate(target) : undefined));
-      return self.clients.openWindow(target);
-    })
-  );
-});

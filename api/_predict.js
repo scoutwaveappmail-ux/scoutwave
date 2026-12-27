@@ -6,6 +6,7 @@
 // versions (api/_models.js) are recorded beside it on the same matches, never shown, only compared.
 // DeepSeek, when enabled, only writes a short plain-language note about numbers it
 // is given; it never changes a probability. No third-party prediction service is read.
+import { providerSettings, providerOrder, SECONDARY } from "./_providers.js";
 import { env, sb, HttpError } from "./_admin.js";
 import { tableFor, MODEL_VERSION } from "../src/predictions/model.js";
 import { ALL_MODELS } from "./_models.js";
@@ -33,13 +34,16 @@ export async function footballStatus() {
   if (!key) throw new HttpError(503, "Football data is unavailable right now.");
   const ask = () => fetch(BASE + "/status", { headers: { "x-apisports-key": key }, signal: AbortSignal.timeout(6000) }).catch(() => null); // free: not counted
   const res = (await ask()) || (await ask()); // one retry: without this figure the jobs buy nothing
-  const r = (await res?.json().catch(() => null))?.response;
-  if (!r || Array.isArray(r)) throw new HttpError(502, "Football data is unavailable right now.");
+  const body = await res?.json().catch(() => null), r = body?.response;
+  if (!r || Array.isArray(r)) {
+    const why = Object.values(body?.errors || {}).join(" ").slice(0, 200);
+    throw Object.assign(new HttpError(502, "Football data is unavailable right now."), { why: why || (res ? "status " + res.status : "no answer") });
+  }
   return { used: Number(r.requests?.current) || 0, limit: Number(r.requests?.limit_day) || 0, plan: String(r.subscription?.plan || "") };
 }
 
 // Budget = what the football API still has today, minus what must stay free for the app (live scores, match pages,
-// push alerts). The daily limit comes from the status check, so the same rules fit any plan:
+// match pages). The daily limit comes from the status check, so the same rules fit any plan:
 //   PREDICT_KEEP_FREE_SHARE (default 0.3)  share of the day's limit that is never touched by these jobs
 //   PREDICT_MAX_SHARE       (default 0.4)  most one prediction run may spend, as a share of the day's limit
 //   GRADE_MAX_SHARE         (default 0.15) the same for the grading run
@@ -50,19 +54,26 @@ export async function footballStatus() {
 // While the run goes on, every answer reports how many requests are left today (visitors use the same quota),
 // and footballFresh stops at the floor, so the day's limit is never reached by these jobs.
 export async function makeBudget({ job = "predict" } = {}) {
-  let left = null, limit = 0, plan = "";
+  let left = null, limit = 0, plan = "", statusError = "";
   try { const status = await footballStatus(); limit = status.limit; const n = status.limit - status.used; left = Number.isFinite(n) ? Math.max(0, n) : null; plan = status.plan; }
-  catch (e) { if (e?.status === 503) throw e; /* no key: nothing can work; any other failure: carry on below */ }
+  catch (e) { if (e?.status === 503) throw e; /* no key: nothing can work */ statusError = e?.why || "no answer"; }
   const ceiling = Math.max(0, Math.floor(num("PREDICT_MAX_CALLS", 300)));
   const reserve = Math.max(0, Math.floor(num("PREDICT_RESERVE", 1)));
   const share = Math.max(0, Math.min(1, num("PREDICT_QUOTA_SHARE", 1)));
   const keepShare = Math.max(0, Math.min(0.9, num("PREDICT_KEEP_FREE_SHARE", 0.3)));
   const maxShare = Math.max(0, Math.min(1, job === "grade" ? num("GRADE_MAX_SHARE", 0.15) : num("PREDICT_MAX_SHARE", 0.4)));
-  const keep = limit > 0 ? Math.ceil(limit * keepShare) : 0;
-  const floor = keep + reserve; // requests that must still be left when the job stops
-  // Never spend what can't be counted: if the remaining figure can't be read, only saved data is used.
-  const calls = left === null ? 0 : Math.max(0, Math.min(ceiling, Math.floor((left - floor) * share), Math.floor(limit * maxShare)));
-  return { calls, spent: 0, quotaLeft: left, dayLeft: left, dailyLimit: limit || null, keptFree: keep, floor: left === null ? null : floor, reserve, plan };
+  const budget = { calls: 0, spent: 0, quotaLeft: left, dayLeft: left, dailyLimit: limit || null, keptFree: 0, floor: null, reserve, plan, statusError };
+  // Works out what may be spent once the remaining figure is known. `used` = requests already made by this run.
+  budget.apply = (remaining, dayLimit, used = 0) => {
+    budget.keptFree = dayLimit > 0 ? Math.ceil(dayLimit * keepShare) : 0;
+    budget.floor = budget.keptFree + reserve; // requests that must still be left when the job stops
+    budget.dailyLimit = dayLimit || null;
+    budget.calls = Math.max(used, Math.min(ceiling, used + Math.floor(Math.max(0, remaining - budget.floor) * share), Math.floor(dayLimit * maxShare)));
+  };
+  // If the status check fails, one request is allowed: its reply says how many are left (and the provider
+  // itself refuses it when there are none), so the run never spends an amount nobody has counted.
+  if (left === null) budget.calls = Math.min(1, ceiling); else budget.apply(left, limit);
+  return budget;
 }
 
 // Slow-moving answers are remembered for a few minutes inside a running function instance, so pressing "Record
@@ -145,6 +156,10 @@ async function footballFresh(budget, endpoint, params, source) {
   budget.minuteLeft = headerNum(res, "x-ratelimit-remaining");
   const dayLeft = headerNum(res, "x-ratelimit-requests-remaining"); // the whole day's remaining requests, visitors included
   if (dayLeft !== null) budget.dayLeft = expected == null ? dayLeft : Math.min(dayLeft, budget.dayLeft);
+  if (budget.floor == null && dayLeft !== null) { // the probe came back with the balance: plan the rest of the run
+    budget.quotaLeft = dayLeft; budget.dayLeft = dayLeft;
+    budget.apply(dayLeft, headerNum(res, "x-ratelimit-requests-limit") || 0, budget.spent);
+  }
   if (failed) { const why = classifyError(data?.errors, res.status); note(why.kind, why.text); } else budget.lastError = null;
   await recordUsage(source, endpoint, 1, failed ? 1 : 0);
   return failed ? null : data;
@@ -331,7 +346,8 @@ export async function runPredict({ now = Date.now() } = {}) {
     if (Object.keys(log).length) summary.apiErrors = Object.fromEntries(Object.entries(log).map(([k, v]) => [k, { count: v.count, kind: v.kind, message: v.message }]));
     if (!summary.predicted && !summary.shadow) {
       const first = Object.entries(log).sort((a, b) => b[1].count - a[1].count)[0];
-      if (budget.calls === 0) summary.skipped = budget.quotaLeft === null ? "the remaining football API requests could not be read, so only saved data could be used" : `no football API requests to spare today (${budget.keptFree + budget.reserve} are kept free for the app); only saved data could be used`;
+      if (budget.quotaLeft === null && budget.lastError) summary.skipped = `API-Football did not give the request balance (${budget.statusError}) and the test request failed: ${budget.lastError.text}`;
+      else if (budget.calls === 0) summary.skipped = `no football API requests to spare today (${budget.keptFree + budget.reserve} are kept free for the app); only saved data could be used`;
       else if (first) summary.skipped = `the football data service refused ${first[1].count} "${first[0]}" request${first[1].count === 1 ? "" : "s"}: ${first[1].message}`;
     }
     return summary;
@@ -529,12 +545,58 @@ export async function runPredict({ now = Date.now() } = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// Backup grading. The other providers have their own match ids, so a match is paired by both team names and a
+// kick-off within three hours, and only when exactly one of their matches fits.
+// ---------------------------------------------------------------------------
+const FILLER = new Set(["fc", "cf", "afc", "sc", "ac", "the", "club"]);
+const SQUAD = /^(w|women|ladies|ii|iii|b|reserves|u\d\d)$/; // a different side of the same club
+const words = (name) => String(name || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !FILLER.has(w));
+const sameName = (a, b) => a.length > 0 && a.join(" ") === b.join(" ");
+const closeName = (a, b) => {
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  return short.length > 0 && short.every((w) => long.includes(w)) && long.every((w) => short.includes(w) || !SQUAD.test(w));
+};
+export function matchBackup(row, list) {
+  const home = words(row.home_name), away = words(row.away_name), at = Date.parse(row.kickoff);
+  const hits = list.filter((fx) => {
+    const h = words(fx.teams?.home?.name), a = words(fx.teams?.away?.name);
+    return Math.abs(Date.parse(fx.fixture?.date) - at) <= 3 * 3600000 && closeName(home, h) && closeName(away, a) && (sameName(home, h) || sameName(away, a));
+  });
+  return hits.length === 1 ? hits[0] : null;
+}
+
+async function gradeFromBackups(byDate, done, save, summary) {
+  const settings = await providerSettings();
+  const sources = providerOrder(settings).filter((id) => SECONDARY[id]);
+  const deadline = Date.now() + 30000; // the function itself is stopped at 60 s
+  // Newest days first: the backup services are least likely to still list old ones.
+  for (const [date, rows] of [...byDate.entries()].sort().reverse()) {
+    for (const id of sources) {
+      const open = rows.filter((r) => !done.has(Number(r.fixture_id)));
+      if (!open.length || Date.now() > deadline) break;
+      let list;
+      try { list = (await SECONDARY[id]("fixtures", new URLSearchParams({ date }), { allowEmpty: false }))?.body; } catch { continue; }
+      // "FT" only: after extra time or penalties these services don't give the 90-minute score.
+      const finished = (list || []).filter((fx) => fx.fixture?.status?.short === "FT");
+      for (const row of open) {
+        const ft = matchBackup(row, finished)?.score?.fulltime;
+        if (!Number.isFinite(ft?.home) || !Number.isFinite(ft?.away)) continue;
+        await save(row, ft.home, ft.away);
+        summary.fromBackup = (summary.fromBackup || 0) + 1;
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Job 2: grade finished matches (90-minute result; extra time and penalties don't count)
 // ---------------------------------------------------------------------------
 export async function runGrade({ now = Date.now() } = {}) {
   const summary = { job: "grade", pending: 0, graded: 0, voided: 0, callsUsed: 0 };
-  const pending = await sb(`/rest/v1/predictions?status=eq.pending&kickoff=lt.${q.iso(now - 2 * 3600000)}&select=fixture_id,model,kickoff,probs,matrix&order=kickoff.asc&limit=600`);
+  const pending = await sb(`/rest/v1/predictions?status=eq.pending&kickoff=lt.${q.iso(now - 2 * 3600000)}&select=fixture_id,model,kickoff,home_name,away_name,probs,matrix&order=kickoff.asc&limit=600`);
   summary.pending = pending?.length || 0;
+  summary.matches = new Set((pending || []).map((r) => Number(r.fixture_id))).size; // one row per model, several rows per match
+  summary.gradedMatches = 0;
   if (!summary.pending) return summary;
 
   const budget = await makeBudget({ job: "grade" });
@@ -546,6 +608,14 @@ export async function runGrade({ now = Date.now() } = {}) {
   }
   const patch = async (row, body) =>
     sb(`/rest/v1/predictions?fixture_id=eq.${q.int(row.fixture_id)}&model=eq.${q.word(row.model)}&status=eq.pending`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body });
+
+  const done = new Set(); // fixture ids settled in this run
+  const save = async (row, h, a) => {
+    await patch(row, { status: "graded", home_goals: h, away_goals: a, graded_at: new Date(now).toISOString(), grade: gradeOne({ probs: row.probs, matrix: row.matrix }, h, a) });
+    summary.graded++;
+    if (!done.has(Number(row.fixture_id))) summary.gradedMatches++;
+    done.add(Number(row.fixture_id));
+  };
 
   for (const [date, rows] of [...byDate.entries()].sort()) {
     const byId = /free/i.test(budget.plan || "");
@@ -569,15 +639,17 @@ export async function runGrade({ now = Date.now() } = {}) {
       const ft = fx?.score?.fulltime;
       const h = ft?.home ?? fx?.goals?.home, a = ft?.away ?? fx?.goals?.away;
       if (fx && Number.isFinite(h) && Number.isFinite(a)) {
-        await patch(row, { status: "graded", home_goals: h, away_goals: a, graded_at: new Date(now).toISOString(), grade: gradeOne({ probs: row.probs, matrix: row.matrix }, h, a) });
-        summary.graded++;
+        await save(row, h, a);
       } else if (now - new Date(row.kickoff).getTime() > 7 * DAY) {
         // Postponed or abandoned and still unplayed after a week: leave it out of the accuracy figures.
         await patch(row, { status: "void", graded_at: new Date(now).toISOString() });
         summary.voided++;
+        done.add(Number(row.fixture_id));
       }
     });
   }
+  await gradeFromBackups(byDate, done, save, summary);
   summary.callsUsed = budget.spent;
+  if (!summary.graded && (budget.statusError || budget.lastError)) summary.reason = [budget.statusError && `API-Football status check: ${budget.statusError}`, budget.lastError?.text].filter(Boolean).join("; ");
   return summary;
 }

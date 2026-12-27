@@ -11,7 +11,6 @@ const ROUTES = {
   "placement-event": () => import("../server/placement-event.js"),
   "csp-report": () => import("../server/csp-report.js"),
   feedback: () => import("../server/feedback.js"),
-  push: () => import("../server/push.js"),
   news: () => import("../server/news.js"),
   highlights: () => import("../server/highlights.js"),
   mcp: () => import("../server/mcp.js"),

@@ -5,6 +5,7 @@
 // ~25 round trips); with them they all download in parallel.
 import fs from "node:fs";
 import path from "node:path";
+import { cacheVersion } from "./cache-version.mjs";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const seen = new Set();
@@ -40,3 +41,8 @@ if (/<!-- modulepreload:start[\s\S]*?modulepreload:end -->/.test(html)) {
 }
 fs.writeFileSync(indexPath, html);
 console.log(`modulepreload: ${modules.length} modules`);
+
+// Last, because index.html above is part of what the version covers.
+const swPath = path.join(root, "sw.js"), version = cacheVersion();
+fs.writeFileSync(swPath, fs.readFileSync(swPath, "utf8").replace(/scoutwave-shell-[\w-]+/, version));
+console.log("offline cache:", version);

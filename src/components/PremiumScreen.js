@@ -51,6 +51,6 @@ export function PremiumScreen({isVip,live,onSubscribe,onOpenThemes,onBack}){
    text("strong",{},item),
    h("i",{"data-lucide":"check"})
   ]))),
-  text("p",{className:"prototype-note"},live?"Secure checkout by Paystack. Premium is added to your account as soon as the payment clears.":"This is a prototype checkout; no real payment is processed.")
+  text("p",{className:"prototype-note"},live?"Secure checkout by Paystack. Premium is added to your account as soon as the payment clears.":"Sign in to buy Premium.")
  ]);
 }

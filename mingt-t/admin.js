@@ -87,6 +87,51 @@ function confirmDialog({ title, message, ok = "Confirm", danger = false, body = 
   });
 }
 
+// Our own date and time picker (no browser date field). onPick gets an ISO string, or null to clear.
+function pickDateTime(current, onPick) {
+  const start = current ? new Date(current) : new Date(Date.now() + 86400000);
+  let day = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  let shown = new Date(start.getFullYear(), start.getMonth(), 1);
+  const two = (n) => String(n).padStart(2, "0");
+  const choose = (name, count, value) => {
+    const select = el("select", { "aria-label": name }, Array.from({ length: count }, (_, i) => el("option", { value: two(i), text: two(i) })));
+    select.value = two(value);
+    return select;
+  };
+  const hour = choose("Hour", 24, start.getHours()), minute = choose("Minute", 60, start.getMinutes());
+  const title = el("strong", { "aria-live": "polite" });
+  const grid = el("div", { class: "dp-grid" });
+  const turn = (by) => { shown = new Date(shown.getFullYear(), shown.getMonth() + by, 1); draw(); };
+  function draw() {
+    title.textContent = shown.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    const lead = (shown.getDay() + 6) % 7;
+    grid.replaceChildren(
+      ...["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => el("span", { text: d })),
+      ...Array.from({ length: 42 }, (_, i) => {
+        const date = new Date(shown.getFullYear(), shown.getMonth(), i - lead + 1);
+        const on = date.getTime() === day.getTime();
+        return el("button", { type: "button", class: "dp-day" + (date.getMonth() !== shown.getMonth() ? " outside" : "") + (on ? " selected" : ""), "aria-pressed": String(on), "aria-label": date.toDateString(), text: String(date.getDate()), onClick: () => { day = date; shown = new Date(date.getFullYear(), date.getMonth(), 1); draw(); } });
+      })
+    );
+  }
+  const done = (value) => { dialog.close(); onPick(value); };
+  const dialog = el("dialog", { class: "dp", "aria-label": "Choose date and time" }, [
+    el("div", { class: "dp-head" }, [title, el("span", { class: "spacer" }), el("button", { class: "btn small", type: "button", "aria-label": "Previous month", text: "\u2039", onClick: () => turn(-1) }), el("button", { class: "btn small", type: "button", "aria-label": "Next month", text: "\u203a", onClick: () => turn(1) })]),
+    grid,
+    el("div", { class: "dp-time" }, [el("span", { text: "Time" }), hour, el("span", { text: ":" }), minute]),
+    el("div", { class: "row" }, [
+      el("button", { class: "btn", type: "button", text: "Remove expiry", onClick: () => done(null) }),
+      el("span", { class: "spacer" }),
+      el("button", { class: "btn", type: "button", text: "Cancel", onClick: () => dialog.close() }),
+      el("button", { class: "btn primary", type: "button", text: "Set", onClick: () => done(new Date(day.getFullYear(), day.getMonth(), day.getDate(), Number(hour.value), Number(minute.value)).toISOString()) }),
+    ]),
+  ]);
+  dialog.addEventListener("close", () => dialog.remove());
+  draw();
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 const ago = (iso) => {
   if (!iso) return "never";
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
@@ -107,7 +152,7 @@ let view = "overview";
 // [section, [[id, label, icon, shortcut key]]]. "G" then the key jumps to a section.
 const NAV = [
   ["Monitor", [["overview", "Overview", "home", "o"], ["insights", "Insights", "chart", "i"], ["usage", "APIs", "pulse", "a"], ["errors", "Errors", "alert", "e"]]],
-  ["Audience", [["messages", "Messages", "mail", "m"], ["users", "Users", "users", "u"], ["broadcast", "Broadcast", "bell", "b"]]],
+  ["Audience", [["messages", "Messages", "mail", "m"], ["users", "Users", "users", "u"]]],
   ["Product", [["predictions", "Predictions", "target", "p"], ["config", "Remote config", "sliders", "c"], ["placements", "Placements", "layout", "l"], ["seo", "SEO", "search", "s"]]],
   ["Security", [["security", "Security", "shield", "y"], ["audit", "Audit log", "list", "d"]]],
 ];
@@ -328,7 +373,7 @@ function route() {
   const page = el("div", { class: "page" }, [skeleton()]);
   main.replaceChildren(page);
   window.scrollTo(0, 0);
-  const render = { overview: viewOverview, insights: viewInsights, broadcast: viewBroadcast, config: viewConfig, messages: viewMessages, users: viewUsers, usage: viewUsage, errors: viewErrors, placements: viewPlacements, seo: viewSeo, security: viewSecurity, predictions: viewPredictions, audit: viewAudit }[view];
+  const render = { overview: viewOverview, insights: viewInsights, config: viewConfig, messages: viewMessages, users: viewUsers, usage: viewUsage, errors: viewErrors, placements: viewPlacements, seo: viewSeo, security: viewSecurity, predictions: viewPredictions, audit: viewAudit }[view];
   render(page).catch((err) => page.replaceChildren(el("div", { class: "error", role: "alert", text: err.message || "Could not load this section." })));
   main.focus({ preventScroll: true });
 }
@@ -375,7 +420,6 @@ async function viewOverview(main) {
   if (data.inbox?.new > 0) todo.push({ tone: "warn", title: `${data.inbox.new} new message${data.inbox.new === 1 ? "" : "s"} waiting`, detail: "Feedback and issue reports from the app.", to: "messages" });
   if (cfg.maintenance?.on) todo.push({ tone: "bad", title: "Maintenance mode is on", detail: "Users see the maintenance screen.", to: "config" });
   if (pct != null && pct >= 85) todo.push({ tone: "warn", title: `Football API quota is ${pct}% used`, detail: "Prediction runs keep working but cover fewer matches.", to: "usage" });
-  if (ins?.push?.failing > 0) todo.push({ tone: "warn", title: `${ins.push.failing} device${ins.push.failing === 1 ? "" : "s"} failing to receive alerts`, detail: "They are removed automatically after repeated failures.", to: "insights" });
   const attention = el("div", { class: "card" }, [
     el("div", { class: "card-head" }, [el("h2", { text: "Needs attention" }), el("span", { class: "chip " + (todo.length ? "warn" : "ok"), text: todo.length ? String(todo.length) : "All clear" })]),
     todo.length
@@ -386,7 +430,6 @@ async function viewOverview(main) {
   const tools = el("div", { class: "card" }, [
     el("h2", { text: "Quick tools" }),
     el("div", { class: "tools" }, [
-      tool("bell", "Send a broadcast", "Notify every device that has alerts on.", () => { location.hash = "#/broadcast"; }),
       tool("mail", "Mark all messages read", "Clears the new-message badge. Nothing is deleted.", async () => {
         try { const r = await api("messages_mark_read"); toast(`${r.updated} message${r.updated === 1 ? "" : "s"} marked read`); route(); } catch (e) { toast(e.message, true); }
       }),
@@ -417,7 +460,7 @@ async function viewOverview(main) {
         el("div", { class: "num", text: pct == null ? "–" : pct + "%" }),
         el("div", { class: "kpi-sub", text: f.ok ? `${f.used} of ${f.limit} requests used today` : "The quota could not be read right now." }),
         f.ok ? bar : null,
-        f.ok ? el("p", { class: "hint", text: `Prediction and grading jobs stop at ${100 - keepPct}%, so ${keepPct}% of the day stays free for the app and push alerts. Top leagues are predicted first.` }) : null,
+        f.ok ? el("p", { class: "hint", text: `Prediction and grading jobs stop at ${100 - keepPct}%, so ${keepPct}% of the day stays free for the app. Top leagues are predicted first.` }) : null,
         el("div", { class: "row" }, [el("button", { class: "btn small", type: "button", text: "See usage", onClick: () => { location.hash = "#/usage"; } })]),
       ])]),
       el("div", { class: "grid wide" }, [
@@ -460,7 +503,7 @@ const PLACEMENT_SLOTS = [
 ];
 
 const SOURCES = [
-  ["apifootball", "API-Football", "Everything: scores, standings, lineups, stats, predictions and alerts. Off stops all of its calls."],
+  ["apifootball", "API-Football", "Everything: scores, standings, lineups, stats and predictions. Off stops all of its calls."],
   ["goal", "GOAL API", "Day and live match lists only."],
   ["kickoff", "KickoffAPI", "Day and live match lists only."],
   ["highlightly", "Highlightly", "Day and live match lists, plus video highlight links."],
@@ -511,9 +554,9 @@ async function viewConfig(main) {
 
   const levelSel = el("select", { id: "an-level" }, ["info", "warn", "success"].map((l) => el("option", { value: l, text: l === "info" ? "Information" : l === "warn" ? "Warning" : "Good news" })));
   levelSel.value = a().level; levelSel.addEventListener("change", () => { a().level = levelSel.value; refreshBar(); paintPreview(); });
-  const expiry = el("input", { id: "an-exp", type: "datetime-local" });
-  if (a().expiresAt) { const d = new Date(a().expiresAt); expiry.value = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
-  expiry.addEventListener("input", () => { a().expiresAt = expiry.value ? new Date(expiry.value).toISOString() : null; refreshBar(); });
+  const expiryText = () => (a().expiresAt ? new Date(a().expiresAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "No expiry. Tap to set one");
+  const expiry = el("button", { id: "an-exp", class: "btn", type: "button", "aria-haspopup": "dialog", text: expiryText() });
+  expiry.addEventListener("click", () => pickDateTime(a().expiresAt, (iso) => { a().expiresAt = iso; expiry.textContent = expiryText(); refreshBar(); }));
 
   main.replaceChildren(
     ...header("Remote config", "Changes reach every device within about a minute. No deploy needed."),
@@ -1025,14 +1068,26 @@ async function viewUsage(main) {
   const stat = (num, lbl) => el("div", { class: "card stat" }, [el("div", { class: "num", text: num }), el("div", { class: "lbl", text: lbl })]);
   const rate = (key) => u.days.map((d) => ({ day: d.day, [key]: d[key] == null ? 0 : Math.round(d[key] * 100) }));
   const top = u.endpoints[0];
+  const checkBtn = el("button", { class: "btn primary small", type: "button", text: "Check now", onClick: async () => {
+    checkBtn.disabled = true; checkBtn.textContent = "Checking…";
+    try {
+      const { checks } = await api("usage_check");
+      const failed = checks.filter((c) => c.error);
+      toast(failed.length ? failed.map((c) => `${c.name}: ${c.error}`).join(". ") : `All ${checks.length} services answered.`, failed.length > 0);
+      route();
+    } catch (err) { toast(err.message, true); checkBtn.disabled = false; checkBtn.textContent = "Check now"; }
+  } });
   main.replaceChildren(
     ...header("APIs", "What each service is for, what it has left, and football requests over the last 14 days."),
     el("div", { class: "stack" }, [
-      el("div", { class: "card tablewrap" }, [el("h2", { text: "Requests remaining" }), el("table", {}, [
+      el("div", { class: "card tablewrap" }, [el("h2", { text: "Requests remaining" }),
+        el("p", { class: "sub", text: `Page loaded ${new Date().toLocaleTimeString("en-GB")}. Check now asks each service again; apart from API-Football, that uses a little of its allowance.` }),
+        u.footballError ? el("p", { class: "sub", text: "API-Football: " + u.footballError }) : null,
+        checkBtn, el("table", {}, [
         el("thead", {}, [el("tr", {}, ["API", "Used for", "Remaining", "Last reported"].map((x) => el("th", { text: x })))]),
         el("tbody", {}, [...(u.quotas || [])].sort((a, b) => Number(b.configured) - Number(a.configured)).map((x) => el("tr", {}, [
           el("td", {}, [el("strong", { text: x.name })]),
-          el("td", { text: { "API-Football": "Scores, standings, lineups, predictions, alerts", "News (TheNewsAPI)": "News", "GOAL API": "Day and live match lists", KickoffAPI: "Day and live match lists", Highlightly: "Match lists and video highlights" }[x.name] || "" }),
+          el("td", { text: { "API-Football": "Scores, standings, lineups, predictions", "News (TheNewsAPI)": "News", "GOAL API": "Day and live match lists", KickoffAPI: "Day and live match lists", Highlightly: "Match lists and video highlights" }[x.name] || "" }),
           el("td", { text: !x.configured ? "Not set up" : x.remaining == null ? "Not reported yet" : x.remaining.toLocaleString() + (x.limit ? " of " + x.limit.toLocaleString() : "") }),
           el("td", { text: x.configured && x.at ? when(x.at) : "–" }),
         ]))),
@@ -1043,10 +1098,9 @@ async function viewUsage(main) {
         stat(pctOrDash(u.totals.deviceHitRate14d), "Lookups answered on the device, 14 days"),
         stat(top ? top.endpoint : "–", top ? `Most-used endpoint (${top.calls.toLocaleString()} requests)` : "Most-used endpoint"),
       ]),
-      barChart({ title: "Football API requests per day", days: u.days, stacks: [{ label: "The app", key: "proxy", tone: "tone-a" }, { label: "Prediction jobs", key: "cron", tone: "tone-b" }, { label: "Push alerts", key: "push", tone: "tone-c" }], hint: "Counted when a request actually reaches the football provider. Requests answered by the shared cache don't appear here, which is the point." }),
+      barChart({ title: "Football API requests per day", days: u.days, stacks: [{ label: "The app", key: "proxy", tone: "tone-a" }, { label: "Prediction jobs", key: "cron", tone: "tone-b" }], hint: "Counted when a request actually reaches the football provider. Requests answered by the shared cache don't appear here, which is the point." }),
       barChart({ title: "Cache hit rate: on the device", days: rate("deviceHitRate"), stacks: [{ label: "% answered without asking the server", key: "deviceHitRate", tone: "tone-a" }], format: (v) => v + "%", hint: "Share of the app's data lookups answered from memory or the copy saved on the phone. Days with fewer than 20 reported lookups are left blank." }),
       barChart({ title: "Cache hit rate: shared edge cache (estimate)", days: rate("edgeHitRate"), stacks: [{ label: "% of server lookups that didn't reach the provider", key: "edgeHitRate", tone: "tone-b" }], format: (v) => v + "%", hint: "Estimated from what the apps report versus what reached the provider, so it is only as complete as those reports." }),
-      barChart({ title: "Push alerts sent per day", days: u.days, stacks: [{ label: "Delivered to the push service", key: "pushSent", tone: "tone-c" }, { label: "Failed", key: "pushFailed", tone: "tone-d" }] }),
       el("div", { class: "card tablewrap" }, [el("h2", { text: "Busiest endpoints, 14 days" }), u.endpoints.length ? el("table", {}, [
         el("thead", {}, [el("tr", {}, ["Endpoint", "Requests"].map((x) => el("th", { text: x })))]),
         el("tbody", {}, u.endpoints.map((e) => el("tr", {}, [el("td", {}, [el("code", { text: e.endpoint })]), el("td", { text: e.calls.toLocaleString() })]))),
@@ -1074,7 +1128,7 @@ async function viewPredictions(main) {
         ? (result.skipped
           ? `Nothing recorded: ${result.skipped}.`
           : `Recorded ${result.predicted} prediction${result.predicted === 1 ? "" : "s"} for the next ${result.daysReached || result.days} day${(result.daysReached || result.days) === 1 ? "" : "s"} (${result.callsUsed} football API calls${result.mode === "match" ? ", one per match" : ""}${result.uncovered ? `; ${result.uncovered} match${result.uncovered === 1 ? "" : "es"} wait for the next run` : ""}).${result.daysNote ? " " + result.daysNote + "." : ""}`)
-        : `Graded ${result.graded} of ${result.pending} waiting matches (${result.callsUsed} calls).`, task === "predict" && result.skipped ? true : undefined);
+        : `Graded ${result.gradedMatches} of ${result.matches ?? 0} waiting matches (${result.callsUsed} API-Football calls${result.fromBackup ? ", backup sources used" : ""}).${result.reason ? " " + result.reason + "." : ""}`, (task === "predict" && result.skipped) || (task === "grade" && result.matches && !result.gradedMatches) ? true : undefined);
       route();
     } catch (err) { toast(err.message, true); button.disabled = false; }
   };
@@ -1411,7 +1465,6 @@ async function viewInsights(main) {
       kpi("Active in 7 days", String(u.active7), `${share(u.active7, u.total)} of accounts, ${u.active1} today`),
       kpi("Active in 30 days", String(u.active30), `${share(u.active30, u.total)} of accounts`),
       kpi("Premium", String(u.premium), `${share(u.premium, u.total)} of accounts, ${u.coins} coins held`),
-      kpi("Alert devices", ps ? String(ps.devices) : "–", ps ? `${ps.signedIn} signed in` : ""),
     ]) : unavailable("Audience"));
     if (u) parts.push(barChart({ title: `New accounts per day, last ${range} days`, days: u.signups.slice(-range), stacks: [{ label: "New accounts", key: "signups", tone: "tone-a" }] }));
     if (u) parts.push(el("div", { class: "grid wide" }, [
@@ -1428,7 +1481,7 @@ async function viewInsights(main) {
         el("p", { class: "sub", text: m.avgRating == null ? "No star ratings yet." : `Average rating ${m.avgRating} of 5, from ${m.rated} rating${m.rated === 1 ? "" : "s"}.` }),
         hbars(Object.entries(m.kinds).sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value })), m.total)]),
       el("div", { class: "card" }, [el("h2", { text: "Alert devices" }), ps ? hbars([
-        { label: "Goal alerts", value: ps.goals }, { label: "Kick-off alerts", value: ps.kickoff }, { label: "Half-time and full-time", value: ps.whistles }, { label: "Signed-in users", value: ps.signedIn }, { label: "Failing to receive", value: ps.failing }], ps.devices)
+        { label: "Goal alerts", value: ps.goals }, { label: "Kick-off alerts", value: ps.kickoff }, { label: "Signed-in users", value: ps.signedIn }, { label: "Failing to receive", value: ps.failing }], ps.devices)
         : el("p", { class: "sub", text: "Not available yet." }),
         ps && !ps.configured ? el("p", { class: "sub", text: "Alerts are switched off for this site, so nothing is being sent." }) : null]),
     ]));
@@ -1441,66 +1494,6 @@ async function viewInsights(main) {
   }
   main.replaceChildren(...header("Insights", "Who is using Scoutwave, what they say, and how predictions and alerts are doing.", [...pills, refreshButton()]), body);
   draw();
-}
-
-// ---------------------------------------------------------------- broadcast
-async function viewBroadcast(main) {
-  const first = await api("broadcast_preview", { audience: "all" });
-  let recipients = first.count;
-  const aud = el("select", { id: "bc-aud", "aria-label": "Who gets this" }, Object.entries(first.audiences).map(([v, l]) => el("option", { value: v, text: l })));
-  const title = el("input", { id: "bc-title", type: "text", maxlength: "60", placeholder: "e.g. Predictions are live", autocomplete: "off" });
-  const text = el("textarea", { id: "bc-body", maxlength: "140", placeholder: "One or two short sentences." });
-  const link = el("input", { id: "bc-url", type: "text", maxlength: "200", placeholder: "/ (home), or a page like /news", autocomplete: "off" });
-  const count = el("span", { class: "chip", text: `${first.count} device${first.count === 1 ? "" : "s"}` });
-  const send = el("button", { class: "btn primary", type: "button" }, [icon("bell"), "Send broadcast"]);
-  const result = el("div");
-  const pvTitle = el("strong", { text: "Your title" }), pvBody = el("span", { text: "Your message appears here." });
-  const counter = (input, max) => el("span", { class: "hint", text: `0 / ${max}` });
-  const titleCount = counter(title, 60), textCount = counter(text, 140);
-  let sending = false, counting = 0;
-  const sync = () => {
-    pvTitle.textContent = title.value.trim() || "Your title"; pvBody.textContent = text.value.trim() || "Your message appears here.";
-    titleCount.textContent = `${title.value.length} / 60`; textCount.textContent = `${text.value.length} / 140`;
-    send.disabled = sending || !first.configured || !title.value.trim() || !text.value.trim() || !recipients;
-  };
-  title.addEventListener("input", sync); text.addEventListener("input", sync);
-  aud.addEventListener("change", async () => {
-    count.textContent = "Counting…"; recipients = 0; sync();
-    const mine = ++counting;
-    try { const c = await api("broadcast_preview", { audience: aud.value }); if (mine !== counting) return; recipients = c.count; count.textContent = `${c.count} device${c.count === 1 ? "" : "s"}`; } catch (e) { if (mine !== counting) return; count.textContent = "–"; toast(e.message, true); }
-    sync();
-  });
-  send.addEventListener("click", async () => {
-    const ok = await confirmDialog({ title: `Send to ${recipients} device${recipients === 1 ? "" : "s"}?`, message: `“${title.value.trim()}”\n${text.value.trim()}\n\nIt goes out right away and can't be recalled.`, ok: "Send now", danger: true });
-    if (!ok) return;
-    sending = true; sync();
-    try {
-      const out = await api("broadcast_send", { audience: aud.value, title: title.value, body: text.value, url: link.value, confirm: true });
-      toast(`Sent to ${out.sent} device${out.sent === 1 ? "" : "s"}`);
-      result.replaceChildren(el("div", { class: "card" }, [el("h2", { text: "Sent" }), el("div", { class: "row" }, [el("span", { class: "chip ok", text: `${out.sent} delivered` }), el("span", { class: "chip " + (out.failed ? "warn" : ""), text: `${out.failed} failed` }), el("span", { class: "chip", text: `${out.removed} dead devices removed` })]), el("p", { class: "sub", text: "“Delivered” means the push service accepted it. Devices that are off or offline get it when they are back." })]));
-      title.value = ""; text.value = ""; link.value = "";
-    } catch (e) { toast(e.message, true); }
-    sending = false;
-    sync();
-  });
-  main.replaceChildren(
-    ...header("Broadcast", "Send a notification from the team to devices that have alerts turned on."),
-    el("div", { class: "split" }, [
-      el("div", { class: "card stack" }, [
-        first.configured ? null : el("div", { class: "preview warn", text: "Alerts are switched off for this site, so nothing can be sent yet." }),
-        el("div", { class: "field" }, [el("label", { for: "bc-aud", text: "Who gets it" }), aud, el("div", { class: "row" }, [count, el("span", { class: "hint", text: "currently reachable" })])]),
-        el("div", { class: "field" }, [el("label", { for: "bc-title", text: "Title" }), title, titleCount]),
-        el("div", { class: "field" }, [el("label", { for: "bc-body", text: "Message" }), text, textCount]),
-        el("div", { class: "field" }, [el("label", { for: "bc-url", text: "Opens this page (optional)" }), link, el("span", { class: "hint", text: "A page of the app, starting with /. Leave empty for the home screen." })]),
-        el("div", { class: "row" }, [send, el("span", { class: "hint", text: "One broadcast every 10 minutes." })]),
-      ]),
-      el("div", { class: "stack" }, [
-        el("div", { class: "card" }, [el("h2", { text: "Preview" }), el("div", { class: "notif" }, [el("span", { class: "brand-dot" }), el("div", {}, [el("small", { text: "Scoutwave, now" }), pvTitle, pvBody])]), el("p", { class: "sub", text: "Phones and computers show it like this, even when the app is closed." })]),
-        result,
-      ]),
-    ])
-  );
-  sync();
 }
 
 window.addEventListener("hashchange", () => { if (session.token) route(); });

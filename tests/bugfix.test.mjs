@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = (f) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
 assert.ok(!/[^.\w]q\.word\(status\)/.test(read("api/mingt.js")), "admin message filter uses the imported name");
-assert.ok(!read("api/_push.js").includes("toSave.push({ ...r,"), "push state rows share the same columns");
 assert.ok(read("api/paystack-webhook.js").includes("refunded_at: null"), "a failed refund can be retried");
-console.log("3 bug-fix checks passed");
+console.log("2 bug-fix checks passed");
 
 // A starred backup-source match must not blank the other starred matches.
 globalThis.window = { setTimeout, clearTimeout };

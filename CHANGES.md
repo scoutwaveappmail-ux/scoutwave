@@ -1,3 +1,32 @@
+# Changes: push notifications removed
+- Removed push alerts from the app, the admin Broadcast page and device figures, the server jobs and the web-push package. Followed-player banners stay.
+- Old devices give up their subscription at the next update.
+
+# Changes: performance is always automatic
+- Removed the Performance section from Appearance; earlier manual choices are ignored.
+
+# Changes: APIs page
+- "Check now" asks every configured service for its current balance and reports failures. The page shows when it loaded and why API-Football can't be read.
+
+# Changes: prototype purchases removed
+- Premium and coins come only from the Paystack checkout (flag `serverEntitlements`). Free grants on the device are gone, and ones already given are cleared once.
+
+# Changes: live match settings removed
+- Removed goal vibration (and the celebration's buzz), the half-time and full-time whistle and alerts, and the live match card. On-screen banners stay.
+
+# Changes: backup grading and matchday calendar
+- Grading falls back to the GOAL, Kickoff and Highlightly services (when set up) for matches API-Football can't give. Matches are paired by both team names and kick-off time; only results finished in 90 minutes are used.
+- The grading message counts matches (not one row per model) and shows why API-Football failed.
+- New matchday calendar: shortcuts, weekend band, month chooser, swipe and arrow keys.
+- Admin announcement expiry uses our own date and time picker.
+
+# Changes: request balance and calendar
+- If API-Football's status check fails, one request reads the balance from its reply; failures show the provider's reason.
+- Own month calendar replaces the browser date field.
+
+# Changes: caching
+- Code is network first; the offline cache is versioned automatically by scripts/build-shell.mjs; see docs/ARCHITECTURE.md.
+
 # Changes: wide-screen crash
 - Screens 1360px and wider no longer fail to load (an undefined name in the side-ad code). Offline cache v49.
 

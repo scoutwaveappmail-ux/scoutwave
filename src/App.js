@@ -13,7 +13,6 @@ import { initThemeFx, activeFxTheme, fxThemeById, fxPriceOf } from "./themeFxDat
 import { initRemoteConfig, REMOTE_EVENT } from "./remoteConfig.js";
 import { initEntitlements, serverMode, spendCoins, startCheckout, tipCost } from "./entitlements.js";
 import { blockingNotice, blockingScreen, announcementBar } from "./components/RemoteNotices.js";
-import { initLiveAlerts } from "./liveAlerts.js";
 import { applyRouteSeo } from "./seo.js";
 import { initPerf } from "./perf.js";
 import { initPwaMode } from "./pwaMode.js";
@@ -91,24 +90,17 @@ const actions = {
   closeMatch: () => goBack("/"),
   // Profile sub-pages fall back to Profile (not Home) when opened via a direct link.
   closeSubpage: () => goBack(PROFILE_SUBPAGES.includes(store.getState().tab) ? "/profile" : "/"),
-  subscribe: (plan) => {
+  subscribe: (plan) => actions.checkout("premium:" + plan),
+  buyCoins: (amount) => actions.checkout("coins:" + amount),
+  // Only a real Paystack checkout can add Premium or coins; nothing is ever granted on the device.
+  checkout: (item) => {
     if (serverMode()) {
       showToast("Opening secure checkout…", "default", 3000);
-      startCheckout("premium:" + plan).catch((error) => showToast(safeMessage(error, "Couldn't start the checkout"), "error"));
-      return;
-    }
-    store.setState({ isVip: true });
-    showToast("Welcome to VIP — every tip is unlocked", "success");
-    goBack("/profile");
-  },
-  buyCoins: (amount) => {
-    if (serverMode()) {
-      showToast("Opening secure checkout…", "default", 3000);
-      startCheckout("coins:" + amount).catch((error) => showToast(safeMessage(error, "Couldn't start the checkout"), "error"));
-      return;
-    }
-    store.setState((state) => ({ coins: state.coins + amount }));
-    showToast(`+${amount} coins added`, "success");
+      startCheckout(item).catch((error) => showToast(safeMessage(error, "Couldn't start the checkout"), "error"));
+    } else if (!store.getState().authUser) {
+      showToast("Sign in to buy.", "default", 3000);
+      navigate("/auth");
+    } else showToast("Purchases aren't available yet.", "error");
   },
   unlockWithCoins: (matchId) => {
     if (serverMode()) {
@@ -150,7 +142,6 @@ const actions = {
   // applied immediately, and the Appearance screen needs to re-render so its
   // checkmark moves to the new choice.
   setTheme: (theme) => store.setState({ theme }),
-  setPerfMode: (perfMode) => store.setState({ perfMode }),
   applyFxTheme: (id) => {
     store.setState({ fxTheme: id });
     showToast(id ? `${fxThemeById(id)?.name} theme applied` : "Standard theme restored", "success");
@@ -263,7 +254,7 @@ function App(state) {
   } else if (state.tab === "notifications") {
     content = lazyScreen("NotificationsScreen", () => import("./components/NotificationsScreen.js"), { prefs: state.notificationPrefs, onTogglePref: actions.toggleNotificationPref, onBack });
   } else if (state.tab === "appearance") {
-    content = lazyScreen("AppearanceScreen", () => import("./components/AppearanceScreen.js"), { current: state.theme, perfMode: state.perfMode, onPerfMode: actions.setPerfMode, fxActive: fxThemeById(activeFxTheme(state))?.name || "", onSelect: actions.setTheme, onBack });
+    content = lazyScreen("AppearanceScreen", () => import("./components/AppearanceScreen.js"), { current: state.theme, fxActive: fxThemeById(activeFxTheme(state))?.name || "", onSelect: actions.setTheme, onBack });
   } else if (state.tab === "themes") {
     content = lazyScreen("ThemesScreen", () => import("./components/ThemesScreen.js"), {
       coins: state.coins,
@@ -411,11 +402,9 @@ initEntitlements();
 // Reporting cache counters and keeping push settings in sync can wait until the first screen is showing.
 whenIdle(() => {
   import("./usageBeacon.js").then((m) => m.initUsageBeacon()).catch(() => {});
-  import("./push.js").then((m) => m.initPush()).catch(() => {});
   import("./liveWatch.js").then((m) => m.initLiveWatch()).catch(() => {});
 }, 3000);
 initThemeFx();
-initLiveAlerts();
 const authBoot = initializeAuth();
 initRouter();
 // setState skips notifying when nothing changed (e.g. a fresh load on "/"),

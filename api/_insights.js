@@ -1,4 +1,4 @@
-// Admin tools behind the dashboard's Insights, Users, Broadcast and maintenance cards.
+// Admin tools behind the dashboard's Insights, Users and maintenance cards.
 // The leading underscore keeps Vercel from exposing this file as a route.
 //
 // Everything here is read through the same service-role helper as the rest of the admin API. Each part of the
@@ -7,8 +7,6 @@
 import { sb, HttpError } from "./_admin.js";
 import { effective } from "./_account.js";
 import { q } from "./_query.js";
-import { recordUsage } from "./_usage.js";
-import { makeSender, pushConfigured } from "./_push.js";
 import { MODEL_VERSION } from "../src/predictions/model.js";
 
 const DAY = 86400000;
@@ -83,14 +81,13 @@ export async function exportUsers({ q: text, filter = "all", now = Date.now() } 
 // ---------------------------------------------------------------- insights
 export async function insightsReport({ now = Date.now() } = {}) {
   const days30 = lastDays(30, now);
-  const [users, messages, upcoming, pipeline, push] = await Promise.all([
+  const [users, messages, upcoming, pipeline] = await Promise.all([
     safe(() => loadUsers({ now })),
     safe(() => allRows(`/rest/v1/support_messages?created_at=gte.${q.iso(now - 29 * DAY)}&select=created_at,status,rating,kind&order=id.asc`)),
     safe(() => allRows(`/rest/v1/predictions?model=eq.${q.word(MODEL_VERSION)}&kickoff=gte.${q.iso(now)}&select=kickoff,league_name&order=fixture_id.asc`)),
     safe(() => allRows(`/rest/v1/predictions?model=eq.${q.word(MODEL_VERSION)}&select=status&order=made_at.desc`)),
-    safe(() => allRows("/rest/v1/push_subscriptions?select=user_id,prefs,fail_count&order=endpoint.asc")),
   ]);
-  const report = { generatedAt: new Date(now).toISOString(), days: days30, users: null, messages: null, predictions: null, push: null };
+  const report = { generatedAt: new Date(now).toISOString(), days: days30, users: null, messages: null, predictions: null };
 
   if (Array.isArray(users)) {
     const signups = new Map(days30.map((d) => [d, 0]));
@@ -147,75 +144,7 @@ export async function insightsReport({ now = Date.now() } = {}) {
     };
   }
 
-  if (Array.isArray(push)) {
-    const prefs = (s, k) => (s.prefs || {})[k] === true;
-    report.push = {
-      devices: push.length, signedIn: push.filter((s) => s.user_id).length,
-      goals: push.filter((s) => prefs(s, "goals")).length, kickoff: push.filter((s) => prefs(s, "kickoff")).length, whistles: push.filter((s) => prefs(s, "whistles")).length,
-      failing: push.filter((s) => (s.fail_count || 0) > 0).length, configured: pushConfigured(),
-    };
-  }
   return report;
-}
-
-// ---------------------------------------------------------------- broadcast
-export const AUDIENCES = {
-  all: "Every device with alerts on",
-  goals: "Devices that get goal alerts",
-  kickoff: "Devices that get kick-off alerts",
-  whistles: "Devices that get half-time and full-time alerts",
-  signed_in: "Devices of signed-in users",
-};
-const MAX_SENDS = 2000, COOLDOWN_MS = 10 * 60000;
-
-async function recipients(kind) {
-  if (!Object.prototype.hasOwnProperty.call(AUDIENCES, kind)) throw new HttpError(400, "Choose who should get this.");
-  const subs = await allRows("/rest/v1/push_subscriptions?select=endpoint,p256dh,auth,prefs,fail_count,user_id&order=endpoint.asc", MAX_SENDS);
-  const list = Array.isArray(subs) ? subs : [];
-  const has = (s, k) => (s.prefs || {})[k] === true;
-  if (kind === "goals") return list.filter((s) => has(s, "goals"));
-  if (kind === "kickoff") return list.filter((s) => has(s, "kickoff"));
-  if (kind === "whistles") return list.filter((s) => has(s, "whistles"));
-  if (kind === "signed_in") return list.filter((s) => s.user_id);
-  return list;
-}
-
-export async function broadcastPreview({ audience = "all" } = {}) {
-  const list = await recipients(audience);
-  return { count: list.length, configured: pushConfigured(), audiences: AUDIENCES };
-}
-
-export function checkBroadcast(input) {
-  const title = String(input?.title ?? "").trim(), body = String(input?.body ?? "").trim();
-  let url = String(input?.url ?? "").trim() || "/";
-  if (!title || title.length > 60) throw new HttpError(400, "The title needs 1 to 60 characters.");
-  if (!body || body.length > 140) throw new HttpError(400, "The message needs 1 to 140 characters.");
-  if (!/^\/(?!\/)[A-Za-z0-9\-._~/?=&%#]*$/.test(url) || url.length > 200) throw new HttpError(400, "The link must be a page of the app, like /news.");
-  return { title, body, url };
-}
-
-export async function broadcastSend(input, { now = Date.now(), sender } = {}) {
-  const { title, body, url } = checkBroadcast(input);
-  const list = await recipients(input.audience || "all");
-  if (!list.length) throw new HttpError(400, "Nobody would receive this: no devices match.");
-  if (!sender && !pushConfigured()) throw new HttpError(503, "Alerts are unavailable right now.");
-  // One broadcast every ten minutes: a slip of the finger can't spam everybody twice.
-  const recent = await safe(() => sb(`/rest/v1/admin_audit?action=eq.broadcast.send&at=gte.${q.iso(now - COOLDOWN_MS)}&select=at&limit=1`));
-  if (Array.isArray(recent) && recent.length) throw new HttpError(429, "A broadcast went out a few minutes ago. Wait ten minutes between broadcasts.");
-  const send = sender || (await makeSender());
-  const msg = { type: "announce", title, body, tag: `announce-${now}`, url };
-  const dead = new Set();
-  let sent = 0, failed = 0;
-  for (let i = 0; i < list.length; i += 20) {
-    await Promise.all(list.slice(i, i + 20).map(async (sub) => {
-      try { await send(sub, msg); sent++; }
-      catch (error) { failed++; if (error?.statusCode === 404 || error?.statusCode === 410) dead.add(sub.endpoint); }
-    }));
-  }
-  for (const endpoint of dead) await sb(`/rest/v1/push_subscriptions?endpoint=eq.${q.text(endpoint)}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }).catch(() => {});
-  await recordUsage("push", "sent", sent, 0);
-  if (failed) await recordUsage("push", "failed", failed, 0);
-  return { sent, failed, removed: dead.size, audience: input.audience || "all", title, body, url };
 }
 
 // ---------------------------------------------------------------- maintenance

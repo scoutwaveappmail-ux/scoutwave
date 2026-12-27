@@ -117,7 +117,7 @@ export function MatchScreen({ fixtureId, matchTab = "summary", isFavorite, onBac
   // Live matches refresh themselves once a minute (the provider's own data only
   // moves that fast, and every poll costs one request). A change in score,
   // status or cards re-draws the scoreboard, reloads the open tab, and fires the
-  // goal vibration / half-time and full-time whistles via liveAlerts.
+  // on-screen goal and half-time / full-time banners via liveAlerts.
   fixturePromise.then((fixture) => {
     if (!fixture) return;
     observeFixtures([fixture]); // first sighting: remember it, no alerts

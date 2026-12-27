@@ -495,3 +495,14 @@ a.btn.primary{color:var(--on-accent)}
 .stack[hidden]{display:none}
 .boot::before{content:"";display:block;width:28px;height:28px;margin:0 auto 12px;border:3px solid var(--line);border-top-color:currentColor;border-radius:50%;animation:boot-spin .8s linear infinite}
 @keyframes boot-spin{to{transform:rotate(1turn)}}
+
+/* date and time picker */
+.dp{width:min(360px,calc(100vw - 24px))}
+.dp-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.dp-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.dp-grid span{color:var(--muted);font-size:12px;padding:4px 0}
+.dp-day{height:40px;border:0;border-radius:10px;background:transparent;color:var(--text);font:inherit;cursor:pointer}
+.dp-day.outside{color:var(--muted);opacity:.5}
+.dp-day.selected{background:var(--accent);color:var(--on-accent);opacity:1;font-weight:700}
+.dp-time{display:flex;align-items:center;gap:8px;margin:12px 0}
+.dp-time select{width:auto}

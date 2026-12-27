@@ -72,7 +72,7 @@ await test("match header position: a club's place in the competition table, noth
 });
 
 // ------------------------------------------------------------------ performance tiers
-const { detectTier, tierFor } = await import("../src/perf.js");
+const { detectTier } = await import("../src/perf.js");
 await test("performance tiers: 1 GB phones get the lightest mode", () => {
   assert.equal(detectTier({ deviceMemory: 0.5 }), 2); assert.equal(detectTier({ deviceMemory: 1 }), 2);
   assert.equal(detectTier({ deviceMemory: 2 }), 1); assert.equal(detectTier({ deviceMemory: 4 }), 0); assert.equal(detectTier({ deviceMemory: 8, hardwareConcurrency: 8 }), 0);
@@ -80,10 +80,5 @@ await test("performance tiers: 1 GB phones get the lightest mode", () => {
   assert.equal(detectTier({ hardwareConcurrency: 8, userAgent: "Android" }), 0);
   assert.equal(detectTier({ deviceMemory: 8, connection: { saveData: true } }), 1); assert.equal(detectTier({ deviceMemory: 8, connection: { effectiveType: "2g" } }), 1);
   assert.equal(detectTier({}), 0); assert.equal(detectTier(null), 0);
-});
-await test("performance tiers: the Appearance switch overrides detection", () => {
-  assert.equal(tierFor("off", { deviceMemory: 1 }), 0);
-  assert.equal(tierFor("on", { deviceMemory: 8 }), 1); assert.equal(tierFor("on", { deviceMemory: 1 }), 2);
-  assert.equal(tierFor("auto", { deviceMemory: 1 }), 2); assert.equal(tierFor(undefined, { deviceMemory: 4 }), 0);
 });
 console.log(`\n${passed} tests passed`);

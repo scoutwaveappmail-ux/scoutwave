@@ -1,6 +1,6 @@
 // Admin API for the dashboard at /mingt-t. One endpoint, POST only, JSON in and
 // out: { action, ...params }. Everything except "login" needs a valid token.
-import { readQuotas } from "./_quota.js";
+import { readQuotas, noteQuota } from "./_quota.js";
 import crypto from "node:crypto";
 import { allowedAdminEmails, adminEmails,
   env, adminConfigured, serviceKeyProblem, signToken, verifyToken, TOKEN_TTL_MS, clientIp, supabaseConfigured, sb, HttpError, validateConfig, readConfig, writeConfig, audit, KNOWN_FLAGS, DEFAULT_CONFIG,
@@ -9,12 +9,11 @@ import { adminSet, effective, isUuid } from "./_account.js";
 import { APP_VERSION } from "../src/config.js";
 import { runPredict, runGrade } from "./_predict.js";
 import { adminReport, importForebet } from "./_report.js";
-import { pushConfigured } from "./_push.js";
-import { goalConfigured, goalMode } from "./_goalapi.js";
-import { kickoffConfigured } from "./_kickoff.js";
-import { highlightlyConfigured } from "./_highlightly.js";
+import { goalConfigured, goalMode, goalGet } from "./_goalapi.js";
+import { kickoffConfigured, kickoffServes } from "./_kickoff.js";
+import { highlightlyConfigured, highlightlyServes } from "./_highlightly.js";
 import { classifyError, KIND_LABELS } from "./_errors.js";
-import { insightsReport, searchUsers, exportUsers, broadcastPreview, broadcastSend, purgeCache, markAllRead, listPredictions } from "./_insights.js";
+import { insightsReport, searchUsers, exportUsers, purgeCache, markAllRead, listPredictions } from "./_insights.js";
 import { renderPage } from "./_seoPages.js";
 import { siteOrigin, spentToday, seoCap } from "./_site.js";
 import { auditHtml } from "../src/seoAudit.js";
@@ -66,12 +65,11 @@ async function overview() {
     supabaseConfigured() ? sb("/auth/v1/admin/users?page=1&per_page=1", { raw: true }).then((res) => { const n = Number(res.headers.get("x-total-count")); return Number.isFinite(n) && n > 0 ? n : null; }) : Promise.resolve(null),
     supabaseConfigured() ? sb("/rest/v1/entitlements?select=user_id&limit=1").then(() => true) : Promise.resolve(false),
     supabaseConfigured() ? sb("/rest/v1/predictions?select=fixture_id&limit=1").then(() => true) : Promise.resolve(false),
-    supabaseConfigured() ? sb("/rest/v1/push_subscriptions?select=endpoint&limit=1000").catch(() => null) : Promise.resolve(null),
     supabaseConfigured() ? storageReady() : Promise.resolve(false),
     supabaseConfigured() ? sb(`/rest/v1/service_errors?last_at=gte.${encodeURIComponent(new Date(Date.now() - 6 * 3600000).toISOString())}&select=source,kind,endpoint,reason,count,last_at&order=last_at.desc&limit=50`).catch(() => null) : Promise.resolve(null),
   ]);
   const seoOk = env("SITE_URL").startsWith("https://");
-  const [football, config, newMessages, totalMessages, users, accountsTable, predictionsTable, pushRows, adminSecReady, recentErrors] = settled.map((s) => (s.status === "fulfilled" ? s.value : null));
+  const [football, config, newMessages, totalMessages, users, accountsTable, predictionsTable, adminSecReady, recentErrors] = settled.map((s) => (s.status === "fulfilled" ? s.value : null));
   const supabaseOk = settled[1].status === "fulfilled" && supabaseConfigured();
   const sources = config?.providers || DEFAULT_CONFIG.providers;
   const off = "Switched off in Remote config";
@@ -88,7 +86,6 @@ async function overview() {
       { id: "storage", label: "Database (Supabase)", ok: supabaseOk, detail: !supabaseConfigured() ? "SUPABASE_SERVICE_ROLE_KEY is not set" : supabaseOk ? "Reachable" : "Could not read app_config (did you run supabase/migrations/001_admin.sql?)" },
       { id: "accounts", label: "Account Premium & coins table", ok: accountsTable === true, detail: accountsTable === true ? "Ready" : "Run supabase/migrations/002_entitlements.sql (needed for Premium and coins on accounts)" },
       { id: "predtrack", label: "Server-side prediction tracking", ok: predictionsTable === true && flag("CRON_SECRET"), detail: predictionsTable !== true ? "Run supabase/migrations/004_predictions.sql" : !flag("CRON_SECRET") ? "CRON_SECRET is not set (the scheduled jobs can't run)" : `Ready · AI notes ${flag("DEEPSEEK_API_KEY") && Number(env("PREDICT_EXPLAIN_MAX")) > 0 ? "on" : "off"} · bookmaker odds ${env("PREDICT_ODDS") === "1" ? "on" : "off"}` },
-      { id: "push", label: "Push notifications", ok: Array.isArray(pushRows) && pushConfigured() && flag("CRON_SECRET"), detail: !Array.isArray(pushRows) ? "Run supabase/migrations/005_usage_and_push.sql" : !pushConfigured() ? "Generate keys: node scripts/generate-vapid.mjs, then set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT" : !flag("CRON_SECRET") ? "CRON_SECRET is not set" : `Ready · ${pushRows.length} device${pushRows.length === 1 ? "" : "s"} signed up · the alert job must be scheduled every minute (docs/NOTIFICATIONS.md)` },
       { id: "adminsec", label: "Admin sign-in protection", ok: adminSecReady === true, detail: adminSecReady !== true ? "Run supabase/migrations/006_admin_security.sql (session controls are reduced until then)" : `Listed admin emails only, ${Math.round(idleMs() / 60000)}-minute idle sessions` },
       { id: "seo", label: "Search engine setup", ok: seoOk, detail: seoOk ? `SITE_URL set${env("GOOGLE_SITE_VERIFICATION") ? "" : " · add GOOGLE_SITE_VERIFICATION to claim the site in Search Console"} · full check on the SEO page` : "Set SITE_URL to your https address so canonical links and sitemaps never use a preview address" },
       { id: "site", label: "Public site URL", ok: flag("SITE_URL"), detail: flag("SITE_URL") ? env("SITE_URL") : "SITE_URL not set (the request host is used for canonical links)" },
@@ -162,6 +159,29 @@ async function listUsers({ page = 1 }) {
   };
 }
 
+// "Check now": ask every configured service once, so its balance is current. API-Football's status call is free;
+// each of the others costs one request (or a few pages of matches).
+async function checkApis() {
+  footballStatusCache = { at: 0, value: null };
+  const today = new Date().toISOString().slice(0, 10), params = () => new URLSearchParams({ date: today });
+  const probes = [
+    ["API-Football", !!env("SCOUTWAVE_FOOTBALL_API_KEY"), async () => { const s = await footballStatus(); return s.ok ? "" : s.error || "no answer"; }],
+    ["News (TheNewsAPI)", !!env("NEWS_ACCESS"), async () => {
+      const res = await fetch("https://api.thenewsapi.com/v1/news/all?" + new URLSearchParams({ api_token: env("NEWS_ACCESS"), limit: "1", categories: "sports" }), { signal: AbortSignal.timeout(6000) });
+      const left = res.headers?.get?.("x-usagelimit-remaining");
+      await noteQuota("news", res.status === 402 ? 0 : left, res.headers?.get?.("x-usagelimit-limit"));
+      return res.ok ? "" : "HTTP " + res.status;
+    }],
+    ["GOAL API", goalConfigured(), async () => { const got = await goalGet("/fixtures/live", { limit: 1, offset: 0 }, 6000); return got.ok ? "" : got.text; }],
+    ["KickoffAPI", kickoffConfigured(), async () => ((await kickoffServes("fixtures", params())) ? "" : "no answer, or paused after a refusal (see Errors)")],
+    ["Highlightly", highlightlyConfigured(), async () => ((await highlightlyServes("fixtures", params())) ? "" : "no answer, or paused after a refusal (see Errors)")],
+  ];
+  const checks = await Promise.all(probes.filter(([, on]) => on).map(async ([name, , run]) => {
+    try { return { name, error: await run() }; } catch { return { name, error: "no answer" }; }
+  }));
+  return { checks };
+}
+
 async function usageOverview() {
   const since = new Date(Date.now() - 13 * 86400000).toISOString().slice(0, 10);
   const [usage, cache, football] = await Promise.all([
@@ -180,10 +200,7 @@ async function usageOverview() {
     const answered = c ? Number(c.memory) + Number(c.stored) + Number(c.network) : 0;
     const proxy = sum("proxy");
     return {
-      day, proxy, cron: sum("cron"), push: mine.filter((r) => r.source === "push" && !["sent", "failed"].includes(r.endpoint)).reduce((t, r) => t + r.calls, 0),
-      errors: mine.filter((r) => r.source !== "push" || !["sent", "failed"].includes(r.endpoint)).reduce((t, r) => t + r.errors, 0),
-      pushSent: mine.filter((r) => r.source === "push" && r.endpoint === "sent").reduce((t, r) => t + r.calls, 0),
-      pushFailed: mine.filter((r) => r.source === "push" && r.endpoint === "failed").reduce((t, r) => t + r.calls, 0),
+      day, proxy, cron: sum("cron"), errors: mine.filter((r) => r.source !== "push").reduce((t, r) => t + r.errors, 0),
       // The app's own caches: share of lookups that never left the device.
       deviceHitRate: answered >= 20 ? (Number(c.memory) + Number(c.stored)) / answered : null,
       lookups: answered,
@@ -193,16 +210,17 @@ async function usageOverview() {
     };
   });
   const byEndpoint = new Map();
-  for (const r of rows) if (r.source !== "push" || !["sent", "failed"].includes(r.endpoint)) byEndpoint.set(r.endpoint, (byEndpoint.get(r.endpoint) || 0) + r.calls);
+  for (const r of rows) if (r.source !== "push") byEndpoint.set(r.endpoint, (byEndpoint.get(r.endpoint) || 0) + r.calls);
   const total = (field) => perDay.reduce((t, d) => t + d[field], 0);
   const lookups = total("lookups");
   const deviceHits = [...clients.values()].reduce((t, c) => t + Number(c.memory) + Number(c.stored), 0);
   return {
     days: perDay,
     endpoints: [...byEndpoint.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([endpoint, calls]) => ({ endpoint, calls })),
-    totals: { calls14d: total("proxy") + total("cron") + total("push"), deviceHitRate14d: lookups ? deviceHits / lookups : null, pushSent14d: total("pushSent") },
+    totals: { calls14d: total("proxy") + total("cron"), deviceHitRate14d: lookups ? deviceHits / lookups : null },
     quota: football?.ok ? { used: football.used, limit: football.limit } : null,
     quotas: await readQuotas(football),
+    footballError: football?.configured !== false && !football?.ok ? football?.error || "no answer" : null,
   };
 }
 
@@ -328,6 +346,7 @@ const ACTIONS = {
     return { ok: true };
   },
   usage_overview: async () => usageOverview(),
+  usage_check: async () => checkApis(),
   errors_overview: async () => errorsOverview(),
   predictions_overview: async () => adminReport(),
   predictions_list: async (body) => listPredictions(body),
@@ -399,13 +418,6 @@ const ACTIONS = {
   users_export: async (body, ctx) => {
     const out = await exportUsers(body);
     await audit(ctx.actor, "users.export", { count: out.total, filter: String(body.filter || "all"), search: Boolean(String(body.q || "").trim()) }, ctx.ip);
-    return out;
-  },
-  broadcast_preview: async (body) => broadcastPreview(body),
-  broadcast_send: async (body, ctx) => {
-    if (body.confirm !== true) throw new HttpError(400, "Confirm the broadcast first.");
-    const out = await broadcastSend(body);
-    await audit(ctx.actor, "broadcast.send", { title: out.title, body: out.body.slice(0, 100), audience: out.audience, sent: out.sent, failed: out.failed }, ctx.ip);
     return out;
   },
   cache_purge: async (body, ctx) => {

@@ -2213,37 +2213,6 @@ html[data-lowend] .goal-celebration::before{display:none}
 
 
 /* ---------------------------------------------------------------------------
-   Live card (src/components/LiveCard.js, src/liveWatch.js): starred matches in play, pinned above the tab bar.
-   --------------------------------------------------------------------------- */
-#live-card-root{position:fixed;left:0;right:0;bottom:calc(var(--tabbar-h) + var(--safe-bottom) + 10px);display:flex;justify-content:center;padding:0 12px;z-index:900;pointer-events:none}
-html[data-fx] #live-card-root{bottom:calc(80px + var(--safe-bottom))}
-.live-card{position:relative;pointer-events:auto;width:100%;max-width:456px;padding:6px 44px 6px 6px;border-radius:22px;background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);box-shadow:0 10px 30px rgba(0,0,0,.16),0 0 0 .5px var(--toast-edge);animation:lc-in .35s var(--ease) both}
-.live-card::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
-.lc-rows{display:grid}
-.lc-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 8px;border-radius:16px;text-align:left;color:var(--text)}
-.lc-row + .lc-row{border-top:.5px solid var(--toast-edge)}
-.lc-row.flash{animation:lc-flash 1.4s ease-out}
-.lc-team{display:flex;align-items:center;gap:8px;min-width:0}
-.lc-team.away{justify-content:flex-end;text-align:right}
-.lc-crest{flex:0 0 auto;width:26px;height:26px;object-fit:contain}
-.lc-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;letter-spacing:-.01em}
-.lc-mid{display:grid;justify-items:center;gap:1px;min-width:58px}
-.lc-score{font-size:19px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.lc-minute{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--accent-text);font-variant-numeric:tabular-nums}
-.lc-live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:lc-pulse 1.6s ease-in-out infinite}
-.lc-hide{position:absolute;right:2px;top:2px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--text-muted)}
-.lc-hide svg{width:18px;height:18px}
-.lc-more{display:block;width:100%;min-height:32px;padding:0 12px 4px;font-size:13px;font-weight:600;color:var(--accent-text);text-align:left}
-html[data-livecard] .screen{padding-bottom:calc(var(--tabbar-h) + var(--safe-bottom) + 24px + var(--live-card-h,0px))}
-@keyframes lc-in{from{transform:translateY(14px) scale(.97);opacity:0}to{transform:none;opacity:1}}
-@keyframes lc-flash{0%{background:var(--accent-soft)}100%{background:transparent}}
-@keyframes lc-pulse{0%,100%{opacity:1}50%{opacity:.35}}
-@media (prefers-reduced-motion:reduce){.live-card,.lc-row.flash,.lc-live-dot{animation:none}}
-html[data-lowend] .live-card{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--surface);animation:none}
-html[data-lowend] .lc-row.flash,html[data-lowend] .lc-live-dot{animation:none}
-
-
-/* ---------------------------------------------------------------------------
    Match diary, club widget, transfers & injuries, season recap, rivalry
    --------------------------------------------------------------------------- */
 .diary-body,.hub-body,.recap-body,.rivalry-body{display:grid;gap:14px;padding:0 var(--page-pad,16px) 24px}
@@ -2602,12 +2571,6 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 /* A long headline was cut off the top of a photo lead on narrow phones: let the card grow with its text */
 .news-screen .news-featured.has-image{aspect-ratio:auto;min-height:clamp(230px,70vw,340px);max-height:none}
 
-/* Calendar under the week strip */
-.date-picker-row{grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:8px 6px 0;font-size:13px;color:var(--text-muted)}
-.date-picker{width:auto;min-height:36px;font:inherit;color:var(--text);background:var(--surface);border:0;border-radius:10px;padding:6px 10px;color-scheme:light dark}
-:root[data-theme="dark"] .date-picker{color-scheme:dark}
-:root[data-theme="light"] .date-picker{color-scheme:light}
-
 /* Article page polish */
 .article-hero{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
 .article-title{text-wrap:balance;overflow-wrap:anywhere}
@@ -2637,6 +2600,36 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .premium-screen .plan-tier .plan-save{color:var(--accent-text);font-size:12px;font-weight:700}
 .plan-choose{flex:0 0 auto;padding:10px 18px;border-radius:999px;background:var(--accent);color:var(--on-accent,#fff);font-size:14px;font-weight:700}
 .plan-heading{margin:24px 16px 10px;font-size:18px}
+
+/* Calendar */
+.date-picker-row{grid-column:1/-1;display:flex;justify-content:center;padding:8px 6px 0}
+.date-picker{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;background:var(--surface);color:var(--text);font-size:13px;font-weight:600}
+.date-picker svg{width:16px;height:16px;color:var(--accent-text)}
+.cal-sheet{width:100%;max-width:var(--app-w,480px);max-height:94dvh;margin:auto auto 0;padding:0;border:0;border-radius:24px 24px 0 0;background:var(--bg);color:var(--text)}
+.cal-sheet::backdrop{background:rgba(0,0,0,.55)}
+.cal-body{padding:18px 16px calc(16px + var(--safe-bottom,env(safe-area-inset-bottom,0px)))}
+.cal-hero{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.cal-hero-date{display:block;font-size:24px;line-height:1.2;letter-spacing:-.02em}
+.cal-hero-when{display:block;margin-top:2px;color:var(--text-muted);font-size:14px}
+.cal-close{width:44px;height:44px;flex:none;border-radius:50%;background:var(--surface);color:var(--text);font-size:24px;line-height:1}
+.cal-chips{display:flex;gap:8px;overflow-x:auto;margin:14px 0 10px;scrollbar-width:none}
+.cal-chip{flex:1 0 auto;min-height:40px;padding:0 14px;border-radius:12px;background:var(--surface);color:var(--text);font-size:13px;font-weight:600}
+.cal-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.cal-title{margin-right:auto;min-height:44px;background:transparent;color:var(--text);font-size:17px;font-weight:700}
+.cal-title::after{content:"";display:inline-block;width:7px;height:7px;margin-left:8px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-3px) rotate(45deg)}
+.cal-arrow{width:44px;height:44px;border-radius:12px;background:var(--surface);color:var(--text);font-size:24px;line-height:1}
+.cal-view{min-height:312px;touch-action:pan-y}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);background:linear-gradient(to right,transparent calc(500% / 7),var(--surface) calc(500% / 7));border-radius:14px}
+.cal-weekday{text-align:center;font-size:12px;font-weight:600;color:var(--text-muted);padding:8px 0}
+.cal-weekday.weekend{color:var(--text)}
+.cal-day{justify-self:center;width:100%;max-width:44px;height:44px;border-radius:12px;background:transparent;color:var(--text);font-size:15px;font-variant-numeric:tabular-nums;position:relative}
+.cal-day.outside{color:var(--text-muted);opacity:.45}
+.cal-day.today{font-weight:700}
+.cal-day.today::after{content:"";position:absolute;left:50%;bottom:5px;width:14px;height:3px;margin-left:-7px;border-radius:2px;background:var(--accent)}
+.cal-day.selected,.cal-month.selected,.cal-chip.selected{background:var(--accent);color:var(--on-accent,#fff);font-weight:700;opacity:1}
+.cal-day.selected::after{background:currentColor}
+.cal-months{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-top:8px}
+.cal-month{height:64px;border-radius:14px;background:var(--surface);color:var(--text);font-size:15px}
 
 /* =====================================================================================================================
    Responsive layout

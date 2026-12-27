@@ -44,7 +44,7 @@ globalThis.fetch = async (url, init = {}) => {
 };
 const mod = await import("../api/_insights.js");
 
-await test("insights: audience, feedback, prediction coverage and push, from what the database holds", async () => {
+await test("insights: audience, feedback, prediction coverage, from what the database holds", async () => {
   const r = await mod.insightsReport({ now: NOW });
   assert.equal(r.users.total, 4); assert.equal(r.users.new7, 3); assert.equal(r.users.new30, 3);
   assert.equal(r.users.active1, 1); assert.equal(r.users.active7, 2); assert.equal(r.users.active30, 2);
@@ -57,13 +57,12 @@ await test("insights: audience, feedback, prediction coverage and push, from wha
   assert.equal(r.predictions.upcomingTotal, 3); assert.equal(r.predictions.upcoming.length, 7);
   assert.equal(r.predictions.upcoming[0].predictions, 1); assert.equal(r.predictions.upcoming[2].predictions, 2);
   assert.equal(r.predictions.topLeagues[0].league, "Premier League");
-  assert.deepEqual(r.push, { devices: 3, signedIn: 1, goals: 2, kickoff: 1, whistles: 1, failing: 1, configured: false });
 });
 await test("insights: one missing table leaves the other sections intact", async () => {
   db.predictionsDown = true;
   const r = await mod.insightsReport({ now: NOW });
   db.predictionsDown = false;
-  assert.equal(r.predictions, null); assert.equal(r.users.total, 4); assert.equal(r.push.devices, 3);
+  assert.equal(r.predictions, null); assert.equal(r.users.total, 4);
 });
 await test("users: search, filters and paging", async () => {
   const all = await mod.searchUsers({ now: NOW });
@@ -92,37 +91,9 @@ await test("predicted matches: listed with pick, odds and result, newest or soon
   await assert.rejects(mod.listPredictions({ status: "everything" }), /Unknown filter/);
   assert.equal((await mod.listPredictions({ page: 9999, now: NOW })).page, 200);
 });
-await test("broadcast: the text and the link are checked", () => {
-  assert.deepEqual(mod.checkBroadcast({ title: " Hi ", body: "Body", url: "" }), { title: "Hi", body: "Body", url: "/" });
-  assert.equal(mod.checkBroadcast({ title: "T", body: "B", url: "/news?x=1" }).url, "/news?x=1");
-  for (const url of ["//evil.com", "https://evil.com", "javascript:alert(1)", "news", "/a b", "/" + "a".repeat(250)]) assert.throws(() => mod.checkBroadcast({ title: "T", body: "B", url }), /link/, url);
-  assert.throws(() => mod.checkBroadcast({ title: "", body: "B" }), /title/);
-  assert.throws(() => mod.checkBroadcast({ title: "x".repeat(61), body: "B" }), /title/);
-  assert.throws(() => mod.checkBroadcast({ title: "T", body: "x".repeat(141) }), /message/);
-});
-await test("broadcast: reaches the chosen devices, drops dead ones, counts, and waits ten minutes between sends", async () => {
-  assert.equal((await mod.broadcastPreview({ audience: "goals" })).count, 2);
-  assert.equal((await mod.broadcastPreview({ audience: "signed_in" })).count, 1);
-  await assert.rejects(mod.broadcastPreview({ audience: "nobody" }), /Choose who/);
-  const got = [];
-  const sender = async (sub, msg) => { got.push([sub.endpoint, msg]); if (sub.endpoint === "https://push/3") { const e = new Error("gone"); e.statusCode = 410; throw e; } };
-  const out = await mod.broadcastSend({ audience: "goals", title: "Hello", body: "News from the team", url: "/news" }, { now: NOW, sender });
-  assert.deepEqual([out.sent, out.failed, out.removed], [1, 1, 1]);
-  assert.equal(got.length, 2); assert.equal(got[0][1].type, "announce"); assert.equal(got[0][1].url, "/news"); assert.ok(got[0][1].tag.startsWith("announce-"));
-  assert.deepEqual(db.deleted, ["https://push/3"]);
-  assert.ok(db.usage.some((u) => u.p_source === "push" && u.p_endpoint === "sent" && u.p_calls === 1));
-  db.audit.push({ at: iso(-60000) });
-  await assert.rejects(mod.broadcastSend({ audience: "all", title: "Again", body: "Too soon" }, { now: NOW, sender }), /Wait ten minutes/);
-  db.audit.length = 0;
-  await assert.rejects(mod.broadcastSend({ audience: "all", title: "T", body: "B" }, { now: NOW }), /unavailable/);
-});
 await test("maintenance: clearing saved data and marking messages read", async () => {
   assert.deepEqual(await mod.purgeCache({ scope: "old", now: NOW }), { removed: 2, scope: "old" });
   await assert.rejects(mod.purgeCache({ scope: "some" }), /Choose what/);
   assert.equal((await mod.markAllRead()).updated, 1);
-});
-await test("the service worker always shows an announcement, but keeps match alerts quiet while the app is open", () => {
-  const sw = fs.readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /data\.type !== "announce" && windows\.some/);
 });
 console.log(`\n${passed} passed`);

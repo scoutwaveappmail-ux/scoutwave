@@ -18,5 +18,4 @@ revoke all on function public.call_scoutwave_job(text) from public, anon, authen
 
 select cron.schedule('scoutwave-grade', '30 4 * * *', $$select public.call_scoutwave_job('grade')$$);
 select cron.schedule('scoutwave-predict', '0 6 * * *', $$select public.call_scoutwave_job('predict')$$);
--- Goal/kick-off alerts, every minute. Uncomment ONLY if no outside scheduler (cron-job.org) already calls task=push.
--- select cron.schedule('scoutwave-push', '* * * * *', $$select public.call_scoutwave_job('push')$$);
+-- Push alerts were removed. If the old every-minute job exists, run once: select cron.unschedule('scoutwave-push');
