@@ -1,3 +1,16 @@
+# Changes: wide-screen crash
+- Screens 1360px and wider no longer fail to load (an undefined name in the side-ad code). Offline cache v49.
+
+# Changes: loading fix
+- Removed the www./app. redirects from vercel.json: together with a domain redirect in Vercel they loop and the site never opens.
+- Offline cache version raised to v48, so phones drop the old files instead of mixing them with new ones.
+
+# Changes: plans page
+- Plans come before the benefits list; cards show a larger price, a Choose button and the yearly monthly equivalent.
+
+# Changes: yearly plans
+- Yearly = 12 months less \u20a65,000, granting 365 days.
+
 # Changes: read-story button
 - Restyled as a full-width pill with the open icon in a circle.
 

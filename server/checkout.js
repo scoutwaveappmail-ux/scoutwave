@@ -1,5 +1,5 @@
 // Start a Paystack checkout for the signed-in person.
-// POST { item: "premium:<lite|pro|plus>:<1w|1m>" | "coins:10|50|120|300" }
+// POST { item: "premium:<lite|pro|plus>:<1w|1m|1y>" | "coins:10|50|120|300" }
 // with  Authorization: Bearer <their Supabase access token>  ->  { url }
 import { HttpError, readConfig } from "../api/_admin.js";
 import { verifyUser } from "../api/_account.js";

@@ -11,6 +11,7 @@ export const CATALOGUE = Object.fromEntries([
   ...PLANS.flatMap((p) => [
     [`premium:${p.id}:1w`, { kobo: p.week * 100, days: 7, coins: 0 }],
     [`premium:${p.id}:1m`, { kobo: p.month * 100, days: 30, coins: 0 }],
+    [`premium:${p.id}:1y`, { kobo: p.year * 100, days: 365, coins: 0 }],
   ]),
   ...COIN_PACKS.map((c) => [`coins:${c.coins}`, { kobo: c.price * 100, days: 0, coins: c.coins }]),
 ]);

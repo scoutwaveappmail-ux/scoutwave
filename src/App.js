@@ -347,9 +347,9 @@ function render() {
     lastRenderError = null;
     window.__scoutwaveBooted = true;
     syncNavBars();
-    // Tall ads beside the column (wide screens only), kept outside #root so a re-render never reloads them. Not on sign-in, Premium, coins or the club welcome.
+    // Tall ads beside the column (wide screens only), kept outside #root so a re-render never reloads them. Not on sign-in, Premium or coins.
     if (window.matchMedia?.("(min-width:1360px)").matches) {
-      const quiet = state.tab === "auth" || state.tab === "premium" || state.tab === "coins" || clubWelcomeOpen;
+      const quiet = state.tab === "auth" || state.tab === "premium" || state.tab === "coins";
       import("./components/AdSlot.js").then((m) => m.syncAdRails(quiet)).catch(() => {}); // loaded only where there is room for them
     }
     applyRouteSeo(); // URL-derived defaults; match and league pages refine this once loaded

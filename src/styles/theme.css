@@ -2621,6 +2621,23 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .article-actions .article-read:active{transform:scale(.98);box-shadow:0 3px 10px color-mix(in srgb,var(--accent) 28%,transparent)}
 .article-actions .article-read:focus-visible{outline:3px solid var(--accent-text);outline-offset:3px}
 
+/* Yearly saving */
+.plan-price .plan-save{color:var(--accent-text);font-weight:700}
+
+/* Premium plans */
+.premium-screen .plan-period{margin-bottom:12px}
+.premium-screen .plan-list{display:grid;gap:12px}
+.premium-screen .plan-tier{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0;padding:18px 16px;text-align:left;border:1.5px solid transparent;border-radius:20px;background:var(--surface);color:var(--text);transition:transform .15s var(--ease),border-color .15s}
+.premium-screen .plan-tier:is(:hover,:focus-visible){border-color:var(--accent)}
+.premium-screen .plan-tier:active{transform:scale(.98)}
+.premium-screen .plan-info{display:grid;gap:4px;min-width:0}
+.premium-screen .plan-tier .plan-name{font-size:14px;font-weight:600;color:var(--text-muted)}
+.premium-screen .plan-tier .plan-price{display:flex;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:6px;text-align:left}
+.premium-screen .plan-tier .plan-price strong{font-size:26px;letter-spacing:-.02em}
+.premium-screen .plan-tier .plan-save{color:var(--accent-text);font-size:12px;font-weight:700}
+.plan-choose{flex:0 0 auto;padding:10px 18px;border-radius:999px;background:var(--accent);color:var(--on-accent,#fff);font-size:14px;font-weight:700}
+.plan-heading{margin:24px 16px 10px;font-size:18px}
+
 /* =====================================================================================================================
    Responsive layout
    Phones (under 700px) are unchanged. The app column is sized by --app-w, which every centred, fixed element reads.
