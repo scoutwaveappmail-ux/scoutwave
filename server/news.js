@@ -22,6 +22,9 @@ const MAX_PAGE = 20;
 
 // Everything from the provider is untrusted text: lengths are capped, links must be plain https/http
 // (never "javascript:" or "data:"), and images https only. The app also checks again when it renders.
+// Some feeds send the words "null" or "undefined" where they have nothing.
+const real = (v) => (/^\s*(null|undefined)?\s*$/i.test(String(v ?? "")) ? "" : String(v));
+
 const cap = (v, n) => String(v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 export function cleanArticle(item) {
   if (!item || typeof item !== "object") return null;
@@ -32,10 +35,10 @@ export function cleanArticle(item) {
     // always has the same address in our app.
     id: isProviderId(String(item.uuid || "").toLowerCase()) ? String(item.uuid).toLowerCase() : crypto.createHash("sha1").update(url).digest("hex").slice(0, 32),
     title: cap(item.title, 240),
-    description: cap(item.description || item.snippet || "", 600),
+    description: cap(real(item.description) || real(item.snippet), 600),
     url,
     image: safeUrl(String(item.image_url || ""), { image: true, httpsOnly: true }),
-    source: cap(item.source, 80),
+    source: cap(real(item.source), 80),
     publishedAt: item.published_at && !Number.isNaN(Date.parse(item.published_at)) ? new Date(item.published_at).toISOString() : "",
   };
 }

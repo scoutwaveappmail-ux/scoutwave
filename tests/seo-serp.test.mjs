@@ -6,7 +6,7 @@ let passed = 0; const test = async (name, fn) => { await fn(); passed++; console
 const { renderPage } = await import("../api/_seoPages.js");
 const { DEFAULT_DESCRIPTION } = await import("../src/seoCore.js");
 const png = (f) => { const b = fs.readFileSync(f); assert.equal(b.subarray(1, 4).toString(), "PNG"); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
-const page = await renderPage("/", "https://app.myscoutwave.com");
+const page = await renderPage("/", "https://myscoutwave.com");
 const ld = [...page.html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)].map((m) => JSON.parse(m[1]));
 const types = ld.map((d) => d["@type"]).filter(Boolean);
 
@@ -17,7 +17,7 @@ await test("the home page names the site once: one WebSite and one Organization,
 await test("the main sections are listed as site navigation with full addresses", () => {
   const nav = ld.find((d) => d["@graph"])["@graph"];
   assert.deepEqual(nav.map((n) => n.name), ["Livescores", "Predictions", "Leagues", "News", "About", "Privacy policy"]);
-  assert.ok(nav.every((n) => n["@type"] === "SiteNavigationElement" && n.url.startsWith("https://app.myscoutwave.com/")));
+  assert.ok(nav.every((n) => n["@type"] === "SiteNavigationElement" && n.url.startsWith("https://myscoutwave.com/")));
 });
 await test("favicons are squares in multiples of 48 px, plus /favicon.ico, and the page points at them", () => {
   assert.deepEqual(png("icons/favicon-48.png"), [48, 48]); assert.deepEqual(png("icons/favicon-96.png"), [96, 96]);

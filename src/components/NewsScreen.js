@@ -161,6 +161,7 @@ export function NewsScreen() {
     if (id === tag) return;
     tag = id;
     writeTagToUrl(id);
+    window.scrollTo({ top: 0 });
     generation++;
     page = 0;
     featuredShown = false;

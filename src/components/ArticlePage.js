@@ -67,7 +67,8 @@ function render(article, body) {
     h("i", { "data-lucide": "external-link", "aria-hidden": "true" }),
   ]);
 
-  body.replaceChildren(
+  // replaceChildren() prints a missing section as the word "null", so only real nodes are passed.
+  body.replaceChildren(...[
     h("article", { className: "article" }, [
       article.image && showPhotos() ? h("img", { className: "article-hero", src: article.image, alt: "", decoding: "async", referrerpolicy: "no-referrer", onError: (e) => e.target.remove() }) : null,
       h("div", { className: "article-head" }, [
@@ -84,8 +85,8 @@ function render(article, body) {
       ]),
       placement("news_bottom") || adSlot("rect"),
     ]),
-    moreStories(article.id)
-  );
+    moreStories(article.id),
+  ].filter(Boolean));
 }
 
 export function ArticlePage({ id, onBack }) {

@@ -1,3 +1,16 @@
+# Changes: read-story button
+- Restyled as a full-width pill with the open icon in a circle.
+
+# Changes: main address
+- myscoutwave.com is the one address; www. and app. redirect to it. Set SITE_URL=https://myscoutwave.com in Vercel.
+
+# Changes: SEO
+- Match diary no longer answers crawlers with 404; sign-in pages are no longer indexed as copies of the home page; ad frame and admin send noindex.
+
+# Changes: news fixes
+- Stories with no related stories no longer print "null".
+- New tag starts at the top; article photo, headline and summary are tidier; rows respond to taps.
+
 # Changes: calendar
 - Games has a calendar to open any date. VIP lists only current picks. The quota status check retries once.
 
@@ -78,7 +91,7 @@
 - The backend runs on Vercel again, as serverless functions (`api/`, `server/`), and **every environment variable lives in Vercel**. The Supabase Edge Function (`supabase/functions`), its build script and the `deploy:functions` scripts are removed; nothing needs deploying to Supabase any more.
 - `vercel.json` rewrites the short addresses (`/api/config`, `/api/me`, `/mcp`, `/sitemap.xml`, crawler pages) to the entry points `api/public.js`, `api/account.js` and `api/seo.js`; `api/cron.js` and `api/mingt.js` get a 60 s limit. `.vercelignore` no longer hides `api/` and `server/`.
 - **You must add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in Vercel**: Supabase used to provide them automatically. They are in `.env.example` now.
-- `supabase/cron.sql` calls `https://app.myscoutwave.com/api/cron` (change it if your domain differs). Re-run it in the Supabase SQL editor to repoint the jobs, and keep `cron_secret` in Vault equal to `CRON_SECRET` in Vercel.
+- `supabase/cron.sql` calls `https://myscoutwave.com/api/cron` (change it if your domain differs). Re-run it in the Supabase SQL editor to repoint the jobs, and keep `cron_secret` in Vault equal to `CRON_SECRET` in Vercel.
 - Tests: the deploy test now checks the function count, the rewrites and the ignore rules; the Edge Function test is gone. Docs and `.env.example` updated.
 
 # Changes — leaner setup

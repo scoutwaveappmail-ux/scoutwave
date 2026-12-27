@@ -28,7 +28,7 @@ DeepSeek notes), SEO, admin session options, push quota, the MCP endpoint, `ADMI
 # Optional fourth football data source + video highlights (https://highlightly.net/dashboard). See docs/HIGHLIGHTLY.md.
 # HIGHLIGHTLY_API_KEY=your_highlightly_key
 # Optional: your public domain, used for canonical URLs and the sitemap
-SITE_URL=https://app.myscoutwave.com
+SITE_URL=https://myscoutwave.com
 # --- Admin dashboard (/mingt-t): see docs/ADMIN.md; generate values with `node scripts/admin-setup.mjs "passphrase"`
 # ADMIN_PASSWORD_HASH=
 # ADMIN_SESSION_SECRET=

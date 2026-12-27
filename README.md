@@ -8,7 +8,7 @@ Vercel hosts the app **and** the backend (serverless functions in `api/`, handle
 
 1. Run the SQL migrations in Supabase (`docs/SETUP.md` section 3).
 2. Import the repo in Vercel (framework: Other, no build command). Add the variables from `.env.example` under Project > Settings > Environment Variables: the first block (required), plus the admin block. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` must be added by hand. Everything else is optional, see `docs/ENV_ADVANCED.md`.
-3. Deploy, then run `supabase/cron.sql` in the Supabase SQL editor (read the two steps at its top). It makes the database call `https://app.myscoutwave.com/api/cron`; change the address if your domain differs.
+3. Deploy, then run `supabase/cron.sql` in the Supabase SQL editor (read the two steps at its top). It makes the database call `https://myscoutwave.com/api/cron`; change the address if your domain differs.
 
 Pushing to Git deploys the front end and the backend together. Changing an environment variable needs a redeploy.
 

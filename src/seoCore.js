@@ -41,7 +41,7 @@ export const PAGES = {
 
 export const NOINDEX = new Set([
   "/auth", "/profile", "/favorites", "/edit-profile", "/change-password", "/notifications", "/report-issue",
-  "/language", "/appearance", "/feedback", "/report-issue", "/themes", "/premium", "/coins", "/avatar",
+  "/language", "/appearance", "/feedback", "/report-issue", "/themes", "/premium", "/coins", "/avatar", "/diary",
 ]);
 
 // "42-manchester-united" -> "Manchester United"
@@ -60,7 +60,7 @@ export function metaForPath(pathname) {
   const path = normalizePath(pathname);
   const [, kind, slug] = path.split("/");
   if (PAGES[path]) return { ...PAGES[path], path, kind: path === "/" ? "home" : "page" };
-  if (NOINDEX.has("/" + kind) && !slug) return { title: SITE_NAME, description: DEFAULT_DESCRIPTION, path, kind: "private", noindex: true };
+  if (NOINDEX.has("/" + kind) && (!slug || kind === "auth")) return { title: SITE_NAME, description: DEFAULT_DESCRIPTION, path, kind: "private", noindex: true };
 
   if (/^(livescores|predictions)$/.test(kind) && slug) return { ...PAGES["/" + kind], path, kind: "page" };
   const name = nameFromSlug(slug);

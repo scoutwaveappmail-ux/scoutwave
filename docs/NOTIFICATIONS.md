@@ -28,7 +28,7 @@ On **iPhone and iPad** web push only works after the person adds Scoutwave to th
 3. `CRON_SECRET` must already be set (the prediction jobs use it too).
 4. **Schedule the alert job every minute.** This is the one part that depends on your hosting plan:
    - **Supabase:** uncomment the `scoutwave-push` line in `supabase/cron.sql`.
-   - **Any plan, free:** use an outside scheduler such as cron-job.org to request `https://app.myscoutwave.com/api/cron?task=push` every minute with the header `Authorization: Bearer <your CRON_SECRET>`.
+   - **Any plan, free:** use an outside scheduler such as cron-job.org to request `https://myscoutwave.com/api/cron?task=push` every minute with the header `Authorization: Bearer <your CRON_SECRET>`.
    Alerts arrive within about a minute of the event.
 5. Admin > Overview shows a "Push notifications" check; admin > Usage shows alerts sent per day.
 

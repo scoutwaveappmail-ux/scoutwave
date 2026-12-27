@@ -28,7 +28,7 @@ Add them for Production (and Preview if you use it), then **redeploy**: Vercel a
 | `SUPABASE_URL` | Supabase > Project Settings > API (Project URL) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase > Project Settings > API (service role, **secret**, never put it in the app). Not automatic on Vercel: you must add it |
 | `CRON_SECRET` | Any long random string (16+ characters). The scheduled jobs send it (`supabase/cron.sql`) |
-| `SITE_URL` | Your public address, no trailing slash, e.g. `https://app.myscoutwave.com` |
+| `SITE_URL` | Your public address, no trailing slash, e.g. `https://myscoutwave.com` |
 | `NEWS_ACCESS` | TheNewsAPI token |
 
 **Admin dashboard** (`/mingt-t`): run `node scripts/admin-setup.mjs "a long passphrase"` and paste what it prints.
@@ -60,7 +60,7 @@ Never commit real keys. `.env.example` lists the names you need; optional ones a
 
 ## 5. Deploy and first start
 1. Import the repo in Vercel (framework: Other, no build command), add the environment variables from section 2, and deploy. The backend deploys with the app.
-2. Run `supabase/cron.sql` in the Supabase SQL editor (read the two steps at its top): it makes the database call `https://app.myscoutwave.com/api/cron` on a schedule. Change the address if your domain differs.
+2. Run `supabase/cron.sql` in the Supabase SQL editor (read the two steps at its top): it makes the database call `https://myscoutwave.com/api/cron` on a schedule. Change the address if your domain differs.
 3. Open `/mingt-t`, sign in with your passphrase and authenticator code. **Overview** shows a check for every service and secret.
 4. **Admin > Remote config**: switch on **predictions**, and the flags for **account Premium and coins** and **server-side entitlements** when you are ready for real payments (`docs/ADMIN.md`).
 5. **Create the first predictions** (otherwise the VIP tab and Slip Generator are empty until 06:00 UTC):
