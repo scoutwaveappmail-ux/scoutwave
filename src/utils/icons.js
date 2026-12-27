@@ -101,7 +101,7 @@ export function Icon(name, { size = 18, color = "currentColor", fill = "none", s
     height: String(size),
     fill,
     stroke: color,
-    "stroke-width": "2",
+    "stroke-width": "1.5",
     "stroke-linecap": "round",
     "stroke-linejoin": "round",
     "aria-hidden": "true",

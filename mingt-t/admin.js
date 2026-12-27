@@ -88,6 +88,45 @@ function confirmDialog({ title, message, ok = "Confirm", danger = false, body = 
 }
 
 // Our own date and time picker (no browser date field). onPick gets an ISO string, or null to clear.
+// A date-only calendar for filtering lists.
+function pickDay(current, onPick) {
+  const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const today = midnight(new Date());
+  const selected = current ? midnight(current) : null;
+  let shown = new Date((selected || today).getFullYear(), (selected || today).getMonth(), 1);
+  const title = el("strong", { "aria-live": "polite" });
+  const grid = el("div", { class: "dp-grid" });
+  const done = (value) => { dialog.close(); onPick(value); };
+  const turn = (by) => { shown = new Date(shown.getFullYear(), shown.getMonth() + by, 1); draw(); };
+  function draw() {
+    title.textContent = shown.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    const lead = (shown.getDay() + 6) % 7;
+    grid.replaceChildren(
+      ...["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => el("span", { text: d })),
+      ...Array.from({ length: 42 }, (_, i) => {
+        const date = new Date(shown.getFullYear(), shown.getMonth(), i - lead + 1);
+        const on = selected?.getTime() === date.getTime();
+        return el("button", { type: "button", class: "dp-day" + (date.getMonth() !== shown.getMonth() ? " outside" : "") + (date.getTime() === today.getTime() ? " today" : "") + (on ? " selected" : ""), "aria-pressed": String(on), "aria-label": date.toDateString(), text: String(date.getDate()), onClick: () => done(date) });
+      })
+    );
+  }
+  const near = (name, by) => el("button", { class: "btn small", type: "button", text: name, onClick: () => done(new Date(today.getFullYear(), today.getMonth(), today.getDate() + by)) });
+  const dialog = el("dialog", { class: "dp", "aria-label": "Choose a date" }, [
+    el("div", { class: "dp-head" }, [title, el("span", { class: "spacer" }), el("button", { class: "btn small", type: "button", "aria-label": "Previous month", text: "\u2039", onClick: () => turn(-1) }), el("button", { class: "btn small", type: "button", "aria-label": "Next month", text: "\u203a", onClick: () => turn(1) })]),
+    grid,
+    el("div", { class: "dp-quick" }, [near("Yesterday", -1), near("Today", 0), near("Tomorrow", 1)]),
+    el("div", { class: "row" }, [
+      el("button", { class: "btn", type: "button", text: "Any date", onClick: () => done(null) }),
+      el("span", { class: "spacer" }),
+      el("button", { class: "btn", type: "button", text: "Cancel", onClick: () => dialog.close() }),
+    ]),
+  ]);
+  dialog.addEventListener("close", () => dialog.remove());
+  draw();
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 function pickDateTime(current, onPick) {
   const start = current ? new Date(current) : new Date(Date.now() + 86400000);
   let day = new Date(start.getFullYear(), start.getMonth(), start.getDate());
@@ -326,6 +365,14 @@ async function refreshStatus() {
 }
 
 // ---- tables: click a column header to sort (numbers, percentages and text)
+// Wide tables become one card per row on phones; each cell needs its column's name for that.
+function stackTable(table) {
+  const names = [...table.tHead.rows[0].cells].map((th) => th.textContent);
+  for (const row of table.tBodies[0].rows) if (!row.classList.contains("day-row")) [...row.cells].forEach((td, i) => td.setAttribute("data-label", names[i]));
+  table.classList.add("stacked");
+  return table;
+}
+
 function sortableTables(root) {
   const value = (cell) => {
     const raw = (cell?.dataset?.sort ?? cell?.textContent ?? "").trim();
@@ -1122,15 +1169,19 @@ async function viewPredictions(main) {
 
   const runJob = async (task, button) => {
     button.disabled = true;
+    button.classList.add("loading");
+    button.setAttribute("aria-busy", "true");
     try {
       const { result } = await api("predictions_run", { task });
       toast(task === "predict"
-        ? (result.skipped
+        ? (result.why
+          ? `${result.failed ? "Nothing recorded" : "Nothing new to record"}: ${result.why}.`
+          : result.skipped
           ? `Nothing recorded: ${result.skipped}.`
           : `Recorded ${result.predicted} prediction${result.predicted === 1 ? "" : "s"} for the next ${result.daysReached || result.days} day${(result.daysReached || result.days) === 1 ? "" : "s"} (${result.callsUsed} football API calls${result.mode === "match" ? ", one per match" : ""}${result.uncovered ? `; ${result.uncovered} match${result.uncovered === 1 ? "" : "es"} wait for the next run` : ""}).${result.daysNote ? " " + result.daysNote + "." : ""}`)
-        : `Graded ${result.gradedMatches} of ${result.matches ?? 0} waiting matches (${result.callsUsed} API-Football calls${result.fromBackup ? ", backup sources used" : ""}).${result.reason ? " " + result.reason + "." : ""}`, (task === "predict" && result.skipped) || (task === "grade" && result.matches && !result.gradedMatches) ? true : undefined);
+        : `Graded ${result.gradedMatches} of ${result.matches ?? 0} waiting matches (${result.callsUsed} API-Football calls${result.fromBackup ? ", backup sources used" : ""}).${result.reason ? " " + result.reason + "." : ""}`, (task === "predict" && (result.skipped || result.failed)) || (task === "grade" && result.matches && !result.gradedMatches) ? true : undefined);
       route();
-    } catch (err) { toast(err.message, true); button.disabled = false; }
+    } catch (err) { toast(err.message, true); button.disabled = false; button.classList.remove("loading"); button.removeAttribute("aria-busy"); }
   };
   const predictBtn = el("button", { class: "btn small", type: "button", text: "Record predictions now" });
   const gradeBtn = el("button", { class: "btn small", type: "button", text: "Grade finished matches now" });
@@ -1196,12 +1247,20 @@ async function viewPredictions(main) {
         stat(`${pc(h.overUnderAccuracy)} / ${pc(h.bttsAccuracy)}`, "Over/under 2.5 / both teams score"),
       ]),
     ]],
+    ["sources", "Sources", [sourcesCard()]],
     ["matches", "Matches", [
       predictedMatchesCard(),
-      el("div", { class: "card tablewrap" }, [el("h2", { text: "Latest graded" }), r.recent?.length ? el("table", {}, [
-        el("thead", {}, [el("tr", {}, ["Match", "Result", "Our pick", "Real score ranked", "Correct score", "O/U 2.5", "BTTS", "Safer pick"].map((x) => el("th", { text: x })))]),
-        el("tbody", {}, r.recent.map((m) => el("tr", {}, [el("td", { text: `${m.home} v ${m.away}` }), el("td", { text: m.score }), el("td", { text: `${m.pick || "–"} ${m.pickCorrect ? "✓" : "✗"}` }), el("td", { text: m.topScoreRank ? "#" + m.topScoreRank : "outside grid" }), ...[m.exact, m.overCorrect, m.bttsCorrect, m.safeHit].map((v) => el("td", { text: v == null ? "–" : v ? "✓" : "✗" }))]))),
-      ]) : el("div", { class: "empty", text: "Nothing graded yet." })]),
+      el("div", { class: "card tablewrap" }, [el("h2", { text: "Latest graded" }), r.recent?.length ? stackTable(el("table", {}, [
+        el("thead", {}, [el("tr", {}, ["Kick-off", "Match", "Our pick", "Result", "Real score ranked", "Correct score", "O/U 2.5", "BTTS", "Safer pick"].map((x) => el("th", { text: x })))]),
+        el("tbody", {}, r.recent.map((m) => el("tr", {}, [
+          el("td", { "data-sort": stamp(m.kickoff), text: when(m.kickoff) }),
+          el("td", {}, [el("strong", { text: `${m.home} v ${m.away}` }), el("small", { class: "block muted", text: m.league || "" })]),
+          el("td", { text: m.pick === "home" ? m.home : m.pick === "away" ? m.away : m.pick === "draw" ? "Draw" : "–" }),
+          el("td", {}, [el("span", { class: "chip " + (m.pickCorrect ? "ok" : "bad"), text: `${m.score} ${m.pickCorrect ? "✓" : "✗"}` })]),
+          el("td", { text: m.topScoreRank ? "#" + m.topScoreRank : "outside grid" }),
+          ...[m.exact, m.overCorrect, m.bttsCorrect, m.safeHit].map((v) => el("td", { text: v == null ? "–" : v ? "✓" : "✗" })),
+        ]))),
+      ])) : el("div", { class: "empty", text: "Nothing graded yet." })]),
     ]],
     ["accuracy", "Accuracy", [
       el("div", { class: "grid" }, [calTable("Calibration: match result", r.calibration?.outcome || []), calTable("Calibration: over 2.5 goals", r.calibration?.over25 || []), calTable("Calibration: both teams score", r.calibration?.btts || [])]),
@@ -1227,9 +1286,47 @@ async function viewPredictions(main) {
 }
 
 // The matches the server has predicted: what we said, and (once played) how it turned out.
+function sourcesCard() {
+  const list = el("div", { class: "source-list" });
+  const input = el("input", { type: "url", placeholder: "https://example.com/team-news", "aria-label": "Page address" });
+  const addBtn = el("button", { class: "btn primary", type: "button", text: "Add source" });
+  // Runs one action with the button spinning, then redraws the list.
+  const run = async (button, action, params) => {
+    button.disabled = true; button.classList.add("loading");
+    try { const out = await api(action, params); if (out.error) toast(out.error, true); if (action === "sources_add") input.value = ""; await load(); }
+    catch (err) { toast(err.message, true); }
+    button.disabled = false; button.classList.remove("loading");
+  };
+  addBtn.addEventListener("click", () => run(addBtn, "sources_add", { url: input.value }));
+  async function load() {
+    try {
+      const { sources } = await api("sources_list");
+      list.replaceChildren(...(sources.length ? sources.map((s) => {
+        const read = el("button", { class: "btn small", type: "button", text: "Collect now" });
+        const remove = el("button", { class: "btn small", type: "button", text: "Remove" });
+        read.addEventListener("click", () => run(read, "sources_collect", { id: s.id }));
+        remove.addEventListener("click", () => run(remove, "sources_remove", { id: s.id }));
+        return el("div", { class: "source" }, [
+          el("strong", { text: s.url }),
+          el("small", { class: "block muted", text: s.collected_at ? `Read ${when(s.collected_at)}` : "Not read yet" }),
+          s.error ? el("div", { class: "error", text: s.error }) : null,
+          s.facts?.length ? el("ul", {}, s.facts.map((f) => el("li", { text: f }))) : null,
+          el("div", { class: "row" }, [read, remove]),
+        ].filter(Boolean));
+      }) : [el("div", { class: "empty", text: "No sources yet. Add a page above." })]));
+    } catch (err) { list.replaceChildren(el("div", { class: "error", role: "alert", text: err.message })); }
+  }
+  load();
+  return el("div", { class: "card" }, [
+    el("h2", { text: "AI sources" }),
+    el("p", { class: "sub", text: "Pages the AI reads for football facts. Only the page you add is read, and what it finds never changes the probabilities." }),
+    el("div", { class: "filters" }, [input, addBtn]), list,
+  ]);
+}
+
 function predictedMatchesCard() {
-  const st = { status: "upcoming", q: "", page: 1 };
-  const FILTERS = [["upcoming", "Upcoming"], ["pending", "Waiting for result"], ["graded", "Graded"], ["all", "All"]];
+  const st = { status: "upcoming", q: "", page: 1, day: null };
+  const FILTERS = [["upcoming", "Upcoming"], ["pending", "Waiting"], ["graded", "Graded"], ["all", "All"]];
   const body = el("div", { class: "tablewrap-inner" });
   const pager = el("div", { class: "row" });
   const pills = FILTERS.map(([id, label]) => el("button", { class: "pill", type: "button", "aria-pressed": String(id === st.status), text: label, onClick: () => { st.status = id; st.page = 1; pills.forEach((p, i) => p.setAttribute("aria-pressed", String(FILTERS[i][0] === id))); load(); } }));
@@ -1237,19 +1334,50 @@ function predictedMatchesCard() {
   let typing;
   search.addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => { st.q = search.value; st.page = 1; load(); }, 300); });
   const pickText = (m) => (m.pick === "home" ? m.home : m.pick === "away" ? m.away : m.pick === "draw" ? "Draw" : "–");
+  const EMPTY = { upcoming: "No upcoming predictions. Run “Record predictions now” to add them.", pending: "No matches are waiting for a result.", graded: "Nothing graded yet.", all: "No predictions recorded yet." };
+  // Rows under one heading per day, so each row only needs its time.
+  const byDay = (matches, row) => {
+    let last = "";
+    return matches.flatMap((m) => {
+      const day = new Date(m.kickoff).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      const head = day === last ? [] : [el("tr", { class: "day-row" }, [el("td", { colspan: "8", text: day })])];
+      last = day;
+      return [...head, row(m)];
+    });
+  };
   const conf = (c) => el("span", { class: "chip " + (c === "high" ? "ok" : c === "low" ? "" : "warn"), text: c || "–" });
+
+  const dateBtn = el("button", { class: "btn date-pick", type: "button", "aria-haspopup": "dialog", onClick: () => pickDay(st.day, setDay) });
+  const clearBtn = el("button", { class: "btn date-clear", type: "button", "aria-label": "Show any date", text: "\u00d7", onClick: () => setDay(null) });
+  const stepDay = (by) => { const d = st.day || new Date(); setDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + by)); };
+  const dateBar = el("div", { class: "date-bar" }, [
+    el("button", { class: "btn", type: "button", "aria-label": "Previous day", text: "\u2039", onClick: () => stepDay(-1) }),
+    dateBtn, clearBtn,
+    el("button", { class: "btn", type: "button", "aria-label": "Next day", text: "\u203a", onClick: () => stepDay(1) }),
+  ]);
+  const showDate = () => {
+    dateBtn.textContent = st.day ? st.day.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "Any date";
+    clearBtn.hidden = !st.day;
+  };
+  const press = () => pills.forEach((p, i) => p.setAttribute("aria-pressed", String(FILTERS[i][0] === st.status)));
+  // Picking a day shows everything on it, so a past day isn't hidden behind "Upcoming".
+  function setDay(day) {
+    if (day && !st.day) st.status = "all";
+    st.day = day; st.page = 1; press(); showDate(); load();
+  }
+  showDate();
 
   let latest = 0;
   async function load() {
     const mine = ++latest;
     body.replaceChildren(el("div", { class: "empty", text: "Loading…" }));
     try {
-      const data = await api("predictions_list", { status: st.status, q: st.q, page: st.page });
+      const data = await api("predictions_list", { status: st.status, q: st.q, page: st.page, ...(st.day ? { from: st.day.toISOString(), to: new Date(st.day.getFullYear(), st.day.getMonth(), st.day.getDate() + 1).toISOString() } : {}) });
       if (mine !== latest) return;
-      body.replaceChildren(data.matches.length ? el("div", { class: "tablewrap" }, [el("table", {}, [
+      body.replaceChildren(data.matches.length ? el("div", { class: "tablewrap" }, [stackTable(el("table", {}, [
         el("thead", {}, [el("tr", {}, ["Kick-off", "Match", "Our pick", "Home / Draw / Away", "Likely score", "Goals O2.5 / BTTS", "Confidence", "Result"].map((h) => el("th", { text: h })))]),
-        el("tbody", {}, data.matches.map((m) => el("tr", {}, [
-          el("td", { title: `Predicted ${when(m.madeAt)}`, "data-sort": stamp(m.kickoff), text: when(m.kickoff) }),
+        el("tbody", {}, byDay(data.matches, (m) => el("tr", {}, [
+          el("td", { title: `Predicted ${when(m.madeAt)}`, text: new Date(m.kickoff).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) }),
           el("td", {}, [el("strong", { text: `${m.home} v ${m.away}` }), el("small", { class: "block muted", text: m.league || "" })]),
           el("td", { text: m.pick ? `${pickText(m)}${m.probs?.[m.pick] != null ? ` (${m.probs[m.pick]}%)` : ""}` : "–" }),
           el("td", { class: "mono", text: m.probs ? `${m.probs.home}% / ${m.probs.draw}% / ${m.probs.away}%` : "–" }),
@@ -1260,7 +1388,8 @@ function predictedMatchesCard() {
             ? el("span", { class: "chip " + (m.correct ? "ok" : "bad"), text: `${m.result} ${m.correct ? "✓" : "✗"}` })
             : m.status === "void" ? el("span", { class: "chip", text: "Voided" }) : el("span", { class: "chip", text: "Waiting" })]),
         ]))),
-      ])]) : el("div", { class: "empty", text: st.q ? "No predicted match fits that search." : "No predicted matches here yet. They appear after a prediction run." }));
+      ]))]) : el("div", { class: "empty", text: st.q ? "No predicted match fits that search." : st.day ? "No matches for this date and filter." : EMPTY[st.status] }));
+      pager.hidden = data.page <= 1 && !data.hasMore; // one page needs no paging buttons
       pager.replaceChildren(
         el("button", { class: "btn small", type: "button", text: "Previous", disabled: st.page <= 1, onClick: () => { st.page--; load(); } }),
         el("span", { class: "sub", text: `Page ${data.page}${data.hasMore ? "" : " (last)"}` }),
@@ -1269,10 +1398,10 @@ function predictedMatchesCard() {
     } catch (err) { if (mine !== latest) return; body.replaceChildren(el("div", { class: "error", role: "alert", text: err.message })); pager.replaceChildren(); }
   }
   load();
-  return el("div", { class: "card" }, [
+  return el("div", { class: "card predicted" }, [
     el("div", { class: "card-head" }, [el("h2", { text: "Predicted matches" })]),
     el("p", { class: "sub", text: "Every match the server has predicted, with the pick, the probabilities and, once played, the real score." }),
-    el("div", { class: "filters" }, [...pills, search]), body, pager,
+    el("div", { class: "segments", role: "group", "aria-label": "Show" }, pills), dateBar, el("div", { class: "filters" }, [search]), body, pager,
   ]);
 }
 

@@ -167,7 +167,7 @@ export async function markAllRead() {
 // ---------------------------------------------------------------- predicted matches
 // The matches the server has predicted (current model), for the admin's Predictions page.
 export const PREDICTION_FILTERS = ["upcoming", "pending", "graded", "void", "all"];
-export async function listPredictions({ status = "upcoming", q: text = "", page = 1, now = Date.now() } = {}) {
+export async function listPredictions({ status = "upcoming", q: text = "", page = 1, from, to, now = Date.now() } = {}) {
   if (!PREDICTION_FILTERS.includes(status)) throw new HttpError(400, "Unknown filter.");
   const p = Math.min(Math.max(parseInt(page, 10) || 1, 1), 200), per = 40;
   const filters = [`model=eq.${q.word(MODEL_VERSION)}`];
@@ -175,6 +175,8 @@ export async function listPredictions({ status = "upcoming", q: text = "", page 
   if (status === "upcoming") { filters.push(`kickoff=gte.${q.iso(now)}`); order = "kickoff.asc"; }
   else if (status === "pending") { filters.push("status=eq.pending"); order = "kickoff.asc"; }
   else if (status === "graded" || status === "void") filters.push(`status=eq.${q.word(status)}`);
+  // One day, as the viewer's own clock sees it: the dashboard sends where that day starts and ends.
+  if (from && to) { filters.push(`kickoff=gte.${q.iso(from)}`, `kickoff=lt.${q.iso(to)}`); order = "kickoff.asc"; }
   const like = q.like(text);
   if (like) filters.push(`or=(home_name.ilike.${like},away_name.ilike.${like},league_name.ilike.${like})`);
   // every value above went through a query helper (or is a fixed word); the pieces are joined here

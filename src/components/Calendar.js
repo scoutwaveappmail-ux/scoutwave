@@ -13,15 +13,15 @@ const KEYS = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 export function openCalendar({ selectedOffset, onSelect }) {
   const today = todayNumber(), selected = today + selectedOffset;
   let year = asDate(selected).getUTCFullYear(), month = asDate(selected).getUTCMonth();
-  let choosingMonth = false, swipeX = null;
+  let choosingMonth = false, swipe = null, slide = "";
 
   const view = h("div", { className: "cal-view" });
   const title = h("button", { type: "button", className: "cal-title", "aria-live": "polite", onClick: () => { choosingMonth = !choosingMonth; draw(); } });
   const close = () => { window.removeEventListener("popstate", close); dialog.remove(); };
   const pick = (n) => { close(); onSelect(n - today); };
   const show = (y, m) => { const next = new Date(Date.UTC(y, m, 1)); year = next.getUTCFullYear(); month = next.getUTCMonth(); };
-  const step = (by) => { if (choosingMonth) show(year + by, month); else show(year, month + by); draw(); };
-  const arrow = (by, name, glyph) => h("button", { type: "button", className: "cal-arrow", "aria-label": name, onClick: () => step(by) }, glyph);
+  const step = (by) => { slide = by > 0 ? "next" : "prev"; if (choosingMonth) show(year + by, month); else show(year, month + by); draw(); };
+  const arrow = (by, name) => h("button", { type: "button", className: "cal-arrow " + (by < 0 ? "prev" : "next"), "aria-label": name, onClick: () => step(by) }, h("span", { "aria-hidden": "true" }));
 
   const dayButton = (n) => h("button", {
     type: "button",
@@ -29,6 +29,7 @@ export function openCalendar({ selectedOffset, onSelect }) {
     "data-day": n,
     "aria-label": label(n, { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
     "aria-pressed": n === selected,
+    tabindex: "-1",
     "aria-current": n === today ? "date" : null,
     onClick: () => pick(n),
   }, String(asDate(n).getUTCDate()));
@@ -36,7 +37,7 @@ export function openCalendar({ selectedOffset, onSelect }) {
   function monthGrid() {
     return h("div", { className: "cal-months" }, Array.from({ length: 12 }, (_, m) => h("button", {
       type: "button",
-      className: "cal-month" + (m === month ? " selected" : ""),
+      className: "cal-month" + (m === month ? " selected" : "") + (m === asDate(today).getUTCMonth() && year === asDate(today).getUTCFullYear() ? " today" : ""),
       onClick: () => { month = m; choosingMonth = false; draw(); },
     }, label(dayNumber(year, m, 1), { month: "short" }))));
   }
@@ -53,11 +54,18 @@ export function openCalendar({ selectedOffset, onSelect }) {
   function draw() {
     title.textContent = choosingMonth ? String(year) : label(dayNumber(year, month, 1), { month: "long", year: "numeric" });
     title.setAttribute("aria-expanded", String(choosingMonth));
-    view.replaceChildren(choosingMonth ? monthGrid() : dayGrid());
+    const grid = choosingMonth ? monthGrid() : dayGrid();
+    if (slide) grid.classList.add("cal-slide-" + slide);
+    slide = "";
+    view.replaceChildren(grid);
+    // One day is reachable with Tab; the arrow keys move from there.
+    const stop = view.querySelector(`[data-day="${selected}"]`) || view.querySelector(`[data-day="${dayNumber(year, month, 1)}"]`);
+    stop?.setAttribute("tabindex", "0");
   }
 
   // Arrow keys move between days, turning the page at the edge of a month.
   const onKey = (e) => {
+    if ((e.key === "PageUp" || e.key === "PageDown") && !choosingMonth) { e.preventDefault(); step(e.key === "PageUp" ? -1 : 1); view.querySelector('[tabindex="0"]')?.focus(); return; }
     const by = KEYS[e.key], from = Number(e.target?.getAttribute?.("data-day"));
     if (!by || !from) return;
     e.preventDefault();
@@ -67,10 +75,13 @@ export function openCalendar({ selectedOffset, onSelect }) {
   };
 
   const toSaturday = (6 - asDate(today).getUTCDay() + 7) % 7 || 7;
-  const shortcut = (name, n) => h("button", { type: "button", className: "cal-chip" + (n === selected ? " selected" : ""), onClick: () => pick(n) }, name);
+  const shortcut = (name, n) => h("button", { type: "button", className: "cal-chip" + (n === selected ? " selected" : ""), onClick: () => pick(n) }, [text("span", {}, name), text("small", {}, label(n, { day: "numeric", month: "short" }))]);
+  // On a Friday, Saturday is already "Tomorrow", so it isn't offered twice.
+  const shortcuts = [["Yesterday", today - 1], ["Today", today], ["Tomorrow", today + 1], ["Saturday", today + toSaturday]].filter(([name, n]) => name !== "Saturday" || n !== today + 1);
 
   const dialog = h("dialog", { className: "cal-sheet", "aria-label": "Choose a match day", onClose: close, onClick: (e) => { if (e.target === dialog) close(); } }, [
     h("div", { className: "cal-body" }, [
+      h("div", { className: "cal-handle", "aria-hidden": "true" }),
       h("div", { className: "cal-hero" }, [
         h("div", {}, [
           text("strong", { className: "cal-hero-date" }, label(selected, { weekday: "long", day: "numeric", month: "long" })),
@@ -78,21 +89,24 @@ export function openCalendar({ selectedOffset, onSelect }) {
         ]),
         h("button", { type: "button", className: "cal-close", "aria-label": "Close", onClick: close }, "\u00d7"),
       ]),
-      h("div", { className: "cal-chips" }, [shortcut("Yesterday", today - 1), shortcut("Today", today), shortcut("Tomorrow", today + 1), shortcut("Saturday", today + toSaturday)]),
-      h("div", { className: "cal-head" }, [title, arrow(-1, "Previous", "\u2039"), arrow(1, "Next", "\u203a")]),
+      h("div", { className: "cal-chips" }, shortcuts.map(([name, n]) => shortcut(name, n))),
+      h("div", { className: "cal-head" }, [title, arrow(-1, "Previous"), arrow(1, "Next")]),
       view,
     ]),
   ]);
   view.addEventListener("keydown", onKey);
-  view.addEventListener("touchstart", (e) => { swipeX = e.touches[0].clientX; }, { passive: true });
-  view.addEventListener("touchend", (e) => {
-    if (swipeX === null) return;
-    const moved = e.changedTouches[0].clientX - swipeX;
-    swipeX = null;
-    if (Math.abs(moved) > 50) step(moved > 0 ? -1 : 1);
+  // Sideways turns the page; a pull down on the top of the sheet closes it.
+  dialog.addEventListener("touchstart", (e) => { swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, inView: view.contains(e.target) }; }, { passive: true });
+  dialog.addEventListener("touchend", (e) => {
+    if (!swipe) return;
+    const dx = e.changedTouches[0].clientX - swipe.x, dy = e.changedTouches[0].clientY - swipe.y, { inView } = swipe;
+    swipe = null;
+    if (inView && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) step(dx > 0 ? -1 : 1);
+    else if (!inView && dy > 70 && dy > Math.abs(dx)) close();
   }, { passive: true });
   draw();
   window.addEventListener("popstate", close);
   document.body.appendChild(dialog);
   dialog.showModal();
+  view.querySelector('[tabindex="0"]')?.focus({ preventScroll: true });
 }

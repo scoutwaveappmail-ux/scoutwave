@@ -25,7 +25,7 @@ export function tableFromResults(matches) {
 }
 
 export async function predictFromBackups({ now, deadline, storedGet, storedPut, match }) {
-  const out = { source: null, fixtures: 0, predicted: 0, shadow: 0, thin: 0, already: 0 };
+  const out = { source: null, fixtures: 0, predicted: 0, shadow: 0, thin: 0, already: 0, daysRead: 0 };
   const list = async (id, date) => {
     try { return (await SECONDARY[id]("fixtures", new URLSearchParams({ date }), { allowEmpty: true }))?.body || null; } catch { return null; }
   };
@@ -45,7 +45,7 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
 
     // Past results. A finished day never changes, so it is saved and bought only once; a few new days per run.
     const results = new Map(); // league id -> matches
-    let buys = Math.max(0, setting("PREDICT_BACKUP_FETCH", 10));
+    let buys = Math.max(0, setting("PREDICT_BACKUP_FETCH", 20));
     for (let i = 1; i <= history && Date.now() < deadline - 8000; i++) {
       const date = day(now - i * DAY), key = `backup-results:${id}:${date}`;
       let found = i > 1 ? await storedGet(key, 90 * 1440) : null;
@@ -58,6 +58,7 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
           .map((fx) => ({ league: fx.league?.id, at: Date.parse(fx.fixture.date), home: { id: fx.teams.home.id, name: fx.teams.home.name }, away: { id: fx.teams.away.id, name: fx.teams.away.name }, h: fx.score.fulltime.home, a: fx.score.fulltime.away }));
         if (i > 1) await storedPut(key, found, 90 * 1440);
       }
+      out.daysRead++;
       for (const m of found) results.set(m.league, [...(results.get(m.league) || []), m]);
     }
 
@@ -88,9 +89,11 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
         });
       }
     }
-    if (rows.length) await sb("/rest/v1/predictions?on_conflict=fixture_id,model", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: rows });
-    out.predicted = rows.filter((r) => r.model === MODEL_VERSION).length;
-    out.shadow = rows.length - out.predicted;
+    try {
+      if (rows.length) await sb("/rest/v1/predictions?on_conflict=fixture_id,model", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: rows });
+      out.predicted = rows.filter((r) => r.model === MODEL_VERSION).length;
+      out.shadow = rows.length - out.predicted;
+    } catch (e) { out.writeError = String(e?.message || e).slice(0, 160); }
     break;
   }
   return out;

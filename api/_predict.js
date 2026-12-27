@@ -305,10 +305,29 @@ export async function runPredict({ now = Date.now() } = {}) {
   let main = null, failure = null;
   try { main = await predictFromApiFootball({ now }); }
   catch (e) { if (e?.status !== 503) throw e; failure = e; } // no API-Football key
-  if (main?.fixtures) return main;
+  if (main?.fixtures) return explainNothing(main);
   const backup = await predictFromBackups({ now, deadline, storedGet, storedPut, match: matchBackup });
-  if (!backup.source) { if (failure) throw failure; return main; }
-  return { ...(main || { job: "predict", model: MODEL_VERSION }), skipped: undefined, fixtures: backup.fixtures, predicted: backup.predicted, shadow: backup.shadow, backup };
+  if (!backup.source) { if (failure) throw failure; return explainNothing(main); }
+  return explainNothing({ ...(main || { job: "predict", model: MODEL_VERSION }), skipped: undefined, fixtures: backup.fixtures, predicted: backup.predicted, shadow: backup.shadow, backup });
+}
+
+// A run that records nothing always says why, in the dashboard's words.
+export function explainNothing(s) {
+  if (!s || s.predicted || s.skipped) return s;
+  const n = (count, one, many = one + "es") => `${count} ${count === 1 ? one : many}`;
+  const b = s.backup, why = [];
+  const already = b ? b.already : s.already, writeError = b ? b.writeError : s.writeError;
+  if (!s.fixtures) why.push("no upcoming matches were listed");
+  if (already) why.push(`${n(already, "match")} already recorded`);
+  if (writeError) why.push(`saving to the database failed (${writeError})`);
+  if (b?.thin) why.push(`${n(b.thin, "match")} had too few recent results (${n(b.daysRead, "past day", "past days")} read so far; run it again to read more)`);
+  if (!b && s.noTable) why.push(`${n(s.noTable, "match")} had no usable team figures`);
+  if (!b && s.leaguesSkipped) why.push(`${n(s.leaguesSkipped, "competition", "competitions")} could not be read`);
+  const api = !b && Object.values(s.apiErrors || {})[0];
+  if (api) why.push(`API-Football said: ${api.message}`);
+  s.why = why.join("; ") || (s.uncovered ? `${n(s.uncovered, "match")} left for the next run (request or time limit)` : "no match could be predicted");
+  s.failed = !(already && already >= s.fixtures);
+  return s;
 }
 
 async function predictFromApiFootball({ now }) {
@@ -442,7 +461,7 @@ async function predictFromApiFootball({ now }) {
       const primaryRows = rows.filter((r) => r.model === MODEL_VERSION).length;
       summary.predicted += primaryRows; summary.shadow += rows.length - primaryRows;
       return true;
-    } catch { summary.writeErrors++; summary.uncovered += covers; return false; }
+    } catch (e) { summary.writeErrors++; summary.writeError = String(e?.message || e).slice(0, 160); summary.uncovered += covers; return false; }
   };
 
   // Mode 1, one request per competition: the league table covers every match of that league.

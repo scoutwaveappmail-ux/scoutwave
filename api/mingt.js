@@ -1,5 +1,6 @@
 // Admin API for the dashboard at /mingt-t. One endpoint, POST only, JSON in and
 // out: { action, ...params }. Everything except "login" needs a valid token.
+import { listSources, addSource, removeSource, collectSource } from "./_sources.js";
 import { readQuotas, noteQuota } from "./_quota.js";
 import crypto from "node:crypto";
 import { allowedAdminEmails, adminEmails,
@@ -350,6 +351,10 @@ const ACTIONS = {
   errors_overview: async () => errorsOverview(),
   predictions_overview: async () => adminReport(),
   predictions_list: async (body) => listPredictions(body),
+  sources_list: async () => listSources(),
+  sources_add: async (body, ctx) => { const out = await addSource(body.url); await audit(ctx.actor, "sources.add", out, ctx.ip); return out; },
+  sources_remove: async (body, ctx) => { const out = await removeSource(body.id); await audit(ctx.actor, "sources.remove", { id: body.id }, ctx.ip); return out; },
+  sources_collect: async (body, ctx) => { const out = await collectSource(body.id); await audit(ctx.actor, "sources.collect", { id: body.id, ...out }, ctx.ip); return out; },
   predictions_run: async (body, ctx) => {
     if (!["predict", "grade"].includes(body.task)) throw new HttpError(400, "Unknown job.");
     const result = body.task === "predict" ? await runPredict() : await runGrade();

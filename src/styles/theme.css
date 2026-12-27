@@ -125,14 +125,14 @@ body{
   -webkit-tap-highlight-color:transparent;overscroll-behavior-y:none;
 }
 button,input,select,textarea{font:inherit;color:inherit}
-button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button{border:0;background:none;padding:0;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 /* Installed/standalone (PWA) mode only: a regular browser tab keeps normal
    text selection and the long-press callout menu, since both are useful there
    (copying text, "Open in new tab" on a link). See src/pwaMode.js, which sets
    this attribute and only in standalone mode. */
 html[data-pwa="true"] body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html[data-pwa="true"] input,html[data-pwa="true"] textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
-a{color:inherit;text-decoration:none;cursor:pointer}
+a{color:inherit;text-decoration:none;}
 h1,h2,h3,p{margin:0}
 svg{flex-shrink:0}
 #root{min-height:100vh}
@@ -232,7 +232,7 @@ body{font-variant-numeric:tabular-nums}
   border-bottom:.5px solid var(--separator);
 }
 .back-button{justify-self:start;display:inline-flex;align-items:center;gap:0;height:44px;padding:0 10px 0 2px;color:var(--accent-text);font-size:17px;letter-spacing:-.01em}
-.back-button svg{width:28px;height:28px;stroke-width:2.2;margin-right:-2px}
+.back-button svg{width:28px;height:28px;stroke-width:1.7;margin-right:-2px}
 .page-header-title{max-width:min(54vw,calc(var(--app-w,480px) * .54));font-size:17px;font-weight:600;letter-spacing:-.01em;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .page-header>:last-child:not(.page-header-title):not(.back-button){justify-self:end}
 .match-star{width:44px;height:44px;display:grid;place-items:center;color:var(--accent);background:none;border-radius:0}
@@ -247,9 +247,9 @@ body{font-variant-numeric:tabular-nums}
   border-top:.5px solid var(--separator);
 }
 .bottom-nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--nav-inactive);font-size:10px;font-weight:500;letter-spacing:.01em}
-.bottom-nav-item svg{width:25px;height:25px;stroke-width:1.8;transition:transform .2s var(--ease)}
+.bottom-nav-item svg{width:25px;height:25px;stroke-width:1.4;transition:transform .2s var(--ease)}
 .bottom-nav-item.active{color:var(--accent-text)}
-.bottom-nav-item.active svg{stroke-width:2.2;transform:scale(1.06)}
+.bottom-nav-item.active svg{stroke-width:1.8;transform:scale(1.06)}
 .bottom-nav-item:active{opacity:.5}
 
 /* ---------------------------------------------------- Large-title headers */
@@ -345,7 +345,7 @@ button.profile-row:active,.selection-row:active,.contact-row:active,.premium-row
 .coins-row .premium-icon{background:linear-gradient(180deg,#ffd60a,#f5a300)}
 .profile-row-label{flex:1;min-width:0;font-size:17px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .profile-trailing{color:var(--text-muted);font-size:17px}
-.profile-chevron{color:#c4c4c7;width:16px;height:16px;stroke-width:2.6}
+.profile-chevron{color:#c4c4c7;width:16px;height:16px;stroke-width:1.8}
 .profile-login{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 32px);min-height:52px;margin:24px 16px 8px;border-radius:var(--radius-md);background:var(--surface);color:var(--accent-text);font-size:17px;font-weight:600;box-shadow:var(--shadow-xs)}
 .profile-login svg{width:18px;height:18px}
 .profile-login.signout{color:var(--danger)}
@@ -388,7 +388,7 @@ button.profile-row:active,.selection-row:active,.contact-row:active,.premium-row
 .contact-copy strong{font-size:16px;font-weight:500;overflow:hidden;text-overflow:ellipsis}
 .faq-item{position:relative;padding:0 16px}
 .faq-item+.faq-item{border-top:.5px solid var(--separator)}
-.faq-item summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:10px 0;font-size:16px;font-weight:500;list-style:none;cursor:pointer}
+.faq-item summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:10px 0;font-size:16px;font-weight:500;list-style:none;}
 .faq-item summary::-webkit-details-marker{display:none}
 .faq-item summary svg{width:18px;height:18px;color:var(--text-faint);transition:transform .25s var(--ease)}
 .faq-item[open] summary svg{transform:rotate(180deg)}
@@ -417,7 +417,7 @@ select{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/s
 .avatar-option.selected .avatar-image{border-color:var(--accent)}
 .avatar-label{font-size:13px;color:var(--text-muted)}
 .avatar-check{position:absolute;top:0;right:12px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:var(--accent);color:var(--on-accent,#fff)}
-.avatar-check svg{width:13px;height:13px;stroke-width:3.2}
+.avatar-check svg{width:13px;height:13px;stroke-width:2.4}
 
 /* ------------------------------------------- Search field + leagues list */
 .search-shell{position:relative;margin:4px 16px 8px}
@@ -461,7 +461,7 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;height:
 .league-row-copy{flex:1;min-width:0;display:grid;gap:1px}
 .league-row-copy strong{font-size:17px;font-weight:500;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .league-row-copy small{font-size:13px;color:var(--text-muted)}
-.league-row>svg{width:16px;height:16px;color:#c4c4c7;stroke-width:2.6}
+.league-row>svg{width:16px;height:16px;color:#c4c4c7;stroke-width:1.8}
 .league-section-kicker{padding-top:16px}
 /* Full league list: country groups, rounded lists, filter and count */
 .league-list{margin:0 16px}
@@ -703,7 +703,7 @@ button.info-card{width:calc(100% - 32px);text-align:left}
 .benefit-list{margin-top:10px}
 .benefit-row strong{flex:1;font-size:17px;font-weight:500}
 .benefit-number{width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;border-radius:8px;background:var(--accent-soft);color:var(--accent-text);font-size:12px;font-weight:700}
-.benefit-row svg{color:var(--green);width:20px;height:20px;stroke-width:3}
+.benefit-row svg{color:var(--green);width:20px;height:20px;stroke-width:2}
 .plan-period{margin:16px 16px 0}
 .plan-list{display:grid;gap:10px;margin:12px 16px 16px}
 .plan-card.plan-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:72px}
@@ -805,7 +805,7 @@ button.info-card{width:calc(100% - 32px);text-align:left}
 
 .auth-sent{display:grid;justify-items:center;text-align:center;gap:0;padding-top:48px}
 .auth-sent-icon{width:88px;height:88px;display:grid;place-items:center;margin-bottom:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);animation:pop .5s var(--ease) both}
-.auth-sent-icon svg{width:40px;height:40px;stroke-width:1.8}
+.auth-sent-icon svg{width:40px;height:40px;stroke-width:1.3}
 @keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
 .auth-sent .auth-subtitle{margin-bottom:26px}
 .auth-sent .auth-subtitle strong{display:block;margin:2px 0;color:var(--text);font-weight:600;overflow-wrap:anywhere}
@@ -916,7 +916,7 @@ html.sheet-open,html.sheet-open body{overflow:hidden}
 .form-row input::placeholder{color:var(--text-faint)}
 .form-row.is-readonly{cursor:default}
 .form-row.is-readonly input{color:var(--text-muted)}
-.form-row select{cursor:pointer;padding-right:22px}
+.form-row select{padding-right:22px}
 .form-row-chevron{position:absolute;right:14px;width:18px;height:18px;color:var(--text-faint);pointer-events:none}
 .form-row-block{padding:0;align-items:stretch}
 .form-row-block textarea{width:100%;min-height:132px;padding:13px 16px;font-size:17px;line-height:1.4;color:var(--text);background:transparent;border:0;outline:0;resize:none;letter-spacing:-.01em}
@@ -1447,7 +1447,7 @@ html[data-fx="bubbles"] .bottom-nav::before,[data-fx-scope="bubbles"] .fx-previe
 .fx-action{flex:0 0 auto;width:auto;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;font-size:15px;white-space:nowrap}
 .fx-action svg{width:16px;height:16px}
 .fx-status{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;color:var(--success);font-size:15px;font-weight:600}
-.fx-status svg{width:18px;height:18px;stroke-width:3}
+.fx-status svg{width:18px;height:18px;stroke-width:2}
 
 /* Verified badge + premium perks + live score pop */
 .profile-name{display:flex;align-items:center;gap:6px;min-width:0}
@@ -1500,14 +1500,14 @@ html[data-fx="bubbles"] .bottom-nav::before,[data-fx-scope="bubbles"] .fx-previe
 .search-error p{margin:0}
 
 /* Substitution popup on the pitch */
-.pitch-badge.off.tappable{cursor:pointer}
+.pitch-badge.off.tappable{}
 .pitch-badge.off.tappable::after{content:"";position:absolute;inset:-10px}
 .sub-pop{position:absolute;z-index:9;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:12px;background:rgba(20,20,22,.95);color:#fff;font-size:12px;line-height:1.2;white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,.35);transform:translate(-50%,calc(-100% - 30px));animation:sub-pop-in .18s ease-out}
 .sub-pop[hidden]{display:none}
 .sub-pop::after{content:"";position:absolute;left:calc(50% + var(--pointer,0px));bottom:-5px;width:10px;height:10px;margin-left:-5px;background:inherit;transform:rotate(45deg);border-radius:2px}
 .sub-pop.below{transform:translate(-50%,30px)}
 .sub-pop.below::after{bottom:auto;top:-5px}
-.sub-pop.linked{cursor:pointer}
+.sub-pop.linked{}
 .sub-pop strong{font-weight:700;overflow:hidden;text-overflow:ellipsis;max-width:130px}
 .sub-pop-minute{padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.16);font-size:11px}
 @keyframes sub-pop-in{from{opacity:0;scale:.9}to{opacity:1;scale:1}}
@@ -1526,8 +1526,8 @@ html[data-fx="bubbles"] .bottom-nav::before,[data-fx-scope="bubbles"] .fx-previe
 .club-chip-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .club-chip svg{width:16px;height:16px;color:var(--accent-text);flex:0 0 16px}
 .club-swatch{flex:0 0 24px;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(128,128,128,.35)}
-.club-color-input{width:34px;height:34px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
-.club-custom-row{cursor:pointer}
+.club-color-input{width:34px;height:34px;padding:0;border:0;border-radius:50%;background:none;}
+.club-custom-row{}
 
 /* ============================================= Support + feedback forms */
 .support-trap{position:absolute;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none}
@@ -1551,7 +1551,7 @@ html[data-fx="bubbles"] .bottom-nav::before,[data-fx-scope="bubbles"] .fx-previe
 .tag-chip.active{background:var(--text);color:var(--bg)}
 .tag-chip:active{opacity:.7}
 .news-article-tags{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 2px}
-.news-article-tag{padding:2px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent-text);font-size:12px;font-weight:600;cursor:pointer}
+.news-article-tag{padding:2px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent-text);font-size:12px;font-weight:600;}
 .news-featured .news-article-tag{background:rgba(255,255,255,.22);color:#fff}
 .news-featured-title{margin:0;font-size:26px;line-height:1.15;letter-spacing:-.02em}
 
@@ -2126,7 +2126,7 @@ img{image-rendering:auto}
 .club-card-name{display:flex;align-items:center;min-height:2.4em;font-size:15px;font-weight:600;line-height:1.2;letter-spacing:-.01em;color:var(--text)}
 .club-card-motto{margin-top:-4px;font-size:12px;line-height:1.3;color:var(--text-muted);text-wrap:balance}
 .club-card-check{position:absolute;top:10px;right:10px;width:24px;height:24px;display:grid;place-items:center;border-radius:50%;background:var(--club-1,var(--accent));color:var(--on-accent);opacity:0;transform:scale(.6);transition:opacity .15s,transform .2s var(--ease)}
-.club-card-check svg{width:15px;height:15px;stroke-width:3}
+.club-card-check svg{width:15px;height:15px;stroke-width:2.2}
 .club-card.selected .club-card-check{opacity:1;transform:none}
 .club-grid-wrap{margin:0 16px 12px}
 
@@ -2406,7 +2406,7 @@ img.img-failed.venue-image,img.img-failed.stadium-image,img.img-failed.article-h
 .slip-count{min-height:44px;border-radius:12px;background:var(--fill);font-size:17px;font-weight:600;color:var(--text-dim)}
 .slip-count[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);box-shadow:0 6px 14px var(--accent-glow)}
 .slip-risk button{min-height:40px;font-size:15px}
-.slip-today{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--fill);cursor:pointer}
+.slip-today{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--fill);}
 .slip-today-copy{display:grid;flex:1;min-width:0}
 .slip-today-copy small{color:var(--text-muted);font-size:13px}
 .slip-switch-input{-webkit-appearance:none;appearance:none;position:relative;flex:0 0 51px;width:51px;height:31px;border-radius:999px;background:var(--separator,#c7c7cc);transition:background .2s}
@@ -2424,7 +2424,7 @@ img.img-failed.venue-image,img.img-failed.stadium-image,img.img-failed.article-h
 .slip-odds-value{padding:6px 18px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text);font-size:22px;font-weight:700}
 /* VIP: a solid header, so form text never shows through the title */
 html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
-.slip-range{--pos:0;-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
+.slip-range{--pos:0;-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;padding:0;border:0;background:transparent;}
 .slip-range::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:linear-gradient(90deg,var(--accent) calc(14px + (100% - 28px) * var(--pos)),var(--border) 0)}
 .slip-range::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.35)}
 .slip-range::-moz-range-track{height:6px;border-radius:999px;background:var(--border)}
@@ -2500,7 +2500,7 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .slip-link{justify-self:start;min-height:44px;color:var(--accent-text);font-size:15px;font-weight:600}
 .slip-link[hidden],.slip-group[hidden]{display:none}
 .slip-advanced{border-block:1px solid var(--border-soft)}
-.slip-advanced>summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0;font-size:16px;font-weight:600;cursor:pointer;list-style:none}
+.slip-advanced>summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0;font-size:16px;font-weight:600;list-style:none}
 .slip-advanced>summary::-webkit-details-marker{display:none}
 .slip-advanced>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--text-muted);border-bottom:2px solid var(--text-muted);transform:rotate(45deg);transition:transform .2s}
 .slip-advanced[open]>summary::after{transform:rotate(-135deg)}
@@ -2636,6 +2636,46 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .cal-months{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-top:8px}
 .cal-month{height:64px;border-radius:14px;background:var(--surface);color:var(--text);font-size:15px}
 
+/* Calendar polish */
+.cal-sheet[open]{animation:cal-up .26s cubic-bezier(.2,.8,.2,1)}
+.cal-body{padding-top:8px;overflow:hidden}
+.cal-handle{width:38px;height:4px;margin:0 auto 12px;border-radius:2px;background:var(--text-muted);opacity:.35}
+.cal-chip{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:52px;line-height:1.25}
+.cal-chip small{font-size:11px;font-weight:500;opacity:.7}
+.cal-arrow{display:grid;place-items:center}
+.cal-arrow span{width:9px;height:9px;border-top:2px solid;border-right:2px solid}
+.cal-arrow.prev span{transform:translateX(2px) rotate(-135deg)}
+.cal-arrow.next span{transform:translateX(-2px) rotate(45deg)}
+.cal-title[aria-expanded="true"]::after{transform:translateY(1px) rotate(225deg)}
+.cal-day,.cal-month,.cal-chip,.cal-arrow,.cal-close{transition:transform .12s,background-color .15s}
+.cal-day:active,.cal-month:active,.cal-chip:active,.cal-arrow:active,.cal-close:active{transform:scale(.93)}
+.cal-day:focus-visible,.cal-month:focus-visible,.cal-chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cal-day.today:not(.selected),.cal-month.today:not(.selected){box-shadow:inset 0 0 0 1.5px var(--accent)}
+.cal-slide-next{animation:cal-next .2s ease-out}
+.cal-slide-prev{animation:cal-prev .2s ease-out}
+@keyframes cal-up{from{transform:translateY(100%)}}
+@keyframes cal-next{from{opacity:0;transform:translateX(24px)}}
+@keyframes cal-prev{from{opacity:0;transform:translateX(-24px)}}
+@media (prefers-reduced-motion:reduce){.cal-sheet[open],.cal-slide-next,.cal-slide-prev{animation:none}}
+
+/* Small and short screens */
+@media (max-width:380px){
+  .pred-strip{gap:4px}
+  .ps-chip{gap:3px;padding:3px 7px}
+  .cal-body{padding-left:10px;padding-right:10px}
+  .cal-chips{gap:6px}
+  .cal-chip{padding:0 8px}
+  .cal-hero-date{font-size:20px}
+}
+@media (max-height:520px){
+  .cal-hero-when,.cal-handle{display:none}
+  .cal-hero-date{font-size:18px}
+  .cal-chip{min-height:40px}
+  .cal-chip small{display:none}
+  .cal-view{min-height:0}
+  .cal-day{height:34px}
+}
+
 /* =====================================================================================================================
    Responsive layout
    Phones (under 700px) are unchanged. The app column is sized by --app-w, which every centred, fixed element reads.
@@ -2731,4 +2771,11 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 /* Hover is meaningless on touch: make sure the desktop-only rules above never leave a stuck highlight there. */
 @media (hover:none){
   .ios-match-main:hover,.league-row:hover{background:transparent}
+}
+
+/* The calendar is a centred card on tablets and desktops, not a bottom sheet. */
+@media (min-width:700px){
+  .cal-sheet{max-width:420px;margin:auto;border-radius:24px}
+  .cal-handle{display:none}
+  .cal-body{padding-top:18px}
 }

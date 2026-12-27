@@ -8,3 +8,9 @@ assert.equal(t[1].form, "L");
 const marks = marksFor({ pick: "home", likelyScore: { home: 2, away: 1 }, over25: 40, btts: 60, safe: { market: "over15" } }, 2, 1);
 assert.deepEqual(marks.map((m) => m.hit), [true, true, false, true, true]);
 console.log("ok  backup table and hit/miss marks");
+
+const { explainNothing } = await import("../api/_predict.js");
+assert.match(explainNothing({ predicted: 0, fixtures: 3, already: 3 }).why, /already recorded/);
+assert.equal(explainNothing({ predicted: 0, fixtures: 3, already: 3 }).failed, false);
+assert.match(explainNothing({ predicted: 0, fixtures: 2, backup: { thin: 2, daysRead: 1, already: 0 } }).why, /too few recent results/);
+console.log("ok  a run that records nothing says why");

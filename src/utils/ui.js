@@ -140,6 +140,6 @@ export function pills(options, onChange, initial = options[0]?.id) {
 export function VerifiedBadge({ size = 18 } = {}) {
   return h("svg", { className: "verified-badge", viewBox: "0 0 24 24", width: String(size), height: String(size), role: "img", "aria-label": "Verified", fill: "#1d9bf0" }, [
     h("path", { d: "M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.78 4.78 4 4 0 0 1-6.74 0 4 4 0 0 1-4.78-4.78 4 4 0 0 1 0-6.75Z" }),
-    h("path", { d: "m9 12 2 2 4-4", fill: "none", stroke: "#fff", "stroke-width": "2.4", "stroke-linecap": "round", "stroke-linejoin": "round" }),
+    h("path", { d: "m9 12 2 2 4-4", fill: "none", stroke: "#fff", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" }),
   ]);
 }
