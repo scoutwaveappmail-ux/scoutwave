@@ -2591,6 +2591,23 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 }
 @media print{.ad-slot,.ad-rail{display:none}}
 
+/* Match header and news photo fixes */
+.ios-match-row .team-name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2}
+.match-team-cell>.match-club-star{top:-8px;bottom:auto;transform:none}
+.news-screen .news-featured.has-image::after{background:linear-gradient(180deg,rgba(0,0,0,.3),rgba(0,0,0,.65) 40%,rgba(0,0,0,.9))}
+.news-screen .news-featured.has-image .news-featured-title{font-size:22px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.match-scorers-col .scorer-name{font-size:inherit;letter-spacing:0}
+.match-scorers-col.away{text-align:left}
+.match-scorers-col:not(.away){text-align:right}
+/* A long headline was cut off the top of a photo lead on narrow phones: let the card grow with its text */
+.news-screen .news-featured.has-image{aspect-ratio:auto;min-height:clamp(230px,70vw,340px);max-height:none}
+
+/* Calendar under the week strip */
+.date-picker-row{grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:8px 6px 0;font-size:13px;color:var(--text-muted)}
+.date-picker{width:auto;min-height:36px;font:inherit;color:var(--text);background:var(--surface);border:0;border-radius:10px;padding:6px 10px;color-scheme:light dark}
+:root[data-theme="dark"] .date-picker{color-scheme:dark}
+:root[data-theme="light"] .date-picker{color-scheme:light}
+
 /* =====================================================================================================================
    Responsive layout
    Phones (under 700px) are unchanged. The app column is sized by --app-w, which every centred, fixed element reads.

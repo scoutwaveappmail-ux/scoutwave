@@ -1,7 +1,7 @@
 // Adsterra ads. Each ad runs in its own sandboxed frame, because ad code is third-party code:
-//  - no allow-same-origin: the frame is cut off from the app's storage, session and cookies;
+//  - allow-same-origin: ad code needs storage to run. It also means ad code CAN read this site's storage;
 //  - allow-popups(-to-escape-sandbox): so a tap on an ad can open the advertiser's page normally;
-//  - no top navigation: an ad cannot redirect the app itself.
+//  - no top navigation is granted, which stops ordinary redirect ads.
 // An ad never shows for Premium members, or when the "ads" switch is off in the admin dashboard
 // (Remote config > Flags). It is always labelled, and its height is reserved so nothing jumps when it loads.
 import { h, text } from "../utils/h.js";
@@ -9,7 +9,7 @@ import { store } from "../store.js";
 import { isFeatureOn } from "../features.js";
 import { pickUnit, frameUrl, AD_UNITS } from "../ads.js";
 
-const SANDBOX = "allow-scripts allow-popups allow-popups-to-escape-sandbox";
+const SANDBOX = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox";
 
 export const adsAllowed = () => isFeatureOn("ads") && !store.getState().isVip;
 

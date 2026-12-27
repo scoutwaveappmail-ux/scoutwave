@@ -4,7 +4,7 @@ import { setStarState } from "../utils/ui.js";
 
 function teamRow(team, goal, dim) {
   return h("div", { className: "ios-team-row" }, [
-    team?.logo ? h("img", { className: "ios-team-logo", src: team.logo, alt: "", loading: "lazy", width: "18", height: "18" }) : h("span", { className: "ios-team-logo" }),
+    team?.logo ? h("img", { className: "ios-team-logo", src: team.logo, alt: "", loading: "lazy", decoding: "async", width: "18", height: "18" }) : h("span", { className: "ios-team-logo" }),
     text("span", { className: "team-name" }, team?.name || "TBD"),
     text("b", { className: "mono ios-score" + (dim ? " muted-score" : "") }, goal ?? "\u2013"),
   ]);

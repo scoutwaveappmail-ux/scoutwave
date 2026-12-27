@@ -1,3 +1,14 @@
+# Changes: calendar
+- Games has a calendar to open any date. VIP lists only current picks. The quota status check retries once.
+
+# Changes: simple ad loading
+- Ads load from this site (no extra domain). The ad frame now has same-origin access, so ad code can read this site's storage.
+
+# Changes: match page and news fixes
+- Goal scorers on the match page use the right size and line up either side of the ball.
+- Long team names wrap on match cards, and the follow stars no longer crowd the crests.
+- Photo lead stories grow with long headlines instead of cutting them off.
+
 # Changes: admin sign-in flash
 - The admin page shows a loading screen while it signs you in; the sign-in card appears only if that fails.
 - VIP predictions that fail to load have a Try again button.

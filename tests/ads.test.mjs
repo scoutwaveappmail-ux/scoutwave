@@ -35,11 +35,11 @@ await test("the ad frame accepts exactly the app's units, at the same sizes", ()
   assert.ok(src.includes("https://czernik.org/22/"), "the script comes from Adsterra's host only");
   assert.ok(!/innerHTML|document\.write|eval\(/.test(src));
 });
-await test("the ad component sandboxes every frame: no same-origin, no top navigation", () => {
+await test("the ad component sandboxes every frame: no top navigation", () => {
   const src = read("src/components/AdSlot.js");
   const sandbox = src.match(/const SANDBOX = "([^"]+)"/)[1].split(" ");
-  assert.deepEqual(sandbox.sort(), ["allow-popups", "allow-popups-to-escape-sandbox", "allow-scripts"]);
-  assert.ok(!/allow-same-origin|allow-top-navigation/.test(src.replace(/\/\/.*$/gm, "")));
+  assert.deepEqual(sandbox.sort(), ["allow-popups", "allow-popups-to-escape-sandbox", "allow-same-origin", "allow-scripts"]);
+  assert.ok(!/allow-top-navigation/.test(src));
 });
 await test("only the ad frame is allowed to run third-party script; the app's own policy stays strict", () => {
   const vercel = JSON.parse(read("vercel.json"));
