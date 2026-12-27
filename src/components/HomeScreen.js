@@ -114,6 +114,14 @@ export function HomeScreen(props) {
     }
     const mine = ++drawn; // a newer draw (live refresh, day change, filter) makes any unfinished older one stop
     const draw = (list, rankOf) => appendInPieces(content, groupByLeague(list, rankOf), (group) => leagueSection(group, props), { first: 10, isStale: () => mine !== drawn });
+    // One banner after the third competition. The ad code loads on demand, so it never delays the scores.
+    if (content.children.length >= 3) {
+      import("./AdSlot.js").then((m) => {
+        const ad = mine === drawn && content.isConnected ? m.adSlot("banner") : null;
+        const third = content.children[2];
+        if (ad && third?.classList.contains("ios-league-section")) third.after(ad);
+      }).catch(() => {});
+    }
     if (matchFilter !== "predicted") return void draw(rows);
     content.setAttribute("aria-busy", "true");
     content.append(SkeletonMatchList({ leagues: 2, rows: 3 }));

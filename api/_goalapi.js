@@ -10,6 +10,7 @@
 //   GOAL_API_BASE   override for testing; default https://api.goal-api.com/v1
 // Contract (docs): Authorization: Bearer <key>; { success, data, pagination } envelope; X-RateLimit-* headers; 429 with
 // Retry-After; data pages of up to 100 rows (limit / offset).
+import { noteQuota, takeQuota } from "./_quota.js";
 import { env } from "./_admin.js";
 import { recordUsage } from "./_usage.js";
 import { recordServiceError } from "./_errors.js";
@@ -32,6 +33,7 @@ export async function goalGet(path, params = {}, timeoutMs = BUDGET_MS()) {
   const key = String(env("GOAL_API_KEY") || "").trim();
   const url = new URL(BASE() + path);
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
+  if (!(await takeQuota("goal", 5))) return { ok: false, status: 429, kind: "rate", text: "Skipped: almost no GOAL API requests left" };
   let res;
   try {
     res = await fetch(url, { headers: { Authorization: "Bearer " + key, Accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) });
@@ -39,6 +41,7 @@ export async function goalGet(path, params = {}, timeoutMs = BUDGET_MS()) {
     return { ok: false, status: 0, kind: "network", text: String(error?.message || error) };
   }
   const body = await res.json().catch(() => null);
+  await noteQuota("goal", res.headers?.get?.("x-ratelimit-remaining"), res.headers?.get?.("x-ratelimit-limit"), res.headers?.get?.("x-ratelimit-reset"));
   const header = (n) => { const v = res.headers?.get?.(n); return v == null || v === "" ? null : Number(v); };
   const remaining = header("x-ratelimit-remaining"), reset = header("x-ratelimit-reset");
   // Stop BEFORE the allowance is used up, as with API-Football: asking after it is what gets accounts blocked.

@@ -50,7 +50,7 @@ export async function footballStatus() {
 // and footballFresh stops at the floor, so the day's limit is never reached by these jobs.
 export async function makeBudget({ job = "predict" } = {}) {
   let left = null, limit = 0, plan = "";
-  try { const status = await footballStatus(); limit = status.limit; left = Math.max(0, status.limit - status.used); plan = status.plan; }
+  try { const status = await footballStatus(); limit = status.limit; const n = status.limit - status.used; left = Number.isFinite(n) ? Math.max(0, n) : null; plan = status.plan; }
   catch (e) { if (e?.status === 503) throw e; /* no key: nothing can work; any other failure: carry on below */ }
   const ceiling = Math.max(0, Math.floor(num("PREDICT_MAX_CALLS", 300)));
   const reserve = Math.max(0, Math.floor(num("PREDICT_RESERVE", 1)));
@@ -59,8 +59,8 @@ export async function makeBudget({ job = "predict" } = {}) {
   const maxShare = Math.max(0, Math.min(1, job === "grade" ? num("GRADE_MAX_SHARE", 0.15) : num("PREDICT_MAX_SHARE", 0.4)));
   const keep = limit > 0 ? Math.ceil(limit * keepShare) : 0;
   const floor = keep + reserve; // requests that must still be left when the job stops
-  // If the quota counter can't be read, assume little rather than nothing (the API refuses politely when it is really out).
-  const calls = left === null ? Math.min(ceiling, 20) : Math.max(0, Math.min(ceiling, Math.floor((left - floor) * share), Math.floor(limit * maxShare)));
+  // Never spend what can't be counted: if the remaining figure can't be read, only saved data is used.
+  const calls = left === null ? 0 : Math.max(0, Math.min(ceiling, Math.floor((left - floor) * share), Math.floor(limit * maxShare)));
   return { calls, spent: 0, quotaLeft: left, dayLeft: left, dailyLimit: limit || null, keptFree: keep, floor: left === null ? null : floor, reserve, plan };
 }
 
@@ -117,11 +117,14 @@ export async function football(budget, endpoint, params, source = "cron", opts =
 export { classifyError };
 
 async function footballFresh(budget, endpoint, params, source) {
+  if (!(await apiFootballOn())) { budget.lastError = { endpoint, kind: "other", text: "API-Football is switched off in the admin dashboard" }; return null; }
   if (budget.spent >= budget.calls) return null; // out of budget: caller carries on with what it has
   // Visitors share the day's quota: if what is left has fallen to the floor, stop buying (free, no request needed).
   if (budget.floor != null && budget.dayLeft != null && budget.dayLeft <= budget.floor) { budget.stoppedForQuota = true; budget.lastError = { endpoint, kind: "quota", text: "kept free for the app" }; return null; }
-  if (!(await apiFootballOn())) { budget.lastError = { endpoint, kind: "other", text: "API-Football is switched off in the admin dashboard" }; return null; }
   budget.spent++;
+  // Counted before asking, so calls running side by side cannot overshoot what is left.
+  const expected = budget.dayLeft == null ? null : Math.max(0, budget.dayLeft - 1);
+  budget.dayLeft = expected;
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null)).toString();
   const note = (kind, text) => {
     budget.lastError = { endpoint, kind, text };
@@ -140,7 +143,7 @@ async function footballFresh(budget, endpoint, params, source) {
   // The per-minute allowance, when the service reports it: lets a caller slow down before being refused.
   budget.minuteLeft = headerNum(res, "x-ratelimit-remaining");
   const dayLeft = headerNum(res, "x-ratelimit-requests-remaining"); // the whole day's remaining requests, visitors included
-  if (dayLeft !== null) budget.dayLeft = dayLeft; else if (budget.dayLeft != null) budget.dayLeft = Math.max(0, budget.dayLeft - 1);
+  if (dayLeft !== null) budget.dayLeft = expected == null ? dayLeft : Math.min(dayLeft, budget.dayLeft);
   if (failed) { const why = classifyError(data?.errors, res.status); note(why.kind, why.text); } else budget.lastError = null;
   await recordUsage(source, endpoint, 1, failed ? 1 : 0);
   return failed ? null : data;
@@ -327,7 +330,7 @@ export async function runPredict({ now = Date.now() } = {}) {
     if (Object.keys(log).length) summary.apiErrors = Object.fromEntries(Object.entries(log).map(([k, v]) => [k, { count: v.count, kind: v.kind, message: v.message }]));
     if (!summary.predicted && !summary.shadow) {
       const first = Object.entries(log).sort((a, b) => b[1].count - a[1].count)[0];
-      if (budget.calls === 0) summary.skipped = `no football API requests to spare today (${budget.keptFree + budget.reserve} are kept free for the app); only saved data could be used`;
+      if (budget.calls === 0) summary.skipped = budget.quotaLeft === null ? "the remaining football API requests could not be read, so only saved data could be used" : `no football API requests to spare today (${budget.keptFree + budget.reserve} are kept free for the app); only saved data could be used`;
       else if (first) summary.skipped = `the football data service refused ${first[1].count} "${first[0]}" request${first[1].count === 1 ? "" : "s"}: ${first[1].message}`;
     }
     return summary;

@@ -1,0 +1,26 @@
+// Runs inside the sandboxed ad frame (/ads/frame.html), never in the app itself.
+// Adsterra's tags are written for an inline <script> that sets window.atOptions and then loads
+// https://czernik.org/22/<key>. That is the same thing done here, with the key taken from ?k= and
+// checked against the units below, so the frame cannot be pointed at anything else.
+// Keep this list in step with src/ads.js (tests/ads.test.mjs checks that they match).
+(function () {
+  var UNITS = {
+    "fe6a843a62111ad4fc7829c5589cffd1": [320, 50],
+    "12408bf6d2be80a6abc1d7bc687bc1eb": [468, 60],
+    "e8f045f3e9b1cc2f921cbc805683b334": [728, 90],
+    "f4094d4ac31a22ab3b7a8de2b50fd359": [300, 250],
+    "ae2a12eea7f080f1540d7256caf95e84": [160, 300],
+    "c23fb4a4c5bc10f0561ef24315dce700": [160, 600]
+  };
+  var key = new URLSearchParams(location.search).get("k") || "";
+  if (!Object.prototype.hasOwnProperty.call(UNITS, key)) return;
+  var size = UNITS[key];
+  document.documentElement.style.cssText = "margin:0;padding:0;background:transparent;overflow:hidden";
+  document.body.style.cssText = "margin:0;padding:0;background:transparent;overflow:hidden;display:flex;justify-content:center";
+  window.atOptions = { key: key, format: "iframe", height: size[1], width: size[0], params: {} };
+  var s = document.createElement("script");
+  s.setAttribute("data-cfasync", "false");
+  s.async = true;
+  s.src = "https://czernik.org/22/" + key;
+  document.body.appendChild(s);
+})();

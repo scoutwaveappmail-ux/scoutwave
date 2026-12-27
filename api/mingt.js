@@ -1,8 +1,9 @@
 // Admin API for the dashboard at /mingt-t. One endpoint, POST only, JSON in and
 // out: { action, ...params }. Everything except "login" needs a valid token.
+import { readQuotas } from "./_quota.js";
 import crypto from "node:crypto";
 import { allowedAdminEmails, adminEmails,
-  env, adminConfigured, signToken, verifyToken, TOKEN_TTL_MS, clientIp, supabaseConfigured, sb, HttpError, validateConfig, readConfig, writeConfig, audit, KNOWN_FLAGS, DEFAULT_CONFIG,
+  env, adminConfigured, serviceKeyProblem, signToken, verifyToken, TOKEN_TTL_MS, clientIp, supabaseConfigured, sb, HttpError, validateConfig, readConfig, writeConfig, audit, KNOWN_FLAGS, DEFAULT_CONFIG,
 } from "./_admin.js";
 import { adminSet, effective, isUuid } from "./_account.js";
 import { APP_VERSION } from "../src/config.js";
@@ -201,6 +202,7 @@ async function usageOverview() {
     endpoints: [...byEndpoint.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([endpoint, calls]) => ({ endpoint, calls })),
     totals: { calls14d: total("proxy") + total("cron") + total("push"), deviceHitRate14d: lookups ? deviceHits / lookups : null, pushSent14d: total("pushSent") },
     quota: football?.ok ? { used: football.used, limit: football.limit } : null,
+    quotas: await readQuotas(football),
   };
 }
 
@@ -438,8 +440,8 @@ export default async function handler(req, res) {
     if (host !== String(req.headers.host || "")) return res.status(403).json({ error: "Forbidden" });
   }
   if (!adminConfigured()) {
-    console.error("Admin sign-in is off: it is not configured (see docs/ADMIN.md).");
-    return res.status(503).json({ error: "Sign-in is unavailable right now.", code: "NOT_CONFIGURED" });
+    console.error("Admin sign-in is off:", serviceKeyProblem());
+    return res.status(503).json({ error: serviceKeyProblem(), code: "NOT_CONFIGURED" });
   }
 
   const body = typeof req.body === "string" ? (() => { try { return JSON.parse(req.body); } catch { return null; } })() : req.body;

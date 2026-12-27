@@ -7,6 +7,7 @@
 //   KICKOFF_DAY_TTL       seconds a day list is cached (default 300)
 //   KICKOFF_API_TIMEOUT_MS  default 5000
 // Switched on/off and chosen as primary in the admin dashboard (/mingt-t -> Remote config).
+import { noteQuota, takeQuota } from "./_quota.js";
 import { env } from "./_admin.js";
 import { recordUsage } from "./_usage.js";
 import { recordServiceError } from "./_errors.js";
@@ -79,6 +80,7 @@ export async function kickoffServes(endpoint, params, { allowEmpty = true } = {}
   const base = (env("KICKOFF_API_BASE") || "https://api.kickoffapi.com/api/v2").replace(/\/+$/, "");
   const url = new URL(base + "/fixtures");
   for (const [k, v] of Object.entries({ ...p.query, limit: "2000" })) url.searchParams.set(k, v);
+  if (!(await takeQuota("kickoff", 2))) return null;
   let res, body;
   try {
     res = await fetch(url, { headers: { "x-api-key": env("KICKOFF_API_KEY"), Accept: "application/json" }, signal: AbortSignal.timeout(Math.max(100, Number(env("KICKOFF_API_TIMEOUT_MS")) || 5000)) });
@@ -89,6 +91,7 @@ export async function kickoffServes(endpoint, params, { allowEmpty = true } = {}
   const header = (n) => { const v = res.headers?.get?.(n); return v == null || v === "" ? null : Number(v); };
   // Stop before a limit is reached (both reset headers are Unix seconds).
   const dayLeft = header("x-ratelimit-daily-remaining"), minuteLeft = header("x-ratelimit-remaining");
+  await noteQuota("kickoff", dayLeft, header("x-ratelimit-daily-limit"));
   if (dayLeft !== null && dayLeft <= 2) pause((header("x-ratelimit-daily-reset") || 0) * 1000);
   if (minuteLeft !== null && minuteLeft <= 1) pause((header("x-ratelimit-reset") || 0) * 1000);
   if (!res.ok || !Array.isArray(body?.data)) {

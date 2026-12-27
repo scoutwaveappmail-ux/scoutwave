@@ -3,6 +3,7 @@
 //
 // GET /api/news?page=1  ->  { articles: [...], page, found, limit }
 
+import { noteQuota, takeQuota } from "../api/_quota.js";
 import { tagQuery } from "../src/newsTags.js";
 import crypto from "node:crypto";
 import { safeUrl } from "../src/utils/safeUrl.js";
@@ -48,8 +49,12 @@ async function fetchNews(token, search, page) {
     sort: "published_at",
     page: String(page),
   });
+  if (!(await takeQuota("news"))) return { response: { ok: false, status: 429 }, data: { error: { code: "rate_limit_reached", message: "Skipped: no news requests left" } } };
   const response = await fetch(API_URL + "?" + params.toString(), { headers: { Accept: "application/json" } });
   const data = await response.json().catch(() => null);
+  // TheNewsAPI doesn't document a quota header, so try the usual names; "limit reached" means none are left.
+  const header = (...names) => names.map((n) => response.headers?.get?.(n)).find((v) => v != null) ?? null;
+  await noteQuota("news", response.status === 402 ? 0 : header("x-usagelimit-remaining"), header("x-usagelimit-limit"));
   return { response, data };
 }
 

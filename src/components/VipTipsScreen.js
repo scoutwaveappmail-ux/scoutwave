@@ -44,14 +44,16 @@ function accuracySection() {
 function modelFeed(isUnlocked) {
   const feed = h("div", { className: "vip-list" }, [SkeletonRow({ lines: 2 }), SkeletonRow({ lines: 2 })]);
   const count = text("span", { className: "muted-count" }, "");
-  loadModelFeed().then((items) => {
+  const load = () => loadModelFeed().then((items) => {
     count.textContent = items.length + (items.length === 1 ? " pick" : " picks");
     feed.replaceChildren(...(items.length
       ? items.map(({ fx, prediction }) => PredictionRow(prediction, fx, { locked: prediction.locked === true || !isUnlocked(fx.fixture.id) }))
       : [h("div", { className: "empty-state" }, "No predictable matches left today. Check back tomorrow.")]));
   }).catch((error) => {
-    feed.replaceChildren(h("div", { className: "error-state", role: "alert" }, [text("p", {}, safeMessage(error, "Predictions couldn't be loaded. Try again shortly."))]));
+    feed.replaceChildren(h("div", { className: "error-state", role: "alert" }, [text("p", {}, safeMessage(error, "Predictions couldn't be loaded. Try again shortly.")),
+      h("button", { type: "button", className: "secondary-button", onClick: () => { feed.replaceChildren(SkeletonRow({ lines: 2 }), SkeletonRow({ lines: 2 })); load(); } }, "Try again")]));
   });
+  load();
   return { feed, count };
 }
 

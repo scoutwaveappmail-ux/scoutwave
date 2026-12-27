@@ -137,13 +137,13 @@ await test("news: our own story addresses round-trip and reject junk", async () 
 // ============================================================ the page's own defences
 await test("the page policy: no inline scripts or styles, nothing eval-like, framing and plugins off", () => {
   const vercel = JSON.parse(read("vercel.json"));
-  const rule = vercel.headers.find((x) => x.source === "/((?!mingt-t).*)"); // every page except the admin area
+  const rule = vercel.headers.find((x) => x.source === "/((?!mingt-t|ads/).*)"); // every page except the admin area
   const csp = rule.headers.find((h2) => h2.key === "Content-Security-Policy").value;
   const dir = (name) => (csp.split(";").map((s) => s.trim()).find((s) => s.startsWith(name + " ")) || "");
   assert.equal(dir("script-src"), "script-src 'self'");
   assert.ok(!/unsafe-inline|unsafe-eval/.test(csp), "no unsafe-* anywhere");
   assert.ok(!/style-src[^;]*unsafe-inline/.test(csp));
-  for (const d of ["object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "frame-src 'none'"]) assert.ok(csp.includes(d), d);
+  for (const d of ["object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "frame-src 'self'"]) assert.ok(csp.includes(d), d);
   assert.ok(/form-action 'self'/.test(csp) && /upgrade-insecure-requests/.test(csp));
   assert.ok(rule.headers.some((h2) => h2.key === "X-Frame-Options" && h2.value === "DENY"));
   assert.ok(rule.headers.some((h2) => h2.key === "Strict-Transport-Security"));

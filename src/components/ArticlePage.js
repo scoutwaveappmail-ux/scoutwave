@@ -6,6 +6,7 @@ import { metaLine, headerActions } from "../utils/ui.js";
 import { PageHeader } from "./PageHeader.js";
 import { SkeletonRow } from "./Skeleton.js";
 import { placement } from "./Placement.js";
+import { adSlot } from "./AdSlot.js";
 import { getArticle, relatedArticles, rememberArticle, timeAgo } from "../api/newsApi.js";
 import { articlePath } from "../newsArticle.js";
 import { tagsOf } from "../newsTags.js";
@@ -76,12 +77,12 @@ function render(article, body) {
       ]),
       placement("news_top"),
       article.description ? text("p", { className: "article-summary" }, article.description) : null,
-      placement("news_inline"),
+      placement("news_inline") || adSlot("banner"),
       h("div", { className: "article-actions" }, [
         readButton,
         text("p", { className: "article-credit" }, `Summary from ${source}. The full story is on their site.`),
       ]),
-      placement("news_bottom"),
+      placement("news_bottom") || adSlot("rect"),
     ]),
     moreStories(article.id)
   );
@@ -93,11 +94,14 @@ export function ArticlePage({ id, onBack }) {
   const share = h("button", { type: "button", className: "icon-button", "aria-label": "Share this story", onClick: () => current && shareStory(current) }, [h("i", { "data-lucide": "share-2" })]);
   const root = h("main", { className: "screen article-page" }, [PageHeader({ title: "News", onBack, action: headerActions(share) }), body]);
 
-  getArticle(id).then((article) => { current = article; render(article, body); }).catch((error) => {
+  share.hidden = true; // nothing to share until the story is here
+  const load = () => getArticle(id).then((article) => { current = article; share.hidden = false; render(article, body); }).catch((error) => {
     body.replaceChildren(h("div", { className: "error-state", role: "alert" }, [
       text("p", {}, safeMessage(error, "The story could not be loaded.")),
+      error.notFound ? null : h("button", { type: "button", className: "secondary-button", onClick: load }, "Try again"),
       h("a", { className: "secondary-button", href: "/news" }, "Back to news"),
     ]));
   });
+  load();
   return root;
 }

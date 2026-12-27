@@ -106,7 +106,7 @@ let overviewCache = null;
 let view = "overview";
 // [section, [[id, label, icon, shortcut key]]]. "G" then the key jumps to a section.
 const NAV = [
-  ["Monitor", [["overview", "Overview", "home", "o"], ["insights", "Insights", "chart", "i"], ["usage", "Usage", "pulse", "a"], ["errors", "Errors", "alert", "e"]]],
+  ["Monitor", [["overview", "Overview", "home", "o"], ["insights", "Insights", "chart", "i"], ["usage", "APIs", "pulse", "a"], ["errors", "Errors", "alert", "e"]]],
   ["Audience", [["messages", "Messages", "mail", "m"], ["users", "Users", "users", "u"], ["broadcast", "Broadcast", "bell", "b"]]],
   ["Product", [["predictions", "Predictions", "target", "p"], ["config", "Remote config", "sliders", "c"], ["placements", "Placements", "layout", "l"], ["seo", "SEO", "search", "s"]]],
   ["Security", [["security", "Security", "shield", "y"], ["audit", "Audit log", "list", "d"]]],
@@ -134,11 +134,14 @@ function renderLogin(notice = "", notConfigured = false) {
   const show = (m) => { error.textContent = m; error.hidden = !m; };
   if (notice) show(notice);
   const button = el("button", { class: "btn primary", type: "button", text: "Open admin panel" });
+  // Trying to sign in by itself: keep the loading screen, and only draw the card if that doesn't work.
+  let wrap = null;
+  const reveal = () => { if (!wrap.isConnected) $app.replaceChildren(wrap); };
   const enter = async () => {
     show(""); button.disabled = true;
     try {
       const accessToken = await getAccessToken();
-      if (!accessToken) { show("Sign in to Scoutwave with your admin email, then come back here."); return; }
+      if (!accessToken) { show("Sign in to Scoutwave with your admin email, then come back here."); reveal(); return; }
       const data = await api("login", { accessToken });
       session.set(data.token, data.expiresAt);
       session.degraded = !!data.degraded;
@@ -146,19 +149,22 @@ function renderLogin(notice = "", notConfigured = false) {
       renderShell();
     } catch (err) {
       show(err.message);
+      reveal();
     } finally {
       button.disabled = false;
     }
   };
   button.addEventListener("click", enter);
-  $app.replaceChildren(el("div", { class: "login-wrap" }, [el("div", { class: "login-card" }, [
+  wrap = el("div", { class: "login-wrap" }, [el("div", { class: "login-card" }, [
     el("div", { class: "brand" }, [el("span", { class: "brand-dot" }), "Scoutwave control room"]),
     el("h1", { text: "Admin" }),
-    el("p", { text: notConfigured ? "Sign-in is unavailable right now." : "Use your Scoutwave account." }),
+    el("p", { text: notConfigured ? "The server needs one setting before anyone can sign in." : "Use your Scoutwave account." }),
     error, button,
     el("a", { class: "btn", href: "/auth/login", text: "Sign in to Scoutwave" }),
-  ])]));
-  if (!notConfigured && !notice) enter();
+  ])]);
+  if (notConfigured || notice) return reveal();
+  $app.replaceChildren(el("p", { class: "boot", text: "Signing you in\u2026" }));
+  enter();
 }
 
 // ---------------------------------------------------------------- shell
@@ -440,6 +446,7 @@ function liveRow(label, tone, detail) {
 
 // ---------------------------------------------------------------- config
 const FLAG_INFO = {
+  ads: ["Ads", "Adsterra display ads in the app. Turn off to hide every ad at once. Premium members never see them."],
   predictions: ["Predictions", "Show Scoutwave's own prediction model on match pages and the VIP tab."],
   advancedThemes: ["Advanced themes", "Kill switch for Fire, Water, Ice and Bubbles. Turn off if they ever misbehave."],
   serverEntitlements: ["Account Premium and coins", "Signed-in users get Premium, coins and unlocks from their account (granted here, spent through the server). Guests keep the local demo. Needs migration 002."],
@@ -1019,8 +1026,17 @@ async function viewUsage(main) {
   const rate = (key) => u.days.map((d) => ({ day: d.day, [key]: d[key] == null ? 0 : Math.round(d[key] * 100) }));
   const top = u.endpoints[0];
   main.replaceChildren(
-    ...header("Usage", "Football data API requests and how well caching is working, last 14 days."),
+    ...header("APIs", "What each service is for, what it has left, and football requests over the last 14 days."),
     el("div", { class: "stack" }, [
+      el("div", { class: "card tablewrap" }, [el("h2", { text: "Requests remaining" }), el("table", {}, [
+        el("thead", {}, [el("tr", {}, ["API", "Used for", "Remaining", "Last reported"].map((x) => el("th", { text: x })))]),
+        el("tbody", {}, [...(u.quotas || [])].sort((a, b) => Number(b.configured) - Number(a.configured)).map((x) => el("tr", {}, [
+          el("td", {}, [el("strong", { text: x.name })]),
+          el("td", { text: { "API-Football": "Scores, standings, lineups, predictions, alerts", "News (TheNewsAPI)": "News", "GOAL API": "Day and live match lists", KickoffAPI: "Day and live match lists", Highlightly: "Match lists and video highlights" }[x.name] || "" }),
+          el("td", { text: !x.configured ? "Not set up" : x.remaining == null ? "Not reported yet" : x.remaining.toLocaleString() + (x.limit ? " of " + x.limit.toLocaleString() : "") }),
+          el("td", { text: x.configured && x.at ? when(x.at) : "–" }),
+        ]))),
+      ])]),
       el("div", { class: "grid" }, [
         stat(u.quota ? `${u.quota.used} of ${u.quota.limit}` : "–", "Football API requests used today (all sources)"),
         stat(u.totals.calls14d.toLocaleString(), "Provider requests, 14 days"),
@@ -1043,6 +1059,7 @@ async function viewUsage(main) {
 const pc = (v) => (v == null ? "–" : Math.round(v * 1000) / 10 + "%");
 const dec = (v, d = 3) => (v == null ? "–" : Number(v).toFixed(d));
 
+let predictionSection = "summary";
 async function viewPredictions(main) {
   const r = await api("predictions_overview");
   const h = r.headline || {};
@@ -1072,7 +1089,7 @@ async function viewPredictions(main) {
   ]) : el("div", { class: "empty", text: "Needs graded matches." })]);
 
   const versus = (name, v) => {
-    if (!v || !v.n) return el("div", { class: "card" }, [el("h2", { text: "Scoutwave vs " + name }), el("p", { class: "sub", text: name === "Forebet" ? "Nothing entered yet. Add Forebet's pre-match numbers below for matches Scoutwave tracks." : "No bookmaker odds recorded yet (set PREDICT_ODDS=1)." })]);
+    if (!v || !v.n) return el("div", { class: "card" }, [el("h2", { text: "Scoutwave vs " + name }), el("p", { class: "sub", text: "No bookmaker odds recorded yet (set PREDICT_ODDS=1)." })]);
     const row = (label, a, b, fmt) => el("tr", {}, [el("td", { text: label }), el("td", { text: fmt(a) }), el("td", { text: fmt(b) })]);
     return el("div", { class: "card tablewrap" }, [el("h2", { text: `Scoutwave vs ${name}, ${v.n} matches` }), el("table", {}, [
       el("thead", {}, [el("tr", {}, ["", "Scoutwave", name].map((x) => el("th", { text: x })))]),
@@ -1106,22 +1123,14 @@ async function viewPredictions(main) {
     ]), el("p", { class: "sub", text: "Judge by log loss over a few hundred matches. A few dozen is mostly luck." })]);
   };
 
-  const box = el("textarea", { id: "forebet-text", rows: "6", placeholder: "2026-10-20,Arsenal,Chelsea,52,25,23,2-1,1-0,2-0,1-1,3-1" });
-  const importBtn = el("button", { class: "btn small", type: "button", text: "Save comparison rows" });
-  const importOut = el("p", { class: "sub" });
-  importBtn.addEventListener("click", async () => {
-    importBtn.disabled = true;
-    try {
-      const out = await api("benchmark_import", { text: box.value });
-      importOut.textContent = `Saved ${out.saved}${out.late ? ` (${out.late} entered after kick-off: kept but left out of comparisons)` : ""}.` + (out.problems.length ? " Problems: " + out.problems.slice(0, 8).join(" | ") : "");
-      if (out.saved) box.value = "";
-    } catch (err) { toast(err.message, true); }
-    importBtn.disabled = false;
-  });
-
-  main.replaceChildren(
-    ...header("Predictions", `Server-side tracking of model ${r.model}: recorded before kick-off, graded on the 90-minute result.`),
-    el("div", { class: "stack" }, [
+  // Four sections instead of one very long page. The open one survives the refresh after a job runs.
+  const SECTIONS = [
+    ["summary", "Summary", [
+      el("div", { class: "card" }, [
+        el("h2", { text: "Run jobs and publishing" }),
+        el("p", { class: "sub", text: r.publishReady ? `Enough matches graded (${r.publishNeeds}+). The app can show a real accuracy figure.` : `${h.n || 0} of ${r.publishNeeds} graded matches needed before the app shows an accuracy figure. Until then it only shows the count.` }),
+        el("div", { class: "row" }, [predictBtn, gradeBtn]),
+      ]),
       el("div", { class: "grid" }, [
         stat(String(c.total ?? 0), `Matches tracked, ${c.pending ?? 0} waiting, ${c.graded ?? 0} graded`),
         stat(pc(h.winnerAccuracy), `Winner picked right (${h.n || 0} matches)`),
@@ -1132,27 +1141,34 @@ async function viewPredictions(main) {
         stat(pc(h.exactScore), "Exact score"), stat(pc(h.top3Score), "Real score in top 3"), stat(pc(h.top5Score), "Real score in top 5"),
         stat(`${pc(h.overUnderAccuracy)} / ${pc(h.bttsAccuracy)}`, "Over/under 2.5 / both teams score"),
       ]),
+    ]],
+    ["matches", "Matches", [
       predictedMatchesCard(),
-      el("div", { class: "card" }, [
-        el("h2", { text: "Publishing" }),
-        el("p", { class: "sub", text: r.publishReady ? `Enough matches graded (${r.publishNeeds}+). The app can show a real accuracy figure.` : `${h.n || 0} of ${r.publishNeeds} graded matches needed before the app shows an accuracy figure. Until then it only shows the count.` }),
-        el("div", { class: "row" }, [predictBtn, gradeBtn]),
-      ]),
-      ...(r.modelCompare || []).map((m) => modelCard(r.model, m)),
-      versus("the bookmaker market", r.versus?.market),
-      versus("Forebet", r.versus?.forebet),
-      el("div", { class: "card" }, [
-        el("h2", { text: "Add Forebet's predictions by hand" }),
-        el("p", { class: "sub", text: "One match per line: date, home team, away team, home %, draw %, away %, then their likeliest score and up to four more. Only enter numbers you read before kick-off; lines saved after kick-off are kept but never counted." }),
-        el("div", { class: "field" }, [box]),
-        el("div", { class: "row" }, [importBtn]), importOut,
-      ]),
-      el("div", { class: "grid" }, [calTable("Calibration: match result", r.calibration?.outcome || []), calTable("Calibration: over 2.5 goals", r.calibration?.over25 || []), calTable("Calibration: both teams score", r.calibration?.btts || [])]),
       el("div", { class: "card tablewrap" }, [el("h2", { text: "Latest graded" }), r.recent?.length ? el("table", {}, [
         el("thead", {}, [el("tr", {}, ["Match", "Result", "Our pick", "Real score ranked"].map((x) => el("th", { text: x })))]),
         el("tbody", {}, r.recent.map((m) => el("tr", {}, [el("td", { text: `${m.home} v ${m.away}` }), el("td", { text: m.score }), el("td", { text: `${m.pick || "–"} ${m.pickCorrect ? "✓" : "✗"}` }), el("td", { text: m.topScoreRank ? "#" + m.topScoreRank : "outside grid" })]))),
       ]) : el("div", { class: "empty", text: "Nothing graded yet." })]),
-    ])
+    ]],
+    ["accuracy", "Accuracy", [
+      el("div", { class: "grid" }, [calTable("Calibration: match result", r.calibration?.outcome || []), calTable("Calibration: over 2.5 goals", r.calibration?.over25 || []), calTable("Calibration: both teams score", r.calibration?.btts || [])]),
+    ]],
+    ["compare", "Comparisons", [
+      ...(r.modelCompare || []).map((m) => modelCard(r.model, m)),
+      versus("the bookmaker market", r.versus?.market),
+    ]],
+  ];
+  const panels = SECTIONS.map(([, , items]) => el("div", { class: "stack" }, items));
+  const show = (id) => {
+    predictionSection = id;
+    SECTIONS.forEach(([key], i) => { panels[i].hidden = key !== id; tabs[i].setAttribute("aria-pressed", String(key === id)); });
+  };
+  const tabs = SECTIONS.map(([id, label]) => el("button", { class: "pill", type: "button", text: label, onClick: () => show(id) }));
+  show(predictionSection);
+
+  main.replaceChildren(
+    ...header("Predictions", `Server-side tracking of model ${r.model}: recorded before kick-off, graded on the 90-minute result.`),
+    el("div", { class: "filters", role: "group", "aria-label": "Prediction sections" }, tabs),
+    ...panels
   );
 }
 
@@ -1494,6 +1510,6 @@ window.addEventListener("hashchange", () => { if (session.token) route(); });
   }
   session.clear();
   // An empty login is a harmless probe: 400 when the area is configured, 503 when it is not.
-  try { await api("login", {}); } catch (err) { renderLogin("", err.code === "NOT_CONFIGURED"); return; }
+  try { await api("login", {}); } catch (err) { const off = err.code === "NOT_CONFIGURED"; renderLogin(off ? err.message : "", off); return; }
   renderLogin();
 })();

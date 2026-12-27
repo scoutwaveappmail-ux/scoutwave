@@ -19,7 +19,29 @@ import { isDay } from "../src/placements.js";
 export const TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
 const DEFAULT_SUPABASE_URL = "https://fhsteyglvxuanyvgkkxp.supabase.co";
 
-export const env = (name) => String(process.env[name] || "").trim();
+const read = (name) => String(process.env[name] || "").trim();
+
+// The server's database key goes by different names in Supabase and in Vercel's Supabase integration,
+// and is easy to paste with quotes or to swap for the public key. Accept any server key; never a public one.
+const SERVICE_KEY_NAMES = ["SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_KEY"];
+const isPublicKey = (key) => {
+  if (key.startsWith("sb_publishable_")) return true;
+  try { return JSON.parse(Buffer.from(key.split(".")[1], "base64url").toString("utf8")).role === "anon"; } catch { return false; }
+};
+function serviceKey() {
+  for (const name of SERVICE_KEY_NAMES) {
+    const key = read(name).replace(/^["']+|["']+$/g, "").trim();
+    if (key && !isPublicKey(key)) return key;
+  }
+  return "";
+}
+// Why the server has no usable key, in words the admin screen can show. Never includes a value.
+export const serviceKeyProblem = () => (serviceKey() ? ""
+  : SERVICE_KEY_NAMES.some((name) => read(name))
+    ? "The Supabase key in Vercel is the public one. Replace it with the secret (service_role) key in SUPABASE_SERVICE_ROLE_KEY, then redeploy."
+    : "SUPABASE_SERVICE_ROLE_KEY is missing in Vercel. Add it under Settings > Environment Variables (Production), then redeploy.");
+
+export const env = (name) => (name === "SUPABASE_SERVICE_ROLE_KEY" ? serviceKey() : read(name));
 
 // ---------------------------------------------------------------------------
 // Small crypto helpers

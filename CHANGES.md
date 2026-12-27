@@ -1,3 +1,41 @@
+# Changes: admin sign-in flash
+- The admin page shows a loading screen while it signs you in; the sign-in card appears only if that fails.
+- VIP predictions that fail to load have a Try again button.
+
+# Changes: Adsterra ads
+- Ported the six Adsterra units: Games (after the third competition), News, articles, and side towers on wide screens. Each runs in a sandboxed frame; Premium members see none; admin flag "Ads" turns them off.
+
+# Changes: bug fixes
+- A per-minute limit can no longer block News or GOAL for an hour.
+- Removed a duplicate icon definition.
+
+# Changes: Forebet removed from admin
+- The Forebet comparison and hand-entry sections are gone from Predictions > Comparisons.
+
+# Changes: limits on the other APIs
+- News, GOAL, Kickoff and Highlightly requests are skipped when the provider last reported none (or almost none) left.
+
+# Changes: APIs and prediction limit
+- Admin > Usage is now APIs, with each service's purpose and configured ones first.
+- Prediction and grading jobs buy nothing when the remaining figure can't be read, and count each request before sending it.
+
+# Changes: requests remaining
+- Admin > Usage lists the requests left on each data API, as the provider last reported it (needs migration 009).
+
+# Changes: admin predictions
+- The Predictions panel is split into Summary, Matches, Accuracy and Comparisons; the run buttons are at the top of Summary.
+
+# Changes: app polish
+- Consistent space under page headers, press feedback on buttons, and a Try again button on stories that fail to load.
+
+# Changes: news page polish
+- Photo-less lead story is a normal card; photo-less rows no longer show empty boxes; source sits above the headline; the tag row stays on screen.
+- Search: the placeholder icon no longer overlaps the headline. League lookup errors have a Try again button.
+
+# Changes: admin sign-in setup
+- The server key is also read from `SUPABASE_SECRET_KEY` or `SUPABASE_SERVICE_KEY`, surrounding quotes are ignored, and a public key is rejected.
+- The admin sign-in screen now says what is missing instead of only "unavailable".
+
 # Changes: admin panel bug fixes
 - A slow section no longer paints over the one opened after it; search and audience counts ignore late answers.
 - Clearing a coin price is now an error instead of saving it as free.

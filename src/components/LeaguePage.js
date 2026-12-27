@@ -41,16 +41,21 @@ export function LeaguePage({ id, slug, onBack, isFavorite, onToggleFavorite }) {
   const body = h("div", { className: "async-page-body" }, [text("div", { className: "async-empty-state" }, "Finding league\u2026")]);
   const page = h("main", { className: "screen league-page resolving-page" }, [PageHeader({ title: "League", onBack }), body]);
 
-  const fail = (message) => {
-    body.innerHTML = "";
-    body.appendChild(text("div", { className: "async-error-state" }, message));
+  const fail = (message, retry) => {
+    const box = text("div", { className: "async-error-state", role: "alert" }, message);
+    if (retry) box.appendChild(h("button", { type: "button", className: "secondary-button", onClick: retry }, "Try again"));
+    body.replaceChildren(box);
   };
-  resolveLeagueId(slug)
-    .then((leagueId) => {
-      if (!leagueId) return fail("League not found.");
-      navigate("/league/" + leagueId, { replace: true });
-    })
-    .catch((error) => fail(safeMessage(error, "Unable to load league.")));
+  const find = () => {
+    body.replaceChildren(text("div", { className: "async-empty-state" }, "Finding league\u2026"));
+    resolveLeagueId(slug)
+      .then((leagueId) => {
+        if (!leagueId) return fail("League not found.");
+        navigate("/league/" + leagueId, { replace: true });
+      })
+      .catch((error) => fail(safeMessage(error, "Unable to load league."), find));
+  };
+  find();
   return page;
 }
 

@@ -6,6 +6,7 @@
 import { remoteFlag } from "./remoteConfig.js";
 
 export const FEATURE_DEFAULTS = {
+  ads: true,              // Adsterra display ads (never shown to Premium members). Kill switch for the whole lot
   predictions: true,      // Scoutwave's own prediction model (never API-Football's)
   advancedThemes: true,   // kill switch for the animated themes (Fire, Water, Ice, Bubbles)
   serverEntitlements: false, // Premium, coins and unlocks live on the account (server), not the device

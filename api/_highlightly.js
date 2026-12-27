@@ -8,6 +8,7 @@
 //   HIGHLIGHTLY_MAX_PAGES      pages of 100 matches read per list (default 3)
 //   HIGHLIGHTLY_CLIPS_PER_DAY  highlight searches per server instance per day (default 30)
 // Switched on/off and chosen as primary in the admin dashboard (/mingt-t -> Remote config).
+import { noteQuota, takeQuota } from "./_quota.js";
 import { env } from "./_admin.js";
 import { recordUsage } from "./_usage.js";
 import { recordServiceError } from "./_errors.js";
@@ -68,6 +69,7 @@ async function ask(path, query, label) {
     await recordServiceError("highlightly", kind, label, text, status);
     return null;
   };
+  if (!(await takeQuota("highlightly", 2))) return null;
   let res, body, url;
   try {
     url = new URL((env("HIGHLIGHTLY_API_BASE") || "https://soccer.highlightly.net").replace(/\/+$/, "") + path);
@@ -80,6 +82,7 @@ async function ask(path, query, label) {
     return fail("network", String(error?.message || error), null);
   }
   const left = res.headers?.get?.("x-ratelimit-requests-remaining");
+  await noteQuota("highlightly", left, res.headers?.get?.("x-ratelimit-requests-limit"));
   if (left != null && left !== "" && Number(left) <= 2) pause(60 * 60 * 1000); // reset time isn't given: look again in an hour
   if (!res.ok || !Array.isArray(body?.data)) {
     const s = res.status;
