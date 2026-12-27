@@ -36,7 +36,7 @@ function accuracySection() {
     const pct = (v) => Math.round(v * 100) + "%";
     // The safer-pick figure is shown only once it rests on enough picks to mean something.
     const safe = a.safeN >= 30 && a.safeAccuracy != null ? [["Safer picks", pct(a.safeAccuracy)]] : [];
-    holder.replaceChildren(accuracyCard([["Winner picks", pct(a.winnerAccuracy)], ["Over/under 2.5", pct(a.overUnderAccuracy)], ...safe, ["Matches graded", String(a.sample)]]));
+    holder.replaceChildren(accuracyCard([["Winner picks", pct(a.winnerAccuracy)], ["Over/under 2.5", pct(a.overUnderAccuracy)], ["Both teams score", pct(a.bttsAccuracy)], ["Correct score", pct(a.exactScore)], ...safe, ["Matches graded", String(a.sample)]]));
   });
   return holder;
 }

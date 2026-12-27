@@ -1199,8 +1199,8 @@ async function viewPredictions(main) {
     ["matches", "Matches", [
       predictedMatchesCard(),
       el("div", { class: "card tablewrap" }, [el("h2", { text: "Latest graded" }), r.recent?.length ? el("table", {}, [
-        el("thead", {}, [el("tr", {}, ["Match", "Result", "Our pick", "Real score ranked"].map((x) => el("th", { text: x })))]),
-        el("tbody", {}, r.recent.map((m) => el("tr", {}, [el("td", { text: `${m.home} v ${m.away}` }), el("td", { text: m.score }), el("td", { text: `${m.pick || "–"} ${m.pickCorrect ? "✓" : "✗"}` }), el("td", { text: m.topScoreRank ? "#" + m.topScoreRank : "outside grid" })]))),
+        el("thead", {}, [el("tr", {}, ["Match", "Result", "Our pick", "Real score ranked", "Correct score", "O/U 2.5", "BTTS", "Safer pick"].map((x) => el("th", { text: x })))]),
+        el("tbody", {}, r.recent.map((m) => el("tr", {}, [el("td", { text: `${m.home} v ${m.away}` }), el("td", { text: m.score }), el("td", { text: `${m.pick || "–"} ${m.pickCorrect ? "✓" : "✗"}` }), el("td", { text: m.topScoreRank ? "#" + m.topScoreRank : "outside grid" }), ...[m.exact, m.overCorrect, m.bttsCorrect, m.safeHit].map((v) => el("td", { text: v == null ? "–" : v ? "✓" : "✗" }))]))),
       ]) : el("div", { class: "empty", text: "Nothing graded yet." })]),
     ]],
     ["accuracy", "Accuracy", [

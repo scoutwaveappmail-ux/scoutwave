@@ -50,10 +50,9 @@ await test("a match that was never listed has nothing to show, and still costs n
   asked.length = 0;
   assert.deepEqual(await api.getFixtureById(2_000_000_999), []); assert.equal(asked.length, 0);
 });
-await test("API-Football matches are unchanged, and predictions are not looked up for a GOAL match", async () => {
+await test("API-Football matches are unchanged", async () => {
   asked.length = 0;
   const af = await api.getFixtureById(55); assert.equal(af[0].fixture.id, 55); assert.equal(asked.length, 1);
   asked.length = 0;
-  assert.equal(await predictFixture(goalFx), null); assert.equal(asked.length, 0);
 });
 console.log(`\n${passed} passed`);

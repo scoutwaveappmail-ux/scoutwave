@@ -43,7 +43,7 @@ await test("nothing to show, nothing drawn; the screen-reader sentence says what
   assert.equal(PredictionStrip(null, fx()), null); assert.equal(PredictionStrip({ confidence: "low" }, fx()), null);
   assert.equal(predictionSummary(pred, fx()), "Prediction: Arsenal, 52 percent");
   assert.equal(predictionSummary({ ...pred, pick: "draw" }, fx()), "Prediction: a draw, 26 percent");
-  assert.equal(predictionSummary(pred, fx("FT", { home: 2, away: 0 })), "Prediction: Arsenal, 52 percent, correct");
+  assert.equal(predictionSummary(pred, fx("FT", { home: 2, away: 0 })), "Prediction: Arsenal, 52 percent, correct, Score missed");
   assert.equal(predictionSummary({ locked: true, confidence: "high" }, fx()), "Premium prediction, high confidence");
 });
 

@@ -17,9 +17,11 @@ import { classifyError, classifyText, recordServiceError } from "./_errors.js";
 import { q } from "./_query.js";
 import { leaguePriority } from "../src/predictions/tiers.js";
 import { apiFootballOn } from "./_providers.js";
+import { predictFromBackups } from "./_backupPredict.js";
 
 const BASE = "https://v3.football.api-sports.io";
 const FINISHED = "FT-AET-PEN";
+const BACKUP_IDS = 2_000_000_000; // backup providers' match ids start here
 const DAY = 86400000;
 const num = (name, fallback) => { const v = Number(env(name)); return Number.isFinite(v) && env(name) !== "" ? v : fallback; };
 // A numeric response header, or null when it is missing (Number(null) would be 0, which reads as "none left").
@@ -299,6 +301,17 @@ async function inBatches(items, size, fn) {
 }
 
 export async function runPredict({ now = Date.now() } = {}) {
+  const deadline = Date.now() + 45000;
+  let main = null, failure = null;
+  try { main = await predictFromApiFootball({ now }); }
+  catch (e) { if (e?.status !== 503) throw e; failure = e; } // no API-Football key
+  if (main?.fixtures) return main;
+  const backup = await predictFromBackups({ now, deadline, storedGet, storedPut, match: matchBackup });
+  if (!backup.source) { if (failure) throw failure; return main; }
+  return { ...(main || { job: "predict", model: MODEL_VERSION }), skipped: undefined, fixtures: backup.fixtures, predicted: backup.predicted, shadow: backup.shadow, backup };
+}
+
+async function predictFromApiFootball({ now }) {
   const started = Date.now();
   const timeLimit = Math.max(5000, num("PREDICT_TIME_BUDGET_MS", 45000)); // Vercel stops the job at 60 s (vercel.json)
   const overTime = (margin = 0) => Date.now() - started > timeLimit - margin;
@@ -599,7 +612,9 @@ export async function runGrade({ now = Date.now() } = {}) {
   summary.gradedMatches = 0;
   if (!summary.pending) return summary;
 
-  const budget = await makeBudget({ job: "grade" });
+  let budget;
+  try { budget = await makeBudget({ job: "grade" }); }
+  catch (e) { if (e?.status !== 503) throw e; budget = { spent: 0, plan: "", noKey: true }; } // the backups can still grade
   const byDate = new Map();
   for (const row of pending) {
     const d = utcDate(new Date(row.kickoff).getTime());
@@ -617,7 +632,9 @@ export async function runGrade({ now = Date.now() } = {}) {
     done.add(Number(row.fixture_id));
   };
 
-  for (const [date, rows] of [...byDate.entries()].sort()) {
+  for (const [date, all] of [...byDate.entries()].sort()) {
+    const rows = all.filter((r) => Number(r.fixture_id) < BACKUP_IDS); // API-Football only knows its own ids
+    if (budget.noKey || !rows.length) continue;
     const byId = /free/i.test(budget.plan || "");
     const data = byId ? null : await football(budget, "fixtures", { date, timezone: "UTC", status: FINISHED });
     let finished;
@@ -649,6 +666,12 @@ export async function runGrade({ now = Date.now() } = {}) {
     });
   }
   await gradeFromBackups(byDate, done, save, summary);
+  // A backup match nobody has a result for after two weeks is left out, so it can't clog the queue.
+  for (const row of pending) {
+    if (Number(row.fixture_id) < BACKUP_IDS || done.has(Number(row.fixture_id)) || now - new Date(row.kickoff).getTime() <= 14 * DAY) continue;
+    await patch(row, { status: "void", graded_at: new Date(now).toISOString() });
+    summary.voided++;
+  }
   summary.callsUsed = budget.spent;
   if (!summary.graded && (budget.statusError || budget.lastError)) summary.reason = [budget.statusError && `API-Football status check: ${budget.statusError}`, budget.lastError?.text].filter(Boolean).join("; ");
   return summary;

@@ -2076,6 +2076,11 @@ img{image-rendering:auto}
 .ps-chip.is-pick.miss b{color:var(--text-muted)}
 .ps-score{display:inline-flex;align-items:baseline;gap:5px;margin-left:auto;font-size:13px;font-weight:700;color:var(--text-dim);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ps-score small{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-faint,var(--text-muted))}
+.pred-strip{flex-wrap:wrap}
+.pred-marks{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ps-mark{padding:2px 8px;border-radius:9px;background:var(--fill);font-size:11px;line-height:16px;font-weight:700;white-space:nowrap}
+.ps-mark.hit{color:#1f9d48}
+.ps-mark.miss{color:var(--text-muted)}
 .ps-result{display:inline-grid;place-items:center;flex:0 0 auto;line-height:0}
 .ps-result.hit{color:#1f9d48}
 .ps-result.miss{color:var(--text-muted)}

@@ -521,3 +521,9 @@ insert into public.admin_emails (email) values
   ('michealkingg2006@gmail.com'),
   ('michealking200k@gmail.com')
 on conflict (email) do nothing;
+
+-- Backup providers' league and team ids are larger than a 32-bit integer.
+alter table public.predictions
+  alter column league_id type bigint,
+  alter column home_id type bigint,
+  alter column away_id type bigint;

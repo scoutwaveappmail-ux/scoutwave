@@ -4,6 +4,7 @@
 // football data service for anything.
 import { h, text } from "../utils/h.js";
 import { isFinished } from "../utils/fixtures.js";
+import { marksFor } from "../predictions/metrics.js";
 
 const OUTCOMES = [["home", "1"], ["draw", "X"], ["away", "2"]];
 const LEVEL = { high: 3, medium: 2, low: 1 };
@@ -17,6 +18,13 @@ export function outcomeOf(fx) {
   return home > away ? "home" : home < away ? "away" : "draw";
 }
 
+export function marksOf(prediction, fx) {
+  if (!isFinished(fx?.fixture?.status?.short)) return [];
+  const ft = fx?.score?.fulltime;
+  return marksFor(prediction, ft?.home ?? fx?.goals?.home, ft?.away ?? fx?.goals?.away);
+}
+export const markChips = (marks) => marks.map((m) => h("span", { className: "ps-mark " + (m.hit ? "hit" : "miss") }, [text("span", {}, (m.hit ? "\u2713 " : "\u2717 ") + m.label)]));
+
 // One sentence for screen readers (the row is a single button, so the strip itself is hidden from them).
 export function predictionSummary(prediction, fx) {
   if (!prediction) return "";
@@ -25,7 +33,7 @@ export function predictionSummary(prediction, fx) {
   const who = prediction.pick === "draw" ? "a draw" : prediction.pick === "home" ? home : away;
   const chance = prediction.probs?.[prediction.pick];
   const actual = isFinished(fx?.fixture?.status?.short) ? outcomeOf(fx) : null;
-  return `Prediction: ${who}${chance != null ? `, ${chance} percent` : ""}${actual ? (actual === prediction.pick ? ", correct" : ", missed") : ""}`;
+  return `Prediction: ${who}${chance != null ? `, ${chance} percent` : ""}${actual ? (actual === prediction.pick ? ", correct" : ", missed") : ""}${marksOf(prediction, fx).slice(1).map((m) => `, ${m.label} ${m.hit ? "correct" : "missed"}`).join("")}`;
 }
 
 const meter = (level) => h("span", { className: "pred-meter pred-conf-" + level, "aria-hidden": "true" }, [1, 2, 3].map((n) => h("i", { className: n <= LEVEL[level] ? "on" : "" })));
@@ -50,5 +58,6 @@ export function PredictionStrip(prediction, fx) {
     }),
     score && Number.isFinite(score.home) ? h("span", { className: "ps-score", title: "Likely score" }, [text("small", {}, "Pred"), text("span", {}, score.home + "\u2013" + score.away)]) : null,
     actual ? h("span", { className: "ps-result " + (actual === prediction.pick ? "hit" : "miss") }, [h("i", { "data-lucide": actual === prediction.pick ? "circle-check" : "x", style: { width: "15px", height: "15px" } })]) : null,
+    ...markChips(marksOf(prediction, fx).slice(1)),
   ]);
 }

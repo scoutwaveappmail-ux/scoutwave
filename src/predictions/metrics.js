@@ -53,6 +53,19 @@ export function scoreRank(matrix, h, a) {
 }
 export const scoreLogLoss = (matrix, h, a) => -Math.log(Math.max(1e-6, matrix?.[h]?.[a] ?? 0));
 
+// Hit or miss for each thing a shown prediction said, once the 90-minute score is known.
+export function marksFor(prediction, h, a) {
+  if (!prediction || !Number.isFinite(h) || !Number.isFinite(a)) return [];
+  const { pick, likelyScore: s, over25, btts, safe } = prediction;
+  return [
+    pick && { key: "winner", label: "Result", hit: pick === outcomeOf(h, a) },
+    Number.isFinite(s?.home) && { key: "score", label: "Score", hit: s.home === h && s.away === a },
+    Number.isFinite(over25) && { key: "ou", label: over25 >= 50 ? "Over 2.5" : "Under 2.5", hit: (over25 >= 50) === (h + a > 2) },
+    Number.isFinite(btts) && { key: "btts", label: btts >= 50 ? "BTTS yes" : "BTTS no", hit: (btts >= 50) === (h > 0 && a > 0) },
+    safe?.market && { key: "safe", label: "Safer pick", hit: safeHit(safe.market, h, a) },
+  ].filter(Boolean);
+}
+
 // Grade one prediction against the 90-minute result.
 export function gradeOne({ probs, matrix }, h, a) {
   const outcome = outcomeOf(h, a);

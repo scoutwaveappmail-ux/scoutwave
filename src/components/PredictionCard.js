@@ -1,5 +1,6 @@
 import { h, text } from "../utils/h.js";
 import { pickLabel } from "../predictions/engine.js";
+import { marksOf, markChips } from "./PredictionStrip.js";
 import { predictionLock } from "./PredictionLock.js";
 import { kickoffTime } from "../utils/fixtures.js";
 
@@ -40,6 +41,7 @@ export function PredictionCard(prediction, fx) {
     h("div", { className: "pred-pick" }, [text("span", {}, "Most likely"), text("strong", {}, pickLabel(prediction, fx) + (prediction.pick === "draw" ? "" : " to win"))]),
     bar(prediction.probs, fx),
     safeLine(prediction, fx),
+    marksOf(prediction, fx).length ? h("div", { className: "pred-marks", "aria-label": "How the prediction did" }, markChips(marksOf(prediction, fx))) : null,
     h("div", { className: "pred-stats" }, [
       stat("Likely score", likelyScore.home + " \u2013 " + likelyScore.away),
       stat("Expected goals", xg.home.toFixed(1) + " \u2013 " + xg.away.toFixed(1)),

@@ -95,7 +95,7 @@ export async function adminReport() {
   return {
     model: MODEL_VERSION, counts: count, headline, calibration: calib, versus, modelCompare,
     publishNeeds: minToPublish(), publishReady: rows.length >= minToPublish(),
-    recent: rows.slice(0, 15).map((r) => ({ fixtureId: r.fixture_id, kickoff: r.kickoff, league: r.league_name, home: r.home_name, away: r.away_name, score: `${r.home_goals}-${r.away_goals}`, pick: r.grade?.pick, pickCorrect: r.grade?.pickCorrect, topScoreRank: r.grade?.scoreRank })),
+    recent: rows.slice(0, 15).map((r) => ({ fixtureId: r.fixture_id, kickoff: r.kickoff, league: r.league_name, home: r.home_name, away: r.away_name, score: `${r.home_goals}-${r.away_goals}`, pick: r.grade?.pick, pickCorrect: r.grade?.pickCorrect, topScoreRank: r.grade?.scoreRank, exact: r.grade?.exact, overCorrect: r.grade?.overCorrect, bttsCorrect: r.grade?.bttsCorrect, safeHit: r.grade?.safe?.hit })),
   };
 }
 
