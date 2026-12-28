@@ -35,6 +35,14 @@ function leagueSection(group, props) {
 
 // "All" or only the matches with a stored prediction. Kept here so it survives a redraw or a change of day.
 let matchFilter = "all";
+let statusFilter = "all";
+const STATUS_VIEWS = [
+  ["all", "All", () => true],
+  ["live", "Live", (s) => isLive(s)],
+  ["upcoming", "Upcoming", (s) => ["NS", "TBD"].includes(s)],
+  ["finished", "Finished", (s) => ["FT", "AET", "PEN", "AWD", "WO"].includes(s)],
+  ["off", "Postponed", (s) => ["PST", "CANC", "ABD", "SUSP"].includes(s)],
+];
 
 export function HomeScreen(props) {
   const offset = props.selectedDayOffset || 0;
@@ -54,8 +62,20 @@ export function HomeScreen(props) {
     ]),
     DateStrip({ selectedOffset: offset, onSelectDay: props.onSelectDay }),
     filterBar(),
+    statusBar(),
     content,
   ]);
+
+  function statusBar() {
+    const bar = h("div", { className: "status-chips", role: "group", "aria-label": "Filter by match status" });
+    const paint = () => bar.replaceChildren(...STATUS_VIEWS.map(([id, label]) =>
+      text("button", { type: "button", "aria-pressed": String(statusFilter === id), onClick: () => {
+        statusFilter = id; paint();
+        if (content.getAttribute("aria-busy") !== "true" && loaded) showRows(lastRows);
+      } }, label)));
+    paint();
+    return bar;
+  }
 
   function filterBar() {
     if (!isFeatureOn("predictions")) { matchFilter = "all"; return null; }
@@ -80,7 +100,7 @@ export function HomeScreen(props) {
   const mayBeLive = (fx) => {
     if (isLive(fx.fixture?.status?.short)) return true;
     const since = Date.now() - Date.parse(fx.fixture?.date);
-    return fx.fixture?.status?.short === "NS" && since >= 0 && since < 3 * 3_600_000;
+    return fx.fixture?.status?.short === "NS" && since >= 0 && since < 6 * 3_600_000; // a late result is still waited for
   };
   if (offset === 0) {
     const timer = window.setInterval(async () => {
@@ -112,6 +132,8 @@ export function HomeScreen(props) {
       content.appendChild(h("div", { className: "empty-state" }, "No matches scheduled for this day."));
       return;
     }
+    const [, label, fits] = STATUS_VIEWS.find(([id]) => id === statusFilter);
+    const wanted = rows.filter((fx) => fits(fx.fixture?.status?.short));
     const mine = ++drawn; // a newer draw (live refresh, day change, filter) makes any unfinished older one stop
     const draw = (list, rankOf) => appendInPieces(content, groupByLeague(list, rankOf), (group) => leagueSection(group, props), { first: 10, isStale: () => mine !== drawn });
     // One banner after the third competition. The ad code loads on demand, so it never delays the scores.
@@ -122,16 +144,18 @@ export function HomeScreen(props) {
         if (ad && third?.classList.contains("ios-league-section")) third.after(ad);
       }).catch(() => {});
     }
-    if (matchFilter !== "predicted") return void draw(rows);
+    const none = (message) => content.appendChild(h("div", { className: "empty-state" }, message));
+    if (!wanted.length) return void none(`No ${label.toLowerCase()} matches on this day.`);
+    if (matchFilter !== "predicted") return void draw(wanted);
     content.setAttribute("aria-busy", "true");
     content.append(SkeletonMatchList({ leagues: 2, rows: 3 }));
     // Locked (Premium) predictions count too: the match has one, even if the pick is hidden.
     import("../predictions/engine.js").then(async (engine) => {
-      const found = await Promise.all(rows.map((fx) => engine.predictFixture(fx)));
+      const found = await Promise.all(wanted.map((fx) => engine.predictFixture(fx)));
       if (mine !== drawn) return;
       content.replaceChildren();
       content.removeAttribute("aria-busy");
-      const list = rows.filter((_, i) => found[i]);
+      const list = wanted.filter((_, i) => found[i]);
       if (list.length) draw(list, leaguePriority);
       else content.appendChild(h("div", { className: "empty-state" }, "No predicted matches for this day."));
     }).catch((error) => { if (mine === drawn) showError(error); });

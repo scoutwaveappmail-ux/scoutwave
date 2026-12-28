@@ -2741,6 +2741,11 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .mo-mini{margin-left:auto;margin-right:8px;font-size:17px;font-weight:800;opacity:0;transition:opacity .15s}
 .mo-mini.on{opacity:1}
 
+/* Match status filter */
+.status-chips{display:flex;gap:6px;overflow-x:auto;padding:4px 16px 8px;scrollbar-width:none}
+.status-chips button{flex:none;min-height:34px;padding:0 14px;border:1px solid transparent;border-radius:999px;background:var(--fill);color:var(--text-muted);font:inherit;font-size:13px;font-weight:600}
+.status-chips button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+
 /* =====================================================================================================================
    Responsive layout
    Phones (under 700px) are unchanged. The app column is sized by --app-w, which every centred, fixed element reads.

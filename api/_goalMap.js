@@ -49,7 +49,8 @@ const PERIOD = { FIRST_HALF: ["1H", "First Half"], SECOND_HALF: ["2H", "Second H
 
 export function statusOf(row) {
   const raw = String(pick(row, ["matchStatus", "status", "state"]) ?? "").toUpperCase().replace(/[\s-]+/g, "_");
-  const base = STATUS[raw] || (raw === "NOT_STARTED" ? STATUS.SCHEDULED : raw === "IN_PLAY" || raw === "INPLAY" ? STATUS.LIVE : null);
+  const same = { FT: "FINISHED", FULL_TIME: "FINISHED", FULLTIME: "FINISHED", ENDED: "FINISHED", COMPLETED: "FINISHED", AET: "AFTER_ET", PEN: "AFTER_PEN", HT: "HALF_TIME" };
+  const base = STATUS[raw] || STATUS[same[raw]] || (raw === "NOT_STARTED" ? STATUS.SCHEDULED : raw === "IN_PLAY" || raw === "INPLAY" ? STATUS.LIVE : null);
   const period = PERIOD[String(row?.matchPeriod || "").toUpperCase()];
   let [short, long] = base || ["NS", "Not Started"];
   if (short === "LIVE" && period) [short, long] = period; // a live match says which half it is in

@@ -10,6 +10,7 @@
 //   GOAL_API_BASE   override for testing; default https://api.goal-api.com/v1
 // Contract (docs): Authorization: Bearer <key>; { success, data, pagination } envelope; X-RateLimit-* headers; 429 with
 // Retry-After; data pages of up to 100 rows (limit / offset).
+import { awaitingResult } from "./_overdue.js";
 import { noteQuota, takeQuota } from "./_quota.js";
 import { env } from "./_admin.js";
 import { recordUsage } from "./_usage.js";
@@ -96,6 +97,6 @@ export async function goalServes(endpoint, params, { allowEmpty = true } = {}) {
   await recordUsage("goal", p.label, calls, 0);
   const mapped = mapFixtures(rows);
   if (!mapped.length && (!allowEmpty || rows.length)) return null; // unreadable rows are not passed off as "no matches"
-  const ttl = p.cache(mapped);
+  const ttl = awaitingResult(mapped) ? Math.min(p.cache(mapped), 120) : p.cache(mapped);
   return { status: 200, cache: "public, s-maxage=" + ttl + ", stale-while-revalidate=" + ttl * 4, body: mapped, source: "goal" };
 }

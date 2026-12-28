@@ -7,6 +7,7 @@
 //   KICKOFF_DAY_TTL       seconds a day list is cached (default 300)
 //   KICKOFF_API_TIMEOUT_MS  default 5000
 // Switched on/off and chosen as primary in the admin dashboard (/mingt-t -> Remote config).
+import { awaitingResult } from "./_overdue.js";
 import { noteQuota, takeQuota } from "./_quota.js";
 import { env } from "./_admin.js";
 import { recordUsage } from "./_usage.js";
@@ -36,7 +37,8 @@ export function mapKickoffFixture(row) {
   const ms = Date.parse(row?.date);
   const id = kickoffNumericId(row?.id);
   if (id === null || !Number.isFinite(ms) || !row?.home?.name || !row?.away?.name) return null;
-  const short = String(row.status?.short || "NS").toUpperCase();
+  const given = String(row.status?.short || "NS").toUpperCase().replace(/[\s-]+/g, "_");
+  const short = { FINISHED: "FT", FULL_TIME: "FT", FULLTIME: "FT", ENDED: "FT", COMPLETED: "FT", POSTPONED: "PST", CANCELLED: "CANC" }[given] || given;
   const started = !["NS", "PST", "CANC", "TBD"].includes(short);
   const done = ["FT", "AET", "PEN"].includes(short);
   const gh = num(row.score?.home), ga = num(row.score?.away);
@@ -104,5 +106,6 @@ export async function kickoffServes(endpoint, params, { allowEmpty = true } = {}
   await recordUsage("kickoff", p.label, 1, 0);
   const mapped = body.data.map(mapKickoffFixture).filter(Boolean).sort((a, b) => a.fixture.timestamp - b.fixture.timestamp);
   if (!mapped.length && (!allowEmpty || body.data.length)) return null;
-  return { status: 200, cache: "public, s-maxage=" + p.ttl + ", stale-while-revalidate=" + p.ttl * 4, body: mapped, source: "kickoff" };
+  const ttl = awaitingResult(mapped) ? Math.min(p.ttl, 120) : p.ttl;
+  return { status: 200, cache: "public, s-maxage=" + ttl + ", stale-while-revalidate=" + ttl, body: mapped, source: "kickoff" };
 }

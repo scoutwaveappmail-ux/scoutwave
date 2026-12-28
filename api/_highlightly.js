@@ -8,6 +8,7 @@
 //   HIGHLIGHTLY_MAX_PAGES      pages of 100 matches read per list (default 3)
 //   HIGHLIGHTLY_CLIPS_PER_DAY  highlight searches per server instance per day (default 30)
 // Switched on/off and chosen as primary in the admin dashboard (/mingt-t -> Remote config).
+import { awaitingResult } from "./_overdue.js";
 import { noteQuota, takeQuota } from "./_quota.js";
 import { env } from "./_admin.js";
 import { recordUsage } from "./_usage.js";
@@ -142,7 +143,8 @@ export async function highlightlyServes(endpoint, params, { allowEmpty = true } 
   if (live) mapped = mapped.filter((fx) => IN_PLAY.has(fx.fixture.status.short));
   mapped.sort((a, b) => a.fixture.timestamp - b.fixture.timestamp);
   if (!mapped.length && !allowEmpty) return null;
-  const ttl = live ? seconds("HIGHLIGHTLY_LIVE_TTL", 300) : seconds("HIGHLIGHTLY_DAY_TTL", 1800);
+  const day = seconds("HIGHLIGHTLY_DAY_TTL", 1800);
+  const ttl = live ? seconds("HIGHLIGHTLY_LIVE_TTL", 300) : awaitingResult(mapped) ? Math.min(day, 300) : day;
   return { status: 200, cache: "public, s-maxage=" + ttl + ", stale-while-revalidate=" + ttl * 4, body: mapped, source: "highlightly" };
 }
 
