@@ -3,6 +3,7 @@
 // service for a table or a prediction, and never computes a pick on the phone. No third-party prediction service either.
 import { store } from "../store.js";
 import { getAccessToken } from "../api/supabase.js";
+import { sameMatch } from "./sameMatch.js";
 
 // Resolves to the stored prediction, a locked teaser { locked: true, confidence, order } for someone who may not see
 // the pick, or null when none has been recorded for that match (yet). Lookups made in the same moment are sent as ONE
@@ -15,10 +16,10 @@ const LOCKED_REMEMBERED_MS = 30_000; // a lock may just be a hiccup (or a purcha
 let queue = null;
 
 // Unlocking a tip or becoming Premium changes the answers: forget the old ones.
-if (typeof window !== "undefined") window.addEventListener("scoutwave:entitlements-changed", () => { serverCache.clear(); listed.clear(); });
+if (typeof window !== "undefined") window.addEventListener("scoutwave:entitlements-changed", () => { serverCache.clear(); listed.clear(); recent = null; });
 
 let lastUser = store.getState().authUser?.id || null;
-store.subscribe((s) => { const now = s.authUser?.id || null; if (now !== lastUser) { lastUser = now; serverCache.clear(); } }); // signing in or out changes who may see what
+store.subscribe((s) => { const now = s.authUser?.id || null; if (now !== lastUser) { lastUser = now; serverCache.clear(); recent = null; } }); // signing in or out changes who may see what
 
 async function authHeader() {
   try { const token = await getAccessToken(); return token ? { Authorization: "Bearer " + token } : {}; } catch { return {}; }
@@ -76,13 +77,34 @@ export async function listPredicted(days = 3) {
   return items;
 }
 
+// Every stored prediction from the last two days on, for matches the app knows by another provider's id.
+let recent = null; // { at, promise }
+function recentPredictions() {
+  if (recent && Date.now() - recent.at < LIST_REMEMBERED_MS) return recent.promise;
+  const promise = authHeader()
+    .then((auth) => fetch("/api/predicted?days=7&past=1", { headers: { Accept: "application/json", ...auth }, cache: "no-store" }))
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => data?.matches || [])
+    .catch(() => { recent = null; return []; });
+  recent = { at: Date.now(), promise };
+  return promise;
+}
+
+async function byTeams(fx) {
+  if (!fx.teams?.home?.name) return null;
+  const found = sameMatch(fx, await recentPredictions());
+  if (!found) return null;
+  // fixtureId stays the stored one, so unlocking the pick unlocks what the server holds.
+  return found.prediction ? { ...found.prediction, fixtureId: found.id } : { locked: true, fixtureId: found.id, ...found.locked };
+}
+
 export function predictFixture(fx) {
   const id = fx?.fixture?.id;
   if (!id) return Promise.resolve(null);
   return fromServer(id).then((got) => {
     if (got?.full) return got.full;
     if (got?.locked) return { locked: true, fixtureId: id, ...got.locked };
-    return null; // nothing recorded for this match: there is nothing to show (and nothing is computed here)
+    return byTeams(fx); // recorded under another id, or not at all (nothing is computed here)
   });
 }
 

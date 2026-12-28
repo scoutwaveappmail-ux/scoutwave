@@ -14,10 +14,13 @@ const VIEWS = [["top", "Top picks"], ["time", "By kick-off"], ["open", "Unlocked
 // Today's not-yet-started matches that Scoutwave has predicted, listed by our own server (no football data service).
 function loadModelFeed() {
   const today = new Date().toDateString();
-  return listPredicted(1).then((items) => items
-    .filter(({ fx }) => new Date(fx.fixture.date).toDateString() === today && Date.parse(fx.fixture.date) > Date.now())
+  return listPredicted(3).then((all) => {
+    const ahead = all.filter(({ fx }) => Date.parse(fx.fixture.date) > Date.now());
+    const todays = ahead.filter(({ fx }) => new Date(fx.fixture.date).toDateString() === today);
+    return (todays.length ? todays : ahead) // nothing left today: show what is coming next
     // Top leagues first. Inside a league, the server's confidence rank (it covers locked matches too).
-    .sort((a, b) => leaguePriority(a.fx.league) - leaguePriority(b.fx.league) || (a.prediction.order ?? 999) - (b.prediction.order ?? 999) || (b.prediction.pickProb ?? 0) - (a.prediction.pickProb ?? 0)).slice(0, MAX_PICKS));
+    .sort((a, b) => leaguePriority(a.fx.league) - leaguePriority(b.fx.league) || (a.prediction.order ?? 999) - (b.prediction.order ?? 999) || (b.prediction.pickProb ?? 0) - (a.prediction.pickProb ?? 0)).slice(0, MAX_PICKS);
+  });
 }
 
 // Tracked accuracy: three plain numbers. Server-tracked (all matches, shown once enough are graded) replaces the on-device figure.
@@ -54,7 +57,7 @@ function modelFeed(isUnlocked) {
     count.textContent = shown.length + (shown.length === 1 ? " pick" : " picks");
     feed.replaceChildren(...(shown.length
       ? shown.map((i) => PredictionRow(i.prediction, i.fx, { locked: isLocked(i) }))
-      : [h("div", { className: "empty-state" }, items.length ? "You haven't unlocked any of today's picks yet." : "No predictable matches left today. Check back tomorrow.")]));
+      : [h("div", { className: "empty-state" }, items.length ? "You haven't unlocked any of today's picks yet." : "No predicted matches coming up yet. Check back soon.")]));
   };
   const filters = h("div", { className: "vip-filters", role: "group", "aria-label": "Show picks" }, VIEWS.map(([id, label]) =>
     h("button", { type: "button", "aria-pressed": String(id === view), onClick: (e) => {
@@ -92,7 +95,7 @@ export function VipTipsScreen({ isUnlocked, isVip = false, onRequestUpgrade = ()
   if (slip) slip.slot.hidden = true;
   picksPanel.append(...(live ? [
     h("div", { className: "section-heading vip-heading" }, [
-      h("div", {}, [text("span", { className: "section-kicker" }, "Predictions"), text("h2", {}, "Today's model picks")]),
+      h("div", {}, [text("span", { className: "section-kicker" }, "Predictions"), text("h2", {}, "Latest model picks")]),
       model.count,
     ]),
     model.filters,

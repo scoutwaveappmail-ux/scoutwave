@@ -26,9 +26,10 @@ import { openShareSheet } from "./ShareSheet.js";
 import { showToast } from "../toast.js";
 import { navigate } from "../router.js";
 import { safeMessage } from "../utils/errors.js";
+import { matchOverview, h2hBar } from "./MatchOverview.js";
 
 const TABS = [
-  ["summary", "Summary"],
+  ["summary", "Overview"],
   ["events", "Events"],
   ["lineups", "Lineups"],
   ["ratings", "Ratings"],
@@ -113,6 +114,18 @@ export function MatchScreen({ fixtureId, matchTab = "summary", isFavorite, onBac
       load: () => fixturePromise.then((fixture) => loadTab(id, fixture)),
     })),
   });
+
+  // Once the big scoreboard has scrolled away, the header keeps the score in view.
+  const mini = h("span", { className: "mo-mini mono", "aria-hidden": "true" });
+  page.firstElementChild?.append(mini);
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(([entry]) => {
+      const fx = view.fixture, goals = fx?.goals;
+      const show = !entry.isIntersecting && goals?.home != null;
+      if (show) mini.textContent = `${goals.home} - ${goals.away}`;
+      mini.classList.toggle("on", show);
+    }, { rootMargin: "-60px 0px 0px 0px" }).observe(hero);
+  }
 
   // Live matches refresh themselves once a minute (the provider's own data only
   // moves that fast, and every poll costs one request). A change in score,
@@ -416,6 +429,7 @@ function renderSummary(fx) {
   const h2hSlot = h("div", { className: "h2h-loading" }, [SkeletonCards({ count: 1 })]);
   const clips = isFinished(status.short) ? clipsCard(fx) : null;
   const root = h("section", { className: "match-panel real-match-panel" }, [
+    matchOverview(fx),
     h("div", { className: "card match-summary-card" }, [
       text("span", { className: "section-kicker" }, "Match status"),
       text("strong", { className: "match-summary-status" }, status.long || status.short || "Scheduled"),
@@ -470,6 +484,7 @@ function renderH2H(rows, home, away) {
   const draws = recent.filter((r) => r.goals?.home != null && r.goals.home === r.goals.away && !r.teams?.home?.winner && !r.teams?.away?.winner).length;
 
   return h("div", { className: "h2h-block" }, [
+    h2hBar(winsFor(home), draws, winsFor(away)),
     h("div", { className: "h2h-summary" }, [
       statPill((home.name || "Home") + " wins", winsFor(home)),
       statPill("Draws", draws),

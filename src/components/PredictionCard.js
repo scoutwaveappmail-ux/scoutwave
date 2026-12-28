@@ -73,7 +73,7 @@ export function PredictionLockedCard(prediction, fx) {
       text("strong", {}, "This pick is for Premium members"),
       text("p", {}, `Most likely result, win chances, likely score and expected goals for ${fx.teams?.home?.name || "the home side"} v ${fx.teams?.away?.name || "the away side"}.`),
     ]),
-    predictionLock(fx.fixture?.id),
+    predictionLock(prediction.fixtureId ?? fx.fixture?.id),
   ]);
 }
 
@@ -103,7 +103,7 @@ export function PredictionRow(prediction, fx, { locked = false } = {}) {
       side(fx.teams?.away, "Away"),
     ]),
     locked
-      ? h("div", {}, [h("div", { className: "vip-lock" }, [h("i", { "data-lucide": "lock" }), text("span", {}, "Prediction locked")]), predictionLock(fx.fixture?.id)])
+      ? h("div", {}, [h("div", { className: "vip-lock" }, [h("i", { "data-lucide": "lock" }), text("span", {}, "Prediction locked")]), predictionLock(prediction.fixtureId ?? fx.fixture?.id)])
       : h("div", {}, [
           h("div", { className: "vip-pick" }, [
             text("span", { className: "eyebrow" }, "Model pick"),

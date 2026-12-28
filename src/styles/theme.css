@@ -2695,6 +2695,52 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .news-more .news-skeleton{width:100%;margin:0}
 .news-more .news-more-button{justify-self:center;width:100%;max-width:320px;min-height:48px;border-radius:14px}
 
+/* Match overview */
+.mo,.mo-h2h{--mo-home:var(--accent);--mo-away:#1f9d48}
+.mo{display:grid;gap:12px}
+.mo-slot:empty{display:none}
+.mo-legend{display:flex;justify-content:space-between;gap:16px;font-size:13px;font-weight:600}
+.mo-legend span{min-width:0;padding:0 8px;border-left:3px solid var(--mo-home)}
+.mo-legend span:last-child{border-left:0;border-right:3px solid var(--mo-away);text-align:right}
+.mo-card{display:grid;gap:12px;margin:0;padding:16px}
+.mo-title{margin:0;font-size:16px}
+.mo-label{display:block;font-size:12px;color:var(--text-muted);text-align:center}
+.mo-rings{display:flex;justify-content:space-around;gap:4px}
+.mo-ring-row{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:14px}
+.mo-ring{width:40px;height:40px;border-radius:50%;-webkit-mask:radial-gradient(circle,transparent 14px,#000 15px);mask:radial-gradient(circle,transparent 14px,#000 15px)}
+.mo-bar-row{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;align-items:end;gap:10px;text-align:center}
+.mo-bar{display:flex;height:4px;margin-top:5px;border-radius:2px;overflow:hidden;background:var(--mo-away)}
+.mo-bar.none{background:var(--fill)}
+.mo-bar i{background:var(--mo-home)}
+.mo-bar.none i{display:none}
+.mo-head{display:flex;justify-content:space-between;align-items:center}
+.mo-toggle{min-height:32px;padding:0 12px;border:0;border-radius:999px;background:var(--fill);color:var(--text-muted);font:inherit;font-size:12px;font-weight:600}
+.mo-toggle[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.mo-events{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.mo-event{display:flex;align-items:center;gap:12px}
+.mo-event.away{flex-direction:row-reverse;text-align:right}
+.mo-events.goals-only .mo-event:not(.goal){display:none}
+.mo-minute{width:44px;font-weight:700}
+.mo-score{min-width:52px;padding:5px 10px;border-radius:8px;background:var(--mo-home);color:#fff;text-align:center}
+.away .mo-score{background:var(--mo-away)}
+.mo-cardmark{width:12px;height:17px;margin:0 20px;border-radius:2px;background:#f5c518}
+.mo-cardmark.red{background:#e5383b}
+.mo-player{min-width:0;font-size:13px}
+.mo-form-row{display:grid;grid-template-columns:28px minmax(0,1fr) 36px 48px 40px;align-items:center;gap:6px;text-align:center;font-size:13px}
+.mo-form-head{font-size:11px;color:var(--text-muted)}
+.mo-crest{width:26px;height:26px;object-fit:contain}
+.mo-crest-name{overflow:hidden;font-size:10px}
+.mo-letters{display:flex;gap:4px}
+.mo-letter{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#8e8e93;color:#fff;font-size:11px}
+.mo-letter.W{background:#1f9d48}
+.mo-letter.L{background:#e5383b}
+.mo-h2h{display:flex;gap:4px;margin-bottom:10px;color:#fff;font-size:12px;font-weight:700;text-align:center}
+.mo-h2h span{flex-basis:0;min-width:44px;padding:8px 0;border-radius:8px;background:var(--mo-home)}
+.mo-h2h .draw{background:#b7860b}
+.mo-h2h .away{background:var(--mo-away)}
+.mo-mini{margin-left:auto;margin-right:8px;font-size:17px;font-weight:800;opacity:0;transition:opacity .15s}
+.mo-mini.on{opacity:1}
+
 /* =====================================================================================================================
    Responsive layout
    Phones (under 700px) are unchanged. The app column is sized by --app-w, which every centred, fixed element reads.

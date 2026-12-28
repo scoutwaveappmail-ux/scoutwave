@@ -69,8 +69,8 @@ await test("a match row gets its stored prediction, with one request to our own 
   assert.ok(all(rowB).some((n) => n.className === "pred-strip is-locked"), "locked for this person");
   assert.ok(!all(rowC).some((n) => /pred-strip/.test(n.className)), "no stored prediction: the row is untouched");
   assert.equal(mainOf(rowC).attrs["aria-label"], "Arsenal vs Chelsea");
-  assert.equal(asked.length, 1, "all three lookups went out as one request: " + asked.join(" | "));
-  assert.ok(asked.every((u) => u.startsWith("/api/predictions?fixtures=")), "only our own server was asked");
+  assert.equal(asked.filter((u) => u.startsWith("/api/predictions?")).length, 1, "all three lookups went out as one request: " + asked.join(" | "));
+  assert.ok(asked.every((u) => u.startsWith("/api/predict")), "only our own server was asked");
 });
 await test("with the predictions flag off, a row asks for nothing", async () => {
   window.localStorage.setItem("scoutwave.flag.predictions", "off"); asked.length = 0;
