@@ -12,7 +12,7 @@ export function createAsyncPage({ title, onBack, fetchData, renderBody, notFound
   body.setAttribute("aria-busy", "true");
   body.appendChild(skeletonFor("overview"));
 
-  fetchData().then((result) => {
+  const load = () => fetchData().then((result) => {
     body.innerHTML = "";
     body.removeAttribute("aria-busy");
     if (!result) {
@@ -23,8 +23,17 @@ export function createAsyncPage({ title, onBack, fetchData, renderBody, notFound
   }).catch((err) => {
     body.innerHTML = "";
     body.removeAttribute("aria-busy");
-    body.appendChild(text("div", { className: "async-error-state" }, safeMessage(err, "Couldn't load — check your connection.")));
+    const message = navigator.onLine === false ? "You're offline. Reconnect and try again." : safeMessage(err, "Couldn't load — check your connection.");
+    body.appendChild(h("div", { className: "async-error-state", role: "alert" }, [
+      text("p", {}, message),
+      h("button", { type: "button", className: "secondary-button", onClick: () => {
+        body.replaceChildren(skeletonFor("overview"));
+        body.setAttribute("aria-busy", "true");
+        load();
+      } }, "Try again"),
+    ]));
   });
+  load();
 
   return container;
 }

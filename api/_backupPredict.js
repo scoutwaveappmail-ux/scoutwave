@@ -29,7 +29,7 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
   const list = async (id, date) => {
     try { return (await SECONDARY[id]("fixtures", new URLSearchParams({ date }), { allowEmpty: true }))?.body || null; } catch { return null; }
   };
-  const history = Math.max(1, setting("PREDICT_BACKUP_HISTORY_DAYS", 30));
+  const history = Math.max(1, setting("PREDICT_BACKUP_HISTORY_DAYS", 60));
   const minGames = Math.max(1, setting("PREDICT_BACKUP_MIN_GAMES", 3));
 
   for (const id of providerOrder(await providerSettings()).filter((i) => SECONDARY[i])) {
@@ -41,6 +41,7 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
     }
     if (!upcoming.length) continue; // try the next provider
     out.source = id;
+    out.historyDays = history;
     out.fixtures = upcoming.length;
 
     // Past results. A finished day never changes, so it is saved and bought only once; a few new days per run.

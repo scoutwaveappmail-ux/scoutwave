@@ -320,7 +320,7 @@ export function explainNothing(s) {
   if (!s.fixtures) why.push("no upcoming matches were listed");
   if (already) why.push(`${n(already, "match")} already recorded`);
   if (writeError) why.push(`saving to the database failed (${writeError})`);
-  if (b?.thin) why.push(`${n(b.thin, "match")} had too few recent results (${n(b.daysRead, "past day", "past days")} read so far; run it again to read more)`);
+  if (b?.thin) why.push(`${n(b.thin, "match")} had too few recent results (${n(b.daysRead, "past day", "past days")} read${b.daysRead < b.historyDays ? " so far; run it again to read more" : ""})`);
   if (!b && s.noTable) why.push(`${n(s.noTable, "match")} had no usable team figures`);
   if (!b && s.leaguesSkipped) why.push(`${n(s.leaguesSkipped, "competition", "competitions")} could not be read`);
   const api = !b && Object.values(s.apiErrors || {})[0];

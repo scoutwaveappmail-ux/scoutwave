@@ -21,14 +21,12 @@ export function HubScreen({ onBack }) {
   const root = h("main", { className: "screen hub-screen" }, [PageHeader({ title: "Transfers & injuries", onBack }), body]);
   let clubs = [], club = null, tab = "transfers", token = 0;
 
-  const itemCardPromise = import("./NewsScreen.js").then((m) => m.itemCard);
-
   async function drawTab() {
     const mine = ++token;
     const panel = body.querySelector(".hub-panel");
     panel.replaceChildren(note("Loading\u2026"));
     try {
-      const itemCard = await itemCardPromise;
+      const { itemCard } = await import("./NewsScreen.js");
       const data = tab === "transfers" ? await loadTransfers(club) : await loadInjuries(club);
       if (mine !== token) return;
       panel.replaceChildren();

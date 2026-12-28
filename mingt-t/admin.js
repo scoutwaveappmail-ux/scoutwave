@@ -1280,7 +1280,7 @@ async function viewPredictions(main) {
 
   main.replaceChildren(
     ...header("Predictions", `Server-side tracking of model ${r.model}: recorded before kick-off, graded on the 90-minute result.`),
-    el("div", { class: "filters", role: "group", "aria-label": "Prediction sections" }, tabs),
+    el("div", { class: "filters section-tabs", role: "group", "aria-label": "Prediction sections" }, tabs),
     ...panels
   );
 }

@@ -4,10 +4,12 @@ import { listPredicted, serverAccuracy } from "../predictions/engine.js";
 import { accuracySummary } from "../predictions/tracker.js";
 import { PredictionRow } from "./PredictionCard.js";
 import { SkeletonRow } from "./Skeleton.js";
+import { adSlot } from "./AdSlot.js";
 import { safeMessage } from "../utils/errors.js";
 import { leaguePriority } from "../predictions/tiers.js";
 
 const MAX_PICKS = 12;
+const VIEWS = [["top", "Top picks"], ["time", "By kick-off"], ["open", "Unlocked"]];
 
 // Today's not-yet-started matches that Scoutwave has predicted, listed by our own server (no football data service).
 function loadModelFeed() {
@@ -44,17 +46,28 @@ function accuracySection() {
 function modelFeed(isUnlocked) {
   const feed = h("div", { className: "vip-list" }, [SkeletonRow({ lines: 2 }), SkeletonRow({ lines: 2 })]);
   const count = text("span", { className: "muted-count" }, "");
-  const load = () => loadModelFeed().then((items) => {
-    count.textContent = items.length + (items.length === 1 ? " pick" : " picks");
-    feed.replaceChildren(...(items.length
-      ? items.map(({ fx, prediction }) => PredictionRow(prediction, fx, { locked: prediction.locked === true || !isUnlocked(fx.fixture.id) }))
-      : [h("div", { className: "empty-state" }, "No predictable matches left today. Check back tomorrow.")]));
-  }).catch((error) => {
+  let items = null, view = "top";
+  const isLocked = ({ fx, prediction }) => prediction.locked === true || !isUnlocked(fx.fixture.id);
+  const draw = () => {
+    if (!items) return;
+    const shown = view === "open" ? items.filter((i) => !isLocked(i)) : view === "time" ? [...items].sort((a, b) => Date.parse(a.fx.fixture.date) - Date.parse(b.fx.fixture.date)) : items;
+    count.textContent = shown.length + (shown.length === 1 ? " pick" : " picks");
+    feed.replaceChildren(...(shown.length
+      ? shown.map((i) => PredictionRow(i.prediction, i.fx, { locked: isLocked(i) }))
+      : [h("div", { className: "empty-state" }, items.length ? "You haven't unlocked any of today's picks yet." : "No predictable matches left today. Check back tomorrow.")]));
+  };
+  const filters = h("div", { className: "vip-filters", role: "group", "aria-label": "Show picks" }, VIEWS.map(([id, label]) =>
+    h("button", { type: "button", "aria-pressed": String(id === view), onClick: (e) => {
+      view = id;
+      for (const b of e.currentTarget.parentNode.children) b.setAttribute("aria-pressed", String(b === e.currentTarget));
+      draw();
+    } }, label)));
+  const load = () => loadModelFeed().then((found) => { items = found; draw(); }).catch((error) => {
     feed.replaceChildren(h("div", { className: "error-state", role: "alert" }, [text("p", {}, safeMessage(error, "Predictions couldn't be loaded. Try again shortly.")),
       h("button", { type: "button", className: "secondary-button", onClick: () => { feed.replaceChildren(SkeletonRow({ lines: 2 }), SkeletonRow({ lines: 2 })); load(); } }, "Try again")]));
   });
   load();
-  return { feed, count };
+  return { feed, count, filters };
 }
 
 // Predictions | Slip Generator. The generator loads only when its tab is opened.
@@ -78,13 +91,16 @@ export function VipTipsScreen({ isUnlocked, isVip = false, onRequestUpgrade = ()
   )) : null;
   if (slip) slip.slot.hidden = true;
   picksPanel.append(...(live ? [
-    accuracySection(),
     h("div", { className: "section-heading vip-heading" }, [
       h("div", {}, [text("span", { className: "section-kicker" }, "Predictions"), text("h2", {}, "Today's model picks")]),
       model.count,
     ]),
+    model.filters,
     h("div", {}, [model.feed, h("p", { className: "pred-footnote" }, [h("i", { "data-lucide": "info" }), text("span", {}, "Picks come from Scoutwave's own statistical model, built from this season's league results. They are estimates, not guarantees or betting advice.")])]),
-  ] : [h("div", { className: "empty-state" }, "Predictions are unavailable right now. Check back soon.")]));
+    adSlot("rect"),
+    accuracySection(),
+    adSlot("banner"),
+  ] : [h("div", { className: "empty-state" }, "Predictions are unavailable right now. Check back soon.")]).filter(Boolean));
 
   return h("main", { className: "screen vip-screen" }, [
     h("section", { className: "vip-hero" }, [

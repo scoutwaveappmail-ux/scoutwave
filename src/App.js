@@ -1,4 +1,5 @@
 import { h } from "./utils/h.js";
+import { watchConnection } from "./utils/offline.js";
 import { store, UNLOCK_COST } from "./store.js";
 import { navigate, initRouter, goBack } from "./router.js";
 import { showToast } from "./toast.js";
@@ -424,3 +425,5 @@ if ("serviceWorker" in navigator && window.isSecureContext) {
     navigator.serviceWorker.register("/sw.js").catch((error) => console.warn("Service worker not registered:", error));
   });
 }
+
+watchConnection();
