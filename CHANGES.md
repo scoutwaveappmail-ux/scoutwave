@@ -1,3 +1,18 @@
+# Changes: news button
+- Says "Read the full news"; open-link icon sits beside the text without its circle.
+
+# Changes: share panel and day picker
+- Share opens our own panel: copy link, WhatsApp, Telegram, X, Facebook, email, picture. News stories use it too.
+- New day picker in the draggable drawer; swipe to change month.
+
+# Changes: match page redesign
+- Full-width tinted header, competition name in the bar, uncrowded buttons.
+- Finished matches without `goals` show the full-time score, never dashes.
+- Empty head-to-head card is hidden; duplicate status removed.
+
+# Changes: home filters
+- "Predicted" is now a chip in the status row; the All matches / Predicted switch is gone.
+
 # Changes: admin Placements page
 - Three sections: Overview, Spaces, Campaigns; button to the space editor.
 
