@@ -115,6 +115,8 @@ export function MatchScreen({ fixtureId, matchTab = "summary", isFavorite, onBac
     })),
   });
 
+  page.classList.add("match-page");
+
   // Once the big scoreboard has scrolled away, the header keeps the score in view.
   const mini = h("span", { className: "mo-mini mono", "aria-hidden": "true" });
   page.firstElementChild?.append(mini);

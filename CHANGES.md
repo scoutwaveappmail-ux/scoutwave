@@ -1,3 +1,13 @@
+# Changes: admin Placements page
+- Three sections: Overview, Spaces, Campaigns; button to the space editor.
+
+# Changes: admin Predictions page
+- Four sections: Overview, Matches, Accuracy, Sources. Comparisons and latest graded now sit under Accuracy.
+
+# Changes: compact match page
+- Smaller type and tighter controls; underlined match tabs.
+- Overview: new goal and card timeline; corners and cards sit beside the shot bars.
+
 # Changes: push notifications removed
 - Removed push alerts from the app, the admin Broadcast page and device figures, the server jobs and the web-push package. Followed-player banners stay.
 - Old devices give up their subscription at the next update.

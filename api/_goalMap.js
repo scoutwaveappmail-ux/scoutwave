@@ -88,7 +88,7 @@ export function mapFixture(row) {
   const date = kickoffOf(row), home = teamOf(row, "home"), away = teamOf(row, "away");
   if (id === null || !date || !home.name || !away.name) return null;
   const status = statusOf(row);
-  const gh = num(row.homeScore), ga = num(row.awayScore);
+  const gh = num(pick(row, ["homeScore", "homeTeamScore"]) ?? row.score?.home), ga = num(pick(row, ["awayScore", "awayTeamScore"]) ?? row.score?.away);
   const started = !["NS", "PST", "CANC"].includes(status.short);
   const done = ["FT", "AET", "PEN"].includes(status.short);
   const decided = started && gh !== null && ga !== null && gh !== ga;

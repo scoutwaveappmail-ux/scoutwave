@@ -957,6 +957,7 @@ async function viewSecurity(main) {
 const SLOT_NAMES = { news_list: "In the news list", news_top: "Top of a story", news_inline: "Middle of a story", news_bottom: "End of a story" };
 const rate = (v) => (v == null ? "–" : (v * 100).toFixed(v < 0.1 ? 2 : 1) + "%");
 
+let placementSection = "results";
 async function viewPlacements(main) {
   const r = await api("placements_report");
   if (!r.ready) {
@@ -965,13 +966,14 @@ async function viewPlacements(main) {
   }
   const stat = (num, lbl) => el("div", { class: "card stat" }, [el("div", { class: "num", text: num }), el("div", { class: "lbl", text: lbl })]);
   const stateTone = { live: "ok", scheduled: "warn", ended: "bad", off: "" };
-  main.replaceChildren(
-    ...header("Placements", "How often each ad or promotion space is seen and tapped, last 30 days. Counts only: no person, device or address is stored."),
-    el("div", { class: "stack" }, [
+  // Three sections, matching the Predictions page. The open one survives a refresh.
+  const SECTIONS = [
+    ["results", "Overview", [
       el("div", { class: "grid" }, [stat(String(r.totals.views), "Views"), stat(String(r.totals.clicks), "Taps"), stat(rate(r.totals.ctr), "Tap rate")]),
       barChart({ title: "Views per day", days: r.days, stacks: [{ label: "Views", key: "views", tone: "tone-a" }], hint: "A view is counted when at least half of the space has been on screen for a second, once per visit. People who send Do Not Track or Global Privacy Control are not counted, so real figures are a little higher." }),
       barChart({ title: "Taps per day", days: r.days, stacks: [{ label: "Taps", key: "clicks", tone: "tone-c" }] }),
-      el("div", { class: "card tablewrap" }, [
+    ]],
+    ["spaces", "Spaces", [el("div", { class: "card tablewrap" }, [
         el("h2", { text: "By space" }),
         el("table", {}, [
           el("thead", {}, [el("tr", {}, ["Space", "State", "Headline", "Views", "Taps", "Tap rate"].map((x) => el("th", { text: x })))]),
@@ -981,17 +983,29 @@ async function viewPlacements(main) {
             el("td", { text: s.headline || "–" }), el("td", { text: String(s.views) }), el("td", { text: String(s.clicks) }), el("td", { text: rate(s.ctr) }),
           ]))),
         ]),
-        el("p", { class: "sub", text: "Set the headline, link and run dates under Remote config > News placements." }),
-      ]),
-      el("div", { class: "card tablewrap" }, [
+        el("div", { class: "row" }, [el("button", { class: "btn small", type: "button", text: "Edit spaces in Remote config", onClick: () => { location.hash = "#/config"; } })]),
+      ])]],
+    ["campaigns", "Campaigns", [el("div", { class: "card tablewrap" }, [
         el("h2", { text: "By campaign" }),
         r.slots.some((s) => s.campaigns.length) ? el("table", {}, [
           el("thead", {}, [el("tr", {}, ["Space", "Campaign", "Views", "Taps", "Tap rate"].map((x) => el("th", { text: x })))]),
           el("tbody", {}, r.slots.flatMap((s) => s.campaigns.map((c) => el("tr", {}, [el("td", { text: SLOT_NAMES[s.slot] || s.slot }), el("td", { text: (c.title || "") + (c.current ? "" : "") + " (" + c.campaign + ")" }), el("td", { text: String(c.views) }), el("td", { text: String(c.clicks) }), el("td", { text: rate(c.ctr) })])))),
         ]) : el("div", { class: "empty", text: "Nothing counted yet. Switch a space on and open a story." }),
         el("p", { class: "sub", text: "Changing a space's headline or link starts a new campaign, so each version has its own figures." }),
-      ]),
-    ])
+      ])]],
+  ];
+  const panels = SECTIONS.map(([, , items]) => el("div", { class: "stack" }, items));
+  const show = (id) => {
+    placementSection = id;
+    SECTIONS.forEach(([key], i) => { panels[i].hidden = key !== id; tabs[i].setAttribute("aria-pressed", String(key === id)); });
+  };
+  const tabs = SECTIONS.map(([id, label]) => el("button", { class: "pill", type: "button", text: label, onClick: () => show(id) }));
+  show(placementSection);
+
+  main.replaceChildren(
+    ...header("Placements", "How often each ad or promotion space is seen and tapped, last 30 days. Counts only: no person, device or address is stored."),
+    el("div", { class: "filters section-tabs", role: "group", "aria-label": "Placement sections" }, tabs),
+    ...panels
   );
 }
 
@@ -1228,29 +1242,8 @@ async function viewPredictions(main) {
     ]), el("p", { class: "sub", text: "Judge by log loss over a few hundred matches. A few dozen is mostly luck." })]);
   };
 
-  // Four sections instead of one very long page. The open one survives the refresh after a job runs.
-  const SECTIONS = [
-    ["summary", "Summary", [
-      el("div", { class: "card" }, [
-        el("h2", { text: "Run jobs and publishing" }),
-        el("p", { class: "sub", text: r.publishReady ? `Enough matches graded (${r.publishNeeds}+). The app can show a real accuracy figure.` : `${h.n || 0} of ${r.publishNeeds} graded matches needed before the app shows an accuracy figure. Until then it only shows the count.` }),
-        el("div", { class: "row" }, [predictBtn, gradeBtn]),
-      ]),
-      el("div", { class: "grid" }, [
-        stat(String(c.total ?? 0), `Matches tracked, ${c.pending ?? 0} waiting, ${c.graded ?? 0} graded`),
-        stat(pc(h.winnerAccuracy), `Winner picked right (${h.n || 0} matches)`),
-        stat(dec(h.brier), "Brier score (0.667 = guessing)"),
-        stat(dec(h.logLoss), "Log loss (1.099 = guessing)"),
-      ]),
-      el("div", { class: "grid" }, [
-        stat(pc(h.exactScore), "Exact score"), stat(pc(h.top3Score), "Real score in top 3"), stat(pc(h.top5Score), "Real score in top 5"),
-        stat(`${pc(h.overUnderAccuracy)} / ${pc(h.bttsAccuracy)}`, "Over/under 2.5 / both teams score"),
-      ]),
-    ]],
-    ["sources", "Sources", [sourcesCard()]],
-    ["matches", "Matches", [
-      predictedMatchesCard(),
-      el("div", { class: "card tablewrap" }, [el("h2", { text: "Latest graded" }), r.recent?.length ? stackTable(el("table", {}, [
+  // Four sections by job: run it, browse the matches, judge the model, manage what the AI reads.
+  const latestGraded = el("div", { class: "card tablewrap" }, [el("h2", { text: "Latest graded" }), r.recent?.length ? stackTable(el("table", {}, [
         el("thead", {}, [el("tr", {}, ["Kick-off", "Match", "Our pick", "Result", "Real score ranked", "Correct score", "O/U 2.5", "BTTS", "Safer pick"].map((x) => el("th", { text: x })))]),
         el("tbody", {}, r.recent.map((m) => el("tr", {}, [
           el("td", { "data-sort": stamp(m.kickoff), text: when(m.kickoff) }),
@@ -1260,15 +1253,40 @@ async function viewPredictions(main) {
           el("td", { text: m.topScoreRank ? "#" + m.topScoreRank : "outside grid" }),
           ...[m.exact, m.overCorrect, m.bttsCorrect, m.safeHit].map((v) => el("td", { text: v == null ? "–" : v ? "✓" : "✗" })),
         ]))),
-      ])) : el("div", { class: "empty", text: "Nothing graded yet." })]),
+      ])) : el("div", { class: "empty", text: "Nothing graded yet." })]);
+  const group = (title, note, ...items) => el("section", { class: "stack" }, [
+    el("div", { class: "group-head" }, [el("h2", { text: title }), el("p", { class: "sub", text: note })]), ...items,
+  ]);
+  const job = (title, note, button) => el("div", { class: "card job" }, [el("h2", { text: title }), el("p", { class: "sub", text: note }), button]);
+  const SECTIONS = [
+    ["summary", "Overview", [
+      el("div", { class: "grid three" }, [stat(String(c.total ?? 0), "Matches tracked"), stat(String(c.pending ?? 0), "Waiting for a result"), stat(String(c.graded ?? 0), "Graded")]),
+      el("div", { class: "grid wide" }, [
+        job("1. Record", "Saves predictions for matches that haven't kicked off.", predictBtn),
+        job("2. Grade", "Scores finished matches against the 90-minute result.", gradeBtn),
+      ]),
+      el("div", { class: "card" }, [
+        el("h2", { text: "Public accuracy figure" }),
+        el("p", { class: "sub", text: r.publishReady ? `Enough matches graded (${r.publishNeeds}+). The app can show a real accuracy figure.` : `${h.n || 0} of ${r.publishNeeds} graded matches needed before the app shows an accuracy figure. Until then it only shows the count.` }),
+      ]),
     ]],
+    ["matches", "Matches", [predictedMatchesCard()]],
     ["accuracy", "Accuracy", [
-      el("div", { class: "grid" }, [calTable("Calibration: match result", r.calibration?.outcome || []), calTable("Calibration: over 2.5 goals", r.calibration?.over25 || []), calTable("Calibration: both teams score", r.calibration?.btts || [])]),
+      group("Match result and goals", `Based on ${h.n || 0} graded matches.`, el("div", { class: "grid three" }, [
+        stat(pc(h.winnerAccuracy), "Winner picked right"),
+        stat(pc(h.overUnderAccuracy), "Over/under 2.5 right"),
+        stat(pc(h.bttsAccuracy), "Both teams score right"),
+        stat(dec(h.brier), "Brier score (0.667 = guessing)"),
+        stat(dec(h.logLoss), "Log loss (1.099 = guessing)"),
+      ])),
+      group("Exact scores", "How often the real score was among our likeliest.", el("div", { class: "grid three" }, [
+        stat(pc(h.exactScore), "Exact score"), stat(pc(h.top3Score), "In top 3"), stat(pc(h.top5Score), "In top 5"),
+      ])),
+      group("Calibration", "When we give a chance, does it happen that often?", el("div", { class: "grid wide" }, [calTable("Match result", r.calibration?.outcome || []), calTable("Over 2.5 goals", r.calibration?.over25 || []), calTable("Both teams score", r.calibration?.btts || [])])),
+      group("Comparisons", "Against other model versions and the bookmakers.", ...(r.modelCompare || []).map((m) => modelCard(r.model, m)), versus("the bookmaker market", r.versus?.market)),
+      latestGraded,
     ]],
-    ["compare", "Comparisons", [
-      ...(r.modelCompare || []).map((m) => modelCard(r.model, m)),
-      versus("the bookmaker market", r.versus?.market),
-    ]],
+    ["sources", "Sources", [sourcesCard()]],
   ];
   const panels = SECTIONS.map(([, , items]) => el("div", { class: "stack" }, items));
   const show = (id) => {

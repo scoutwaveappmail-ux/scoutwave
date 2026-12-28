@@ -103,7 +103,8 @@ async function dayRows(date, timezone, label) {
   const ttl = 1000 * Math.max(60, Number(env(label === "fixtures/live" ? "HIGHLIGHTLY_LIVE_TTL" : "HIGHLIGHTLY_DAY_TTL")) || (label === "fixtures/live" ? 300 : 1800));
   const key = date + "|" + (timezone || "");
   const hit = dayCache.get(key);
-  if (hit && Date.now() - hit.at < ttl) return hit.rows;
+  // A list still waiting for results is not kept as long.
+  if (hit && Date.now() - hit.at < (awaitingResult(hit.rows.map(mapHighlightlyFixture).filter(Boolean)) ? Math.min(ttl, 300_000) : ttl)) return hit.rows;
   const pages = Math.max(1, Number(env("HIGHLIGHTLY_MAX_PAGES")) || 3);
   const rows = [];
   for (let page = 0; page < pages; page++) {

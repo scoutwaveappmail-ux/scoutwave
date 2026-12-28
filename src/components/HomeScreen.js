@@ -6,6 +6,7 @@ import { observeFixtures } from "../liveAlerts.js";
 import { store } from "../store.js";
 import { pollMs } from "../perf.js";
 import { DateStrip } from "./DateStrip.js";
+import { openCalendar } from "./Calendar.js";
 import { isFeatureOn } from "../features.js";
 import { MatchRow } from "./MatchRow.js";
 import { metaLine } from "../utils/ui.js";
@@ -56,6 +57,7 @@ export function HomeScreen(props) {
         h("img", { className: "home-logo logo-on-dark", src: "/src/assets/scoutwave-wordmark-dark.png", alt: "", width: "181", height: "28", decoding: "async" }),
       ]),
       h("div", { className: "header-actions" }, [
+        h("button", { type: "button", className: "header-icon", "aria-label": "Open calendar", "aria-haspopup": "dialog", onClick: () => openCalendar({ selectedOffset: offset, onSelect: props.onSelectDay }) }, [h("i", { "data-lucide": "calendar" })]),
         h("button", { className: "header-icon", onClick: props.onOpenSearch, "aria-label": "Search" }, [h("i", { "data-lucide": "search" })]),
         h("button", { className: "header-icon", onClick: props.onOpenProfile, "aria-label": "Profile" }, [h("i", { "data-lucide": "circle-user-round" })]),
       ]),

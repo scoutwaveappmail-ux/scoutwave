@@ -6,6 +6,8 @@ import { classifyError, recordServiceError } from "./_errors.js";
 import { breakerOpen, tripBreaker, usageGate } from "./_breaker.js";
 import { footballStatus } from "./_predict.js";
 import { providerSettings, providerOrder, SECONDARY } from "./_providers.js";
+import { sameLeague } from "./_sameLeague.js";
+import { fillScores, missingResult } from "./_fillScores.js";
 
 const API_BASE = "https://v3.football.api-sports.io";
 
@@ -162,11 +164,29 @@ async function otherFor(req, ids, { allowEmpty = true } = {}) {
     if (k === "endpoint" || k === "settled" || v == null || !ALLOWED_PARAMS.has(k)) continue;
     for (const item of Array.isArray(v) ? v : [v]) params.append(k, String(item).slice(0, MAX_PARAM_LENGTH));
   }
+  // An empty DAY list may just be a gap in that source, so the next one is asked too. Live lists are often truly
+  // empty and are polled often, so their first answer stands (the small allowances would not last).
+  let empty = null;
   for (const id of ids) {
     if (!SECONDARY[id]) continue;
-    try { const answer = await SECONDARY[id](endpoint, params, { allowEmpty }); if (answer) return answer; } catch { /* try the next one */ }
+    try {
+      const answer = await SECONDARY[id](endpoint, params, { allowEmpty });
+      if (!answer) continue;
+      if (answer.body.length || !params.has("date")) {
+        let body = answer.body;
+        if (params.has("date")) { // results this source is missing are looked for in the ones after it
+          for (const next of ids.filter((other) => other !== id)) {
+            if (!SECONDARY[next] || !body.some((fx) => missingResult(fx))) continue;
+            const more = await SECONDARY[next](endpoint, params, { allowEmpty: false }).catch(() => null);
+            if (more) body = fillScores(body, more.body);
+          }
+        }
+        return { ...answer, body: body.map(sameLeague) };
+      }
+      empty ||= answer;
+    } catch { /* try the next one */ }
   }
-  return null;
+  return empty;
 }
 
 function sendOther(res, answer) {
