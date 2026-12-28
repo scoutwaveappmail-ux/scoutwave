@@ -197,7 +197,7 @@ export function ttlFor(endpoint, params, data) {
   }
   // A finished season's table never changes again: keep it for a week instead of ten minutes.
   if (endpoint === "standings" && Number(params.season) && Number(params.season) < currentSeasonYear()) return 7 * DAY;
-  if (["fixtures/events", "fixtures/lineups", "fixtures/statistics", "fixtures/players", "odds"].includes(endpoint) && finishedIds.has(Number(params.fixture))) return DAY;
+  if (["fixtures/events", "fixtures/lineups", "fixtures/statistics", "fixtures/players", "odds"].includes(endpoint) && Array.isArray(data) && data.length && finishedIds.has(Number(params.fixture))) return DAY;
   return TTL_MS[endpoint] ?? DEFAULT_TTL_MS;
 }
 
@@ -315,7 +315,14 @@ async function goalFixtureById(id) {
 }
 async function fetchFootball(endpoint, params = {}) {
   const clean = cleanParams(params);
-  if (Object.values(clean).some(isGoalValue)) return endpoint === "fixtures" && clean.id ? goalFixtureById(clean.id) : [];
+  // Highlightly matches (ids from 7 billion) do have lineups, events and statistics.
+  const detail = ["fixtures/lineups", "fixtures/events", "fixtures/statistics"].includes(endpoint) && Number(clean.fixture) >= 7_000_000_000;
+  const goal = ["fixtures/lineups", "fixtures/events"].includes(endpoint) ? goalSeen.get(Number(clean.fixture)) : null;
+  if (goal?.source === "goal" && goal.fixture.goalId) {
+    const rows = await fetchFootballRaw(endpoint, { fixture: clean.fixture, ref: goal.fixture.goalId });
+    return rows.map((row) => ({ ...row, team: goal.teams?.[row.side] || {} }));
+  }
+  if (!detail && Object.values(clean).some(isGoalValue)) return endpoint === "fixtures" && clean.id ? goalFixtureById(clean.id) : [];
   const data = await fetchFootballRaw(endpoint, params);
   if (endpoint === "fixtures") rememberGoal(data);
   return data;

@@ -6,6 +6,8 @@ import { classifyError, recordServiceError } from "./_errors.js";
 import { breakerOpen, tripBreaker, usageGate, quotaReturned } from "./_breaker.js";
 import { footballStatus } from "./_predict.js";
 import { providerSettings, providerOrder, SECONDARY } from "./_providers.js";
+import { isGoalDetail, goalDetail } from "./_goalapi.js";
+import { isHighlightlyDetail, highlightlyDetail } from "./_highlightly.js";
 import { sameLeague } from "./_sameLeague.js";
 import { fillScores, missingResult } from "./_fillScores.js";
 import { saveAnswer, savedAnswer } from "./_stale.js";
@@ -220,6 +222,24 @@ export default async function handler(req, res) {
 
   const apiKey = String(process.env.SCOUTWAVE_FOOTBALL_API_KEY || "").trim();
   const order = providerOrder(await providerSettings());
+
+  // A Highlightly match has its own id: only Highlightly can answer for it, so API-Football is never asked.
+  const wanted = String([req.query?.endpoint].flat()[0] || "");
+  const match = String([req.query?.fixture].flat()[0] || "");
+  if (isHighlightlyDetail(wanted, match)) {
+    const detail = order.includes("highlightly") ? await highlightlyDetail(wanted, match) : null;
+    if (detail) return sendOther(res, detail);
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(503).json({ error: "Football data is unavailable right now.", code: "FOOTBALL_API_PROVIDER_ERROR" });
+  }
+  // A GOAL match is asked for by GOAL's own id (`ref`), and only GOAL can answer: API-Football is never asked.
+  const ref = String([req.query?.ref].flat()[0] || "");
+  if (ref) {
+    const detail = order.includes("goal") && isGoalDetail(wanted, ref) ? await goalDetail(wanted, ref) : null;
+    if (detail) return sendOther(res, detail);
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(503).json({ error: "Football data is unavailable right now.", code: "FOOTBALL_API_PROVIDER_ERROR" });
+  }
   const others = order.filter((id) => id !== "apifootball");
   const mainOff = !order.includes("apifootball");
   if (mainOff || !apiKey) { // API-Football is switched off or has no key: the others answer what they can

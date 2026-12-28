@@ -242,6 +242,10 @@ function loadTab(tab, fixture) {
   const eventsData = () => embedded("events") || getFixtureEvents(id);
   const playersData = () => embedded("players") || getFixturePlayers(id);
 
+  // Matches from the backup sources have no ratings or odds (and GOAL ones no stats yet): say so plainly.
+  if (["goal", "kickoff", "highlightly"].includes(fixture.source) && (tab === "ratings" || tab === "odds" || (tab === "stats" && fixture.source !== "highlightly"))) {
+    return Promise.resolve(emptyNode({ ratings: "Player ratings", odds: "Odds", stats: "Match stats" }[tab] + " aren't available for this match."));
+  }
   if (tab === "events") return eventsData().then(renderEvents);
   if (tab === "lineups") {
     // Events are optional (they only add goal / card / substitution badges).
