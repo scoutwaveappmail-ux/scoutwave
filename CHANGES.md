@@ -1,3 +1,11 @@
+# Changes: false "limit reached"
+- A daily-limit pause is lifted within about a minute once API-Football shows requests left.
+- The app pauses only after a real limit answer, for at most 60 seconds.
+
+# Changes: bug fixes
+- Finished matches with empty `goals` show their full-time score on every screen, not dashes or 0-0.
+- Match page: the bar title follows live score updates; timeline marks line up with 90/120 labels; 2px sideways scroll removed.
+
 # Changes: news button
 - Says "Read the full news"; open-link icon sits beside the text without its circle.
 

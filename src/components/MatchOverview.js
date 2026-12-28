@@ -52,7 +52,7 @@ function timelineCard(events, fx) {
     const goal = type === "goal" && !isMissedPenalty(e);
     if ((!goal && type !== "card") || e.time?.elapsed == null) return null;
     const away = goal ? assignGoals([e], fx).away.length > 0 : e.team?.id === fx.teams?.away?.id;
-    const end = Math.max(90, ...events.map((x) => x.time?.elapsed ?? 0));
+    const end = events.some((x) => (x.time?.elapsed ?? 0) > 90) ? 120 : 90; // matches the labels under the line
     return h("i", { className: "mo-mark " + (goal ? "goal" : isRedCard(e) ? "red" : "yellow") + (away ? " away" : ""), style: { left: (e.time.elapsed / end) * 100 + "%" }, role: "img", "aria-label": `${e.time.elapsed}' ${goal ? "goal" : "card"}, ${e.team?.name || ""}` });
   }).filter(Boolean);
   if (!marks.length) return null;

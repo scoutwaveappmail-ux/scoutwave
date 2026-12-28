@@ -3,11 +3,12 @@
 
 import { recordUsage } from "./_usage.js";
 import { classifyError, recordServiceError } from "./_errors.js";
-import { breakerOpen, tripBreaker, usageGate } from "./_breaker.js";
+import { breakerOpen, tripBreaker, usageGate, quotaReturned } from "./_breaker.js";
 import { footballStatus } from "./_predict.js";
 import { providerSettings, providerOrder, SECONDARY } from "./_providers.js";
 import { sameLeague } from "./_sameLeague.js";
 import { fillScores, missingResult } from "./_fillScores.js";
+import { saveAnswer, savedAnswer } from "./_stale.js";
 
 const API_BASE = "https://v3.football.api-sports.io";
 
@@ -148,6 +149,7 @@ async function ask(apiKey, endpoint, params, settled) {
   }
 
   const ttl = ttlFor(endpoint, Object.fromEntries(params), data?.response, Date.now(), settled);
+  await saveAnswer(endpoint, params, data?.response);
   // Pass `response` through untouched: it is an array for most endpoints but a
   // single object for teams/statistics (flattening it to [] hid team stats).
   return { status: 200, cache: "public, s-maxage=" + ttl + ", stale-while-revalidate=" + Math.min(ttl * 4, 7 * DAY), body: data?.response ?? [] };
@@ -195,6 +197,21 @@ function sendOther(res, answer) {
   return res.status(200).json(answer.body);
 }
 
+// API-Football can't answer: a saved copy of its earlier answer is better than an error.
+async function sendSaved(req, res) {
+  const endpoint = String([req.query?.endpoint].flat()[0] || "").replace(/^\/+|\/+$/g, "");
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(req.query || {})) {
+    if (k === "endpoint" || k === "settled" || v == null) continue;
+    if (!ALLOWED_PARAMS.has(k)) return false;
+    for (const item of [v].flat()) params.append(k, String(item).slice(0, MAX_PARAM_LENGTH));
+  }
+  const body = await savedAnswer(endpoint, params);
+  if (!body) return false;
+  sendOther(res, { body, source: "saved", cache: "public, s-maxage=60" });
+  return true;
+}
+
 export default async function handler(req, res) {
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
@@ -209,6 +226,7 @@ export default async function handler(req, res) {
     const early = await otherFor(req, others);
     if (early) return sendOther(res, early);
   }
+  if ((mainOff || !apiKey) && (await sendSaved(req, res))) return;
   if (mainOff) {
     res.setHeader("Cache-Control", "no-store");
     return res.status(503).json({ error: "Football data is unavailable right now.", code: "FOOTBALL_API_PROVIDER_ERROR" });
@@ -255,13 +273,18 @@ export default async function handler(req, res) {
   if ([...params.keys()].some((name) => refused.get(name) > Date.now())) {
     const rescue = await otherFor(req, others);
     if (rescue) return sendOther(res, rescue);
+    if (await sendSaved(req, res)) return;
     res.setHeader("Cache-Control", "no-store");
     return res.status(502).json({ error: "Football data is unavailable right now.", code: "FOOTBALL_API_PROVIDER_ERROR" });
   }
-  const open = (await breakerOpen()) || (await usageGate(footballStatus, { floor: Math.max(0, Number(process.env.FOOTBALL_PROXY_FLOOR ?? 5) || 0) }));
+  const floor = Math.max(0, Number(process.env.FOOTBALL_PROXY_FLOOR ?? 5) || 0);
+  let paused = await breakerOpen();
+  if (paused?.kind === "quota" && (await quotaReturned(footballStatus, { floor }))) paused = null;
+  const open = paused || (await usageGate(footballStatus, { floor }));
   if (open) {
     const rescue = await otherFor(req, others); // API-Football is refusing us: another source may still answer day and live lists
     if (rescue) return sendOther(res, rescue);
+    if (await sendSaved(req, res)) return;
     const limit = open.kind === "quota" || open.kind === "rate";
     res.setHeader("Retry-After", String(open.retryAfter));
     res.setHeader("Cache-Control", "no-store");
@@ -276,6 +299,7 @@ export default async function handler(req, res) {
     if (answer.status === 429 || answer.status === 502) { // the provider just refused this request
       const rescue = await otherFor(req, others);
       if (rescue) return sendOther(res, rescue);
+      if (await sendSaved(req, res)) return;
     }
     if (answer.cache) res.setHeader("Cache-Control", answer.cache);
     if (answer.status === 429 || answer.status === 502) res.setHeader("Retry-After", "60");
@@ -283,6 +307,7 @@ export default async function handler(req, res) {
   } catch (error) {
     console.error("Football API proxy error:", error);
     await recordServiceError("football", "network", endpoint, String(error?.message || error), null);
+    if (await sendSaved(req, res)) return;
     return res.status(502).json({
       error: "Football data is unavailable right now.",
       code: "FOOTBALL_API_NETWORK_ERROR",

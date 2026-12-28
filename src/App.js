@@ -12,7 +12,7 @@ import { initNavBars, syncNavBars } from "./utils/navbar.js";
 import { initTheme } from "./theme.js";
 import { initThemeFx, activeFxTheme, fxThemeById, fxPriceOf } from "./themeFxData.js";
 import { initRemoteConfig, REMOTE_EVENT } from "./remoteConfig.js";
-import { initEntitlements, serverMode, spendCoins, startCheckout, tipCost } from "./entitlements.js";
+import { initEntitlements, clearIfSignedOut, serverMode, spendCoins, startCheckout, tipCost } from "./entitlements.js";
 import { blockingNotice, blockingScreen, announcementBar } from "./components/RemoteNotices.js";
 import { applyRouteSeo } from "./seo.js";
 import { initPerf } from "./perf.js";
@@ -417,6 +417,7 @@ authBoot
     if (result?.recovery) navigate("/auth/update", { replace: true });
     const { data } = await supabase.auth.getUser();
     store.setState({ authUser: data?.user || null });
+    clearIfSignedOut(); // the session may have ended while the app was closed
   })
   .catch(() => {});
 

@@ -404,6 +404,8 @@ const ACTIONS = {
   },
   entitlement_set: async (body, ctx) => {
     if (!isUuid(String(body.id))) throw new HttpError(400, "Bad user id.");
+    // The app ignores account Premium and coins while this flag is off, so don't report a grant that does nothing.
+    if ((await readConfig({ fresh: true })).flags.serverEntitlements !== true) throw new HttpError(409, "Nothing was changed. Turn on \"Account Premium and coins\" in Remote config first, or the app will ignore this grant.");
     const { before, after } = await adminSet(body.id, body, ctx.actor);
     await audit(ctx.actor, "entitlement.update", {
       id: body.id, reason: String(body.reason).slice(0, 200),

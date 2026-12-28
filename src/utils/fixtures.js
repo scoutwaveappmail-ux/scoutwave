@@ -176,3 +176,11 @@ export function roundLabel(round) {
   if (/^regular season$/i.test(stage) || !stage) return "Matchday " + n;
   return stage + ", matchday " + n;
 }
+
+// Some sources finish a match with empty `goals` but a filled-in result. Every screen reads `goals`, so fill it once.
+export function withFinalScore(fx) {
+  const status = fx?.fixture?.status?.short, ft = fx?.score?.fulltime;
+  if (!["FT", "AET", "PEN"].includes(status) || (fx.goals?.home != null && fx.goals?.away != null) || ft?.home == null || ft?.away == null) return fx;
+  const et = fx.score.extratime; // goals scored in extra time only
+  return { ...fx, goals: { home: ft.home + (status === "FT" ? 0 : et?.home ?? 0), away: ft.away + (status === "FT" ? 0 : et?.away ?? 0) } };
+}

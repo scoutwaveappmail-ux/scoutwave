@@ -73,6 +73,19 @@ await test("calls made since the last usage check count too", async () => {
   assert.ok(calls <= 7, "asked " + calls + " times with only 12 left and a floor of 5");
 });
 
+await test("a daily-limit pause lifts as soon as the provider shows requests to spare", async () => {
+  resetBreaker(); let used = 7500, calls = 0;
+  globalThis.fetch = async (u) => {
+    if (String(u).endsWith("/status")) return reply({ response: { requests: { current: used, limit_day: 7500 }, subscription: { plan: "Pro" } } });
+    calls++; return reply({ errors: [], response: [{ id: 1 }] });
+  };
+  assert.equal((await call(1)).code, 429);
+  used = 100;
+  const realNow = Date.now; Date.now = () => realNow() + 2 * 60_000;
+  try { assert.equal((await call(2)).code, 200); } finally { Date.now = realNow; }
+  assert.equal(calls, 1);
+});
+
 await test("wait times: the day's limit lasts until the provider's day rolls over", () => {
   const noon = Date.UTC(2026, 10, 19, 12, 0, 0);
   assert.ok(waitFor("quota", noon) > 3600 && waitFor("quota", noon) <= 6 * 3600);

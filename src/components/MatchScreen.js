@@ -79,6 +79,7 @@ export function MatchScreen({ fixtureId, matchTab = "summary", isFavorite, onBac
   const draw = (pop = false) => {
     if (!view.fixture) return;
     hero.replaceChildren(scoreboard(view.fixture, { pop, events: view.events, form: view.form, clubs: { isFavorite: isClubFavorite, toggle: onToggleClub } }));
+    view.onDraw?.();
   };
 
   fixturePromise
@@ -119,6 +120,7 @@ export function MatchScreen({ fixtureId, matchTab = "summary", isFavorite, onBac
 
   // The bar names the competition; once the scoreboard has scrolled away it shows the teams and score instead.
   const title = page.querySelector(".page-header-title");
+  view.onDraw = () => paintTitle();
   let scrolledPast = false;
   const paintTitle = () => {
     const fx = view.fixture;
@@ -371,13 +373,7 @@ function fillPositions(fx, badges) {
   }).catch(() => {});
 }
 
-// Some providers leave `goals` empty on a finished match but still send the full-time (or extra-time) result.
-function scoreOf(fx) {
-  const found = [fx.goals, fx.score?.extratime, fx.score?.fulltime].find((s) => s?.home != null && s?.away != null);
-  // Extra-time goals alone are not the final score, so prefer full time when `goals` is missing.
-  if (fx.goals?.home == null && fx.score?.fulltime?.home != null) return fx.score.fulltime;
-  return found || null;
-}
+const scoreOf = (fx) => (fx.goals?.home != null && fx.goals?.away != null ? fx.goals : null);
 
 function scoreNode(fx, pop) {
   const score = scoreOf(fx);

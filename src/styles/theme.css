@@ -1887,6 +1887,7 @@ a.announce-text{text-decoration:underline;text-underline-offset:2px}
 .match-page .match-summary-card[hidden]{display:none}
 .match-page .rivalry-link{min-height:34px;font-size:12.5px}
 .match-page .mo{margin-bottom:8px}
+.match-page{overflow-x:clip}
 .match-page .match-team-cell>.match-club-star{top:5px}
 @media (min-width:700px){.article-hero{border-radius:var(--radius-lg);margin-top:8px}}
 .article-head{display:grid;gap:10px;padding:18px 16px 4px}
@@ -2699,7 +2700,6 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .news-screen .news-item:active,.article-more .news-item:active{background:var(--accent-soft)}
 
 /* Read-story button */
-.article-actions .article-read:focus-visible{outline:3px solid var(--accent-text);outline-offset:3px}
 
 /* Yearly saving */
 .plan-price .plan-save{color:var(--accent-text);font-weight:700}
