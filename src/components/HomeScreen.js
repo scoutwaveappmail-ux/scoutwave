@@ -6,6 +6,7 @@ import { observeFixtures } from "../liveAlerts.js";
 import { store } from "../store.js";
 import { pollMs } from "../perf.js";
 import { DateStrip } from "./DateStrip.js";
+import { openCalendar } from "./Calendar.js";
 import { isFeatureOn } from "../features.js";
 import { MatchRow } from "./MatchRow.js";
 import { metaLine } from "../utils/ui.js";
@@ -33,7 +34,7 @@ function leagueSection(group, props) {
   ]);
 }
 
-// All matches, or only the matches with a stored prediction. Kept here so it survives a redraw or a change of day.
+// "All" or only the matches with a stored prediction. Kept here so it survives a redraw or a change of day.
 let matchFilter = "all";
 let statusFilter = "all";
 const STATUS_VIEWS = [
@@ -56,27 +57,37 @@ export function HomeScreen(props) {
         h("img", { className: "home-logo logo-on-dark", src: "/src/assets/scoutwave-wordmark-dark.png", alt: "", width: "181", height: "28", decoding: "async" }),
       ]),
       h("div", { className: "header-actions" }, [
-        h("button", { type: "button", className: "header-icon", "aria-label": "Open calendar", "aria-haspopup": "dialog", onClick: () => import("./Calendar.js").then((m) => m.openCalendar({ selectedOffset: offset, onSelect: props.onSelectDay })) }, [h("i", { "data-lucide": "calendar" })]),
+        h("button", { type: "button", className: "header-icon", "aria-label": "Open calendar", "aria-haspopup": "dialog", onClick: () => openCalendar({ selectedOffset: offset, onSelect: props.onSelectDay }) }, [h("i", { "data-lucide": "calendar" })]),
         h("button", { className: "header-icon", onClick: props.onOpenSearch, "aria-label": "Search" }, [h("i", { "data-lucide": "search" })]),
         h("button", { className: "header-icon", onClick: props.onOpenProfile, "aria-label": "Profile" }, [h("i", { "data-lucide": "circle-user-round" })]),
       ]),
     ]),
     DateStrip({ selectedOffset: offset, onSelectDay: props.onSelectDay }),
+    filterBar(),
     statusBar(),
     content,
   ]);
 
-  // One row: "Predicted" is its own on/off switch, so it combines with any status chip.
   function statusBar() {
-    const canPredict = isFeatureOn("predictions");
-    if (!canPredict) matchFilter = "all";
-    const bar = h("div", { className: "status-chips", role: "group", "aria-label": "Filter matches" });
-    const redraw = () => { paint(); if (loaded) showRows(lastRows); };
-    const chip = (label, pressed, onClick) => text("button", { type: "button", "aria-pressed": String(pressed), onClick }, label);
-    const paint = () => bar.replaceChildren(...[
-      canPredict ? chip("Predicted", matchFilter === "predicted", () => { matchFilter = matchFilter === "predicted" ? "all" : "predicted"; redraw(); }) : null,
-      ...STATUS_VIEWS.map(([id, label]) => chip(label, statusFilter === id, () => { statusFilter = id; redraw(); })),
-    ].filter(Boolean));
+    const bar = h("div", { className: "status-chips", role: "group", "aria-label": "Filter by match status" });
+    const paint = () => bar.replaceChildren(...STATUS_VIEWS.map(([id, label]) =>
+      text("button", { type: "button", "aria-pressed": String(statusFilter === id), onClick: () => {
+        statusFilter = id; paint();
+        if (content.getAttribute("aria-busy") !== "true" && loaded) showRows(lastRows);
+      } }, label)));
+    paint();
+    return bar;
+  }
+
+  function filterBar() {
+    if (!isFeatureOn("predictions")) { matchFilter = "all"; return null; }
+    const bar = h("div", { className: "seg seg-wrap", role: "group", "aria-label": "Filter matches" });
+    const paint = () => bar.replaceChildren(...[["all", "All matches"], ["predicted", "Predicted"]].map(([id, label]) =>
+      text("button", { type: "button", className: matchFilter === id ? "active" : "", "aria-pressed": String(matchFilter === id), onClick: () => {
+        if (matchFilter === id) return;
+        matchFilter = id; paint();
+        if (content.getAttribute("aria-busy") !== "true" && loaded) showRows(lastRows);
+      } }, label)));
     paint();
     return bar;
   }

@@ -153,13 +153,7 @@ export async function adminSet(userId, { vip, days, permanent, coinsDelta, reaso
       patch.coins = row.coins + delta;
       ledger = { delta, reason: `admin: ${why}` };
     }
-    // A grant never shortens Premium they already have (revoke first to do that).
-    if (wantsVip === true) {
-      const current = effective(row);
-      const longer = current.isVip && until && (!current.vipUntil || new Date(current.vipUntil) > new Date(until));
-      patch.is_vip = true;
-      patch.vip_until = longer ? current.vipUntil : until;
-    }
+    if (wantsVip === true) { patch.is_vip = true; patch.vip_until = until; }
     if (wantsVip === false) { patch.is_vip = false; patch.vip_until = null; }
     return { patch, ledger };
   }, actor);

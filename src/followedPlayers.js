@@ -16,11 +16,9 @@ export function rememberPlayer(entry) {
   if (!Number.isInteger(id) || id <= 0) return;
   const m = loadFollowed();
   const next = { name: String(entry.player.name || "").slice(0, 60), photo: /^https:\/\//.test(entry.player.photo || "") ? entry.player.photo : "", teamId: Number(team?.id) || 0, teamName: String(team?.name || "").slice(0, 60) };
-  const { at, ...before } = m[id] || {};
-  if (JSON.stringify(before) === JSON.stringify(next)) return; // nothing new: no write, no push update
-  m[id] = { ...next, at: at || Date.now() };
-  // Oldest follow goes first. (Number keys list in id order, so their position says nothing about age.)
-  const ids = Object.keys(m).sort((a, b) => (m[a].at || 0) - (m[b].at || 0));
+  if (JSON.stringify(m[id]) === JSON.stringify(next)) return; // nothing new: no write, no push update
+  m[id] = next;
+  const ids = Object.keys(m);
   for (const old of ids.slice(0, Math.max(0, ids.length - MAX))) delete m[old];
   save(m);
 }

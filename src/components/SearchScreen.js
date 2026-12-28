@@ -55,11 +55,9 @@ function searchField(placeholder) {
 // (API-Football has no free-text match search), so this covers today only —
 // labelled "Today's matches" rather than implying full match search.
 function searchTodaysMatches(query) {
-  // Accents don't have to be typed: "atletico" finds "Atlético".
-  const plain = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const q = plain(query.trim());
+  const q = query.trim().toLowerCase();
   return getFixturesByDate(localDateISO()).then((rows) =>
-    rows.filter((fx) => plain(fx.teams?.home?.name).includes(q) || plain(fx.teams?.away?.name).includes(q))
+    rows.filter((fx) => fx.teams?.home?.name?.toLowerCase().includes(q) || fx.teams?.away?.name?.toLowerCase().includes(q))
   );
 }
 

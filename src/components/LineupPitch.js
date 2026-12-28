@@ -35,7 +35,6 @@ export function summarizeEvents(events, starterIds = null) {
       const a = event?.player?.id, b = event?.assist?.id;
       let offP = event?.player, onP = event?.assist; // provider convention: player = leaving, assist = arriving
       let offId = a, onId = b;
-      if (starterIds && a && !b && !starterIds.has(a)) { offId = null; onId = a; offP = event?.assist; onP = event?.player; }
       if (starterIds && a && b) {
         if (starterIds.has(b) && !starterIds.has(a)) { offId = b; onId = a; offP = event?.assist; onP = event?.player; }
       }
@@ -89,7 +88,7 @@ function describe(player, info, cameOnAt, rated) {
 }
 
 function openPlayer(player) {
-  if (player?.id && player.id < 2_000_000_000) navigate("/player/" + buildSlug(player.id, player.name || "player"));
+  if (player?.id) navigate("/player/" + buildSlug(player.id, player.name || "player"));
 }
 
 // The red "off" arrow. It sits inside the player's button, so it is a span with
@@ -107,7 +106,7 @@ function subBadge(info, spot, showSub) {
 // no photo, offline) the numbered shirt shows, so a player is never blank. The photo is NOT lazy-loaded: it sits
 // hidden (display:none) until it has loaded, and browsers never load a lazy image that isn't displayed, so the
 // shirt would have stayed forever. These are 22 small files; they are fetched with the page.
-export const playerPhoto = (id) => (Number.isInteger(id) && id > 0 && id < 2_000_000_000 ? "https://media.api-sports.io/football/players/" + id + ".png" : "");
+export const playerPhoto = (id) => (Number.isInteger(id) && id > 0 ? "https://media.api-sports.io/football/players/" + id + ".png" : "");
 
 // A face that replaces the number once it has loaded (class "photo-ok" on the host); a missing or blank picture is dropped.
 function facePhoto(src, className, host) {
@@ -122,7 +121,7 @@ function marker({ player, x, y, span }, kit, gkKit, summary, ratings, showSub) {
   const rated = ratings?.get(player.id) || null;
   const isKeeper = player.pos === "G";
   const colors = isKeeper ? gkKit : kit;
-  const src = rated?.photo || player.photo || playerPhoto(player.id);
+  const src = rated?.photo || playerPhoto(player.id);
   const shirt = h("span", { className: "pitch-shirt", style: { background: colors.primary, color: colors.number, boxShadow: "inset 0 0 0 2px " + colors.border } }, [
     text("b", {}, player.number ?? ""),
     src ? facePhoto(src, "pitch-photo", () => shirt) : null,
@@ -166,7 +165,7 @@ function teamHead(entry, side) {
     team.logo ? h("img", { className: "lineup-head-logo", src: team.logo, alt: "" }) : null,
     h("div", { className: "lineup-head-copy" }, [text("strong", {}, team.name || "Team"), text("span", { className: "mono" }, entry.formation || "")]),
   ];
-  return team.id && team.id < 2_000_000_000
+  return team.id
     ? h("button", { type: "button", className: "lineup-head " + side, onClick: () => navigate("/club/" + buildSlug(team.id, team.name || "club")) }, inner)
     : h("div", { className: "lineup-head " + side }, inner);
 }
@@ -184,7 +183,7 @@ function benchCard(entry, summary, ratings) {
       const onAt = summary.cameOn.get(player.id);
       const face = h("span", { className: "bench-avatar" });
       face.append(text("span", { className: "mono bench-number" }, player.number ?? "\u2013"));
-      const photo = ratings?.get(player.id)?.photo || player.photo || playerPhoto(player.id);
+      const photo = ratings?.get(player.id)?.photo || playerPhoto(player.id);
       if (photo) face.append(facePhoto(photo, "bench-photo", () => face));
       return h("button", { type: "button", className: "bench-row", onClick: () => openPlayer(player), "aria-label": player.name + (onAt ? ", came on at " + onAt + "'" : "") + (ratings?.get(player.id) ? ", rated " + formatRating(ratings.get(player.id).rating) : "") }, [
         face,

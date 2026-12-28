@@ -93,7 +93,7 @@ export function mapFixture(row) {
   const done = ["FT", "AET", "PEN"].includes(status.short);
   const decided = started && gh !== null && ga !== null && gh !== ga;
   return {
-    fixture: { id, goalId: String(pick(row, ["id", "_id", "fixtureId", "matchId"])), referee: null, timezone: "UTC", date, timestamp: Math.floor(Date.parse(date) / 1000), periods: { first: null, second: null }, venue: { id: null, name: null, city: null }, status },
+    fixture: { id, referee: null, timezone: "UTC", date, timestamp: Math.floor(Date.parse(date) / 1000), periods: { first: null, second: null }, venue: { id: null, name: null, city: null }, status },
     league: leagueOf(row),
     teams: { home: { ...home, winner: decided ? gh > ga : null }, away: { ...away, winner: decided ? ga > gh : null } },
     goals: { home: started ? gh : null, away: started ? ga : null },
@@ -103,48 +103,3 @@ export function mapFixture(row) {
 }
 
 export const mapFixtures = (rows) => (Array.isArray(rows) ? rows : []).map(mapFixture).filter(Boolean).sort((a, b) => a.fixture.timestamp - b.fixture.timestamp);
-
-// ---- Match details. Each row says which side ("home" / "away") it belongs to; the app fills in the team it already has.
-const playerId = (v) => (v === undefined || v === null || v === "" ? null : goalNumericId(v));
-const POS = { goalkeepers: "G", defenders: "D", midfielders: "M", forwards: "F" };
-
-function mapPlayer(row) {
-  const name = pick(row, ["lineupPlayer", "playerName", "name"]);
-  if (name === undefined) return null;
-  return { player: {
-    id: playerId(row.playerId), name: String(name), number: num(row.lineupNumber), grid: null,
-    pos: POS[String(row.playerPosition || "").toLowerCase()] || "", photo: String(row.playerImage || ""),
-  } };
-}
-// lineupPosition is text ("1" is the keeper), so it is sorted as a number.
-const players = (rows) => (Array.isArray(rows) ? [...rows] : []).sort((a, b) => (num(a?.lineupPosition) ?? 99) - (num(b?.lineupPosition) ?? 99)).map(mapPlayer).filter(Boolean);
-
-export function mapLineups(data) {
-  return ["home", "away"].map((side) => {
-    const team = data?.[side], startXI = players(team?.startingLineups);
-    if (!startXI.length) return null;
-    const c = [team.coach].flat()[0];
-    const coach = typeof c === "string" ? c : pick(c, ["lineupPlayer", "name", "coachName"]);
-    return { side, formation: String(data?.[side + "Formation"] || "") || null, startXI, substitutes: players(team.substitutes), coach: { name: coach ? String(coach) : null } };
-  }).filter(Boolean);
-}
-
-const minuteOf = (v) => { const m = String(v ?? "").match(/^\s*(\d{1,3})(?:\s*\+\s*(\d{1,2}))?/); return m ? { elapsed: Number(m[1]), extra: m[2] ? Number(m[2]) : null } : { elapsed: null, extra: null }; };
-
-// Goals and cards are two separate GOAL endpoints; merged here by minute. Substitutions are not mapped yet.
-export function mapEvents(goals, cards) {
-  const list = [];
-  const add = (row, type, detail, homeName, awayName, homeId, awayId, assist) => {
-    const side = row?.[homeName] ? "home" : row?.[awayName] ? "away" : null;
-    if (!side) return;
-    list.push({ side, type, detail, time: minuteOf(row.time),
-      player: { id: playerId(row[side === "home" ? homeId : awayId]), name: String(row[side === "home" ? homeName : awayName]) },
-      assist: { id: null, name: assist ? String(row[side + "Assist"] || "") || null : null } });
-  };
-  for (const g of Array.isArray(goals) ? goals : []) {
-    const own = /\(o\.?g\.?\)/i.test(String(g?.homeScorer || g?.awayScorer || ""));
-    add(g, "Goal", own ? "Own Goal" : "Normal Goal", "homeScorer", "awayScorer", "homeScorerId", "awayScorerId", true);
-  }
-  for (const c of Array.isArray(cards) ? cards : []) add(c, "Card", /red/i.test(String(c?.card)) ? "Red Card" : "Yellow Card", "homeFault", "awayFault", "homePlayerId", "awayPlayerId", false);
-  return list.sort((a, b) => (a.time.elapsed ?? 999) - (b.time.elapsed ?? 999) || (a.time.extra ?? 0) - (b.time.extra ?? 0));
-}

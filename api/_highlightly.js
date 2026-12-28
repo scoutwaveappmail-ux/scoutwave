@@ -59,11 +59,11 @@ export function mapHighlightlyFixture(row) {
 }
 
 let pausedUntil = 0; // this instance stops asking after a limit or a rejected key
-export const resetHighlightly = () => { pausedUntil = 0; detailCache.clear(); clipCache.clear(); dayCache.clear(); clipDay = ""; clipCount = 0; };
+export const resetHighlightly = () => { pausedUntil = 0; clipCache.clear(); dayCache.clear(); clipDay = ""; clipCount = 0; };
 const pause = (ms) => { pausedUntil = Math.max(pausedUntil, Date.now() + ms); };
 
 // One request -> the parsed body, or null. Never throws.
-async function ask(path, query, label, valid = (b) => Array.isArray(b?.data)) {
+async function ask(path, query, label) {
   if (!highlightlyConfigured() || Date.now() < pausedUntil) return null;
   const fail = async (kind, text, status) => {
     await recordUsage("highlightly", label, 1, 1);
@@ -85,7 +85,7 @@ async function ask(path, query, label, valid = (b) => Array.isArray(b?.data)) {
   const left = res.headers?.get?.("x-ratelimit-requests-remaining");
   await noteQuota("highlightly", left, res.headers?.get?.("x-ratelimit-requests-limit"));
   if (left != null && left !== "" && Number(left) <= 2) pause(60 * 60 * 1000); // reset time isn't given: look again in an hour
-  if (!res.ok || !valid(body)) {
+  if (!res.ok || !Array.isArray(body?.data)) {
     const s = res.status;
     if (s === 429) pause(60 * 60 * 1000);
     if (s === 401 || s === 403) pause(30 * 60 * 1000);
@@ -147,70 +147,6 @@ export async function highlightlyServes(endpoint, params, { allowEmpty = true } 
   const day = seconds("HIGHLIGHTLY_DAY_TTL", 1800);
   const ttl = live ? seconds("HIGHLIGHTLY_LIVE_TTL", 300) : awaitingResult(mapped) ? Math.min(day, 300) : day;
   return { status: 200, cache: "public, s-maxage=" + ttl + ", stale-while-revalidate=" + ttl * 4, body: mapped, source: "highlightly" };
-}
-
-// --- one match: lineups, events, statistics --------------------------------
-const POS = { Goalkeeper: "G", Defender: "D", Midfielder: "M", Forward: "F" };
-const hTeam = (t) => ({ id: numericId(t?.id), name: String(t?.name || ""), logo: String(t?.logo || "") });
-const person = (id, name) => ({ id: Number(id) > 0 ? numericId(id) : null, name: name ? String(name) : null });
-
-function lineupSide(t) {
-  const player = (p, grid) => ({ player: { ...person(p?.id, p?.name), number: p?.number ?? null, pos: POS[p?.position] || "", grid } });
-  // The first row is the goalkeeper, then one row for each line of the formation.
-  const startXI = (t?.initialLineup || []).flatMap((row, r) => (row || []).map((p, c) => player(p, r + 1 + ":" + (c + 1))));
-  if (!startXI.length) return null;
-  return { team: hTeam(t), formation: String(t.formation || ""), startXI, substitutes: (t.substitutes || []).map((p) => player(p, null)), coach: null };
-}
-
-function eventRow(e) {
-  const clock = /^\s*(\d+)(?:\s*\+\s*(\d+))?/.exec(String(e?.time ?? ""));
-  const kind = String(e?.type || "");
-  const [type, detail] =
-    kind === "Substitution" ? ["subst", "Substitution"] :
-    kind === "Yellow Card" || kind === "Red Card" ? ["Card", kind] :
-    kind.startsWith("VAR") ? ["Var", kind.replace(/^VAR /, "")] :
-    ["Goal", kind === "Goal" ? "Normal Goal" : kind];
-  const other = type === "subst" ? person(e?.assistingPlayerId, e?.substituted || e?.assist) : person(e?.assistingPlayerId, e?.assist);
-  return { time: { elapsed: clock ? Number(clock[1]) : null, extra: clock?.[2] ? Number(clock[2]) : null }, team: hTeam(e?.team), player: person(e?.playerId, e?.player), assist: other, type, detail, comments: null };
-}
-
-function statsRow(row) {
-  return {
-    team: hTeam(row?.team),
-    statistics: (row?.statistics || []).map((s) => {
-      const type = String(s.displayName || "");
-      const share = /possession|accuracy|percentage/i.test(type) && s.value >= 0 && s.value <= 1;
-      return { type, value: share ? Math.round(s.value * 100) + "%" : s.value };
-    }),
-  };
-}
-
-// The free plan is 100 requests a day, so answers are kept a while.
-const DETAIL = {
-  "fixtures/lineups": { path: "/lineups/", ttl: 900, valid: (b) => !!b?.homeTeam && !!b?.awayTeam, map: (b) => [lineupSide(b.homeTeam), lineupSide(b.awayTeam)].filter(Boolean) },
-  "fixtures/events": { path: "/events/", ttl: 120, valid: Array.isArray, map: (b) => b.map(eventRow) },
-  "fixtures/statistics": { path: "/statistics/", ttl: 300, valid: Array.isArray, map: (b) => b.map(statsRow) },
-};
-const detailCache = new Map();
-
-export const isHighlightlyDetail = (endpoint, fixture) => Object.hasOwn(DETAIL, endpoint) && Number(fixture) >= HIGHLIGHTLY_ID_BASE;
-
-// -> { status, cache, body, source } or null.
-export async function highlightlyDetail(endpoint, fixture) {
-  if (!isHighlightlyDetail(endpoint, fixture) || !highlightlyConfigured()) return null;
-  const d = DETAIL[endpoint];
-  const key = endpoint + "|" + fixture;
-  let hit = detailCache.get(key);
-  if (!hit || Date.now() >= hit.until) {
-    const raw = await ask(d.path + (Number(fixture) - HIGHLIGHTLY_ID_BASE), {}, endpoint, d.valid);
-    if (!raw) return null;
-    const body = d.map(raw);
-    hit = { body, until: Date.now() + (body.length ? d.ttl : 300) * 1000 };
-    detailCache.set(key, hit);
-    if (detailCache.size > 200) detailCache.delete(detailCache.keys().next().value);
-  }
-  const ttl = hit.body.length ? d.ttl : 300;
-  return { status: 200, cache: "public, s-maxage=" + ttl + ", stale-while-revalidate=" + ttl, body: hit.body, source: "highlightly" };
 }
 
 // --- video highlights ------------------------------------------------------

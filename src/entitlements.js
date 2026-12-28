@@ -57,25 +57,14 @@ export function applyEntitlements(e) {
 }
 
 let syncing = false;
-// Remembered on the device, so a session that ends while the app is closed is still noticed.
-const MARK = "scoutwave.accountData";
-const mark = (on) => { try { if (on) window.localStorage.setItem(MARK, "1"); else window.localStorage.removeItem(MARK); } catch { /* blocked */ } };
-const marked = () => { try { return window.localStorage.getItem(MARK) === "1"; } catch { return false; } };
-
-// Signed out: account Premium and coins must not linger on the device. (Premium only ever comes from an account.)
-export function clearIfSignedOut() {
-  const state = store.getState();
-  if (state.authUser || !(marked() || (state.isVip && isFeatureOn("serverEntitlements")))) return;
-  mark(false);
-  store.setState({ isVip: false, coins: 8, unlockedThemes: [], unlockedMatchIds: [], fxTheme: null });
-}
+let syncedUser = null;
 
 export async function syncEntitlements() {
   if (!serverMode() || syncing) return false;
   syncing = true;
   try {
     applyEntitlements(await call("/api/me"));
-    mark(true);
+    syncedUser = store.getState().authUser?.id || null;
     return true;
   } catch {
     return false; // offline or signed out: keep what we have
@@ -126,7 +115,11 @@ export function initEntitlements() {
     if (user !== lastUser) {
       lastUser = user;
       if (user) syncEntitlements();
-      else clearIfSignedOut();
+      else if (syncedUser) {
+        // Signed out: account Premium and coins must not linger on the device.
+        syncedUser = null;
+        store.setState({ isVip: false, coins: 8, unlockedThemes: [], unlockedMatchIds: [], fxTheme: null });
+      }
     }
   };
   store.subscribe(check);

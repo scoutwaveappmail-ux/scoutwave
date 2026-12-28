@@ -35,7 +35,7 @@ export function PredictionCard(prediction, fx) {
   const d = prediction.drivers;
   return h("section", { className: "prediction-card-v2 card" }, [
     h("div", { className: "pred-head" }, [
-      text("span", { className: "section-kicker" }, "Scoutwave model"),
+      text("span", { className: "section-kicker" }, d ? "Scoutwave model" : "AI estimate"),
       text("span", { className: "pred-conf pred-conf-" + prediction.confidence }, CONFIDENCE[prediction.confidence]),
     ]),
     h("div", { className: "pred-pick" }, [text("span", {}, "Most likely"), text("strong", {}, pickLabel(prediction, fx) + (prediction.pick === "draw" ? "" : " to win"))]),
@@ -48,15 +48,15 @@ export function PredictionCard(prediction, fx) {
       stat("Over 2.5 goals", prediction.over25 + "%"),
       stat("Both teams score", prediction.btts + "%"),
     ]),
-    h("div", { className: "pred-why" }, [
+    d ? h("div", { className: "pred-why" }, [
       text("strong", {}, "Why"),
       h("ul", {}, [
         text("li", {}, `${fx.teams?.home?.name} score ${d.homeScoring} goals per home game; ${fx.teams?.away?.name} concede ${d.awayConceding} away.`),
         text("li", {}, `${fx.teams?.away?.name} score ${d.awayScoring} per away game; ${fx.teams?.home?.name} concede ${d.homeConceding} at home.`),
         text("li", {}, `League average: ${prediction.basis.leagueAvgHome} home goals and ${prediction.basis.leagueAvgAway} away goals per game.` + (prediction.basis.formUsed ? " Recent form is included." : "")),
       ]),
-    ]),
-    text("p", { className: "pred-disclaimer" }, "A statistical estimate from this season's results, not a guarantee and not betting advice."),
+    ]) : null,
+    text("p", { className: "pred-disclaimer" }, d ? "A statistical estimate from this season's results, not a guarantee and not betting advice." : "An AI estimate, not a guarantee and not betting advice."),
   ]);
 }
 

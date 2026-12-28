@@ -60,32 +60,7 @@ export async function breakerOpen(now = Date.now()) {
   return open ? { until: open.until, kind: open.kind, retryAfter: Math.max(1, Math.ceil((open.until - now) / 1000)) } : null;
 }
 
-// A "daily limit" pause lasts for hours, but the allowance can come back sooner (plan upgrade, provider reset, or a
-// refusal that was wrong). So while paused, the free status call is checked about once a minute, and the pause is
-// lifted as soon as it shows requests to spare.
-let checked = 0;
-export async function quotaReturned(status, { floor = 5, now = Date.now() } = {}) {
-  if (now - checked < 60_000) return false;
-  checked = now;
-  let r;
-  try { r = await status(); } catch { return false; }
-  const left = Number(r?.limit) - Number(r?.used);
-  if (!(Number(r?.limit) > 0 && left > floor + 10)) return false;
-  local = { until: 0, kind: "" };
-  shared = { at: now, until: 0, kind: "" };
-  usage = { at: now, used: Number(r.used) || 0, limit: Number(r.limit), since: 0 };
-  if (env("SUPABASE_SERVICE_ROLE_KEY")) {
-    try {
-      await Promise.race([
-        sb("/rest/v1/api_cache?on_conflict=key", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: [{ key: KEY, data: { until: 0, kind: "" }, fetched_at: new Date(now).toISOString() }] }),
-        new Promise((resolve) => setTimeout(resolve, 1500)),
-      ]);
-    } catch { /* optional */ }
-  }
-  return true;
-}
-
-export const resetBreaker = () => { checked = 0; local = { until: 0, kind: "" }; shared = { at: 0, until: 0, kind: "" }; usage = { at: 0, used: 0, limit: 0, since: 0 }; }; // tests
+export const resetBreaker = () => { local = { until: 0, kind: "" }; shared = { at: 0, until: 0, kind: "" }; usage = { at: 0, used: 0, limit: 0, since: 0 }; }; // tests
 
 // Look at the day's usage BEFORE asking the provider (the status call is free). Cached for a short while per instance;
 // calls made meanwhile are added on top, so a burst of match loads can't run past the floor between two checks.

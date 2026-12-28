@@ -15,7 +15,7 @@ import { noteQuota, takeQuota } from "./_quota.js";
 import { env } from "./_admin.js";
 import { recordUsage } from "./_usage.js";
 import { recordServiceError } from "./_errors.js";
-import { mapFixtures, mapLineups, mapEvents } from "./_goalMap.js";
+import { mapFixtures } from "./_goalMap.js";
 
 const BASE = () => (env("GOAL_API_BASE") || "https://api.goal-api.com/v1").replace(/\/+$/, "");
 export const goalMode = () => { const m = String(env("GOAL_API_MODE") || "fallback").toLowerCase(); return m === "first" || m === "off" ? m : "fallback"; };
@@ -99,28 +99,4 @@ export async function goalServes(endpoint, params, { allowEmpty = true } = {}) {
   if (!mapped.length && (!allowEmpty || rows.length)) return null; // unreadable rows are not passed off as "no matches"
   const ttl = awaitingResult(mapped) ? Math.min(p.cache(mapped), 120) : p.cache(mapped);
   return { status: 200, cache: "public, s-maxage=" + ttl + ", stale-while-revalidate=" + ttl * 4, body: mapped, source: "goal" };
-}
-
-// Lineups and events of one GOAL match, asked for by GOAL's own id (`ref`). -> the same answer shape as goalServes, or null.
-const DETAIL = {
-  "fixtures/lineups": { paths: ["lineups"], map: mapLineups },
-  "fixtures/events": { paths: ["events", "cards"], map: mapEvents },
-};
-export const isGoalDetail = (endpoint, ref) => Object.prototype.hasOwnProperty.call(DETAIL, endpoint) && /^[A-Za-z0-9_-]{1,64}$/.test(ref);
-
-export async function goalDetail(endpoint, ref) {
-  if (!goalConfigured() || Date.now() < pausedUntil || Date.now() < (pausedLabels.get(endpoint) || 0)) return null;
-  const { paths, map } = DETAIL[endpoint];
-  const got = await Promise.all(paths.map((p) => goalGet("/fixtures/" + ref + "/" + p)));
-  const failed = got.find((g) => !g.ok);
-  await recordUsage("goal", endpoint, paths.length, failed ? 1 : 0);
-  if (failed) {
-    await recordServiceError("goal", failed.kind, endpoint, failed.text, failed.status || null);
-    if (failed.kind === "plan" && got.every((g) => !g.ok)) pausedLabels.set(endpoint, Date.now() + 6 * 3600 * 1000);
-    if (got.every((g) => !g.ok)) return null;
-  }
-  const body = map(...got.map((g) => (g.ok ? g.data : [])));
-  if (failed && !body.length) return null; // half an answer with nothing in it is not "no events"
-  const ttl = body.length && !failed ? 120 : 60;
-  return { status: 200, cache: "public, s-maxage=" + ttl + ", stale-while-revalidate=" + ttl * 4, body, source: "goal" };
 }

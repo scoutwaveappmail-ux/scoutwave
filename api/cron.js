@@ -6,6 +6,7 @@
 //   /api/cron?task=all       grade, then predict
 import { HttpError, safeEqual, env } from "./_admin.js";
 import { runPredict, runGrade } from "./_predict.js";
+import { runDeepSeek } from "./_deepseek.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -14,11 +15,12 @@ export default async function handler(req, res) {
   const header = String(req.headers?.authorization || "");
   if (!safeEqual(header.startsWith("Bearer ") ? header.slice(7) : "", secret)) return res.status(401).json({ error: "Unauthorized" });
   const task = String(req.query?.task || "all");
-  if (!["predict", "grade", "all"].includes(task)) return res.status(400).json({ error: "Unknown task" });
+  if (!["predict", "grade", "all", "deepseek"].includes(task)) return res.status(400).json({ error: "Unknown task" });
   try {
     const out = [];
     if (task === "grade" || task === "all") out.push(await runGrade());
     if (task === "predict" || task === "all") out.push(await runPredict());
+    if (task === "deepseek") out.push(await runDeepSeek());
     console.log("cron", JSON.stringify(out));
     return res.status(200).json({ ok: true, results: out });
   } catch (error) {

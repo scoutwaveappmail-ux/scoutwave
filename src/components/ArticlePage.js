@@ -19,8 +19,14 @@ import { safeMessage } from "../utils/errors.js";
 const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
 
 async function shareStory(article) {
-  const { openShareSheet } = await import("./ShareSheet.js");
-  openShareSheet("article", { title: article.title, path: articlePath(article) });
+  const url = location.origin + articlePath(article);
+  try {
+    if (navigator.share) { await navigator.share({ title: article.title, text: article.description?.slice(0, 140) || article.title, url }); return; }
+    await navigator.clipboard.writeText(url);
+    showToast("Link copied", "success");
+  } catch (error) {
+    if (error?.name !== "AbortError") showToast("Couldn't share this story", "error");
+  }
 }
 
 function moreStories(id) {
@@ -57,7 +63,7 @@ function render(article, body) {
   });
 
   const readButton = h("a", { className: "primary-button article-read", href: article.url, target: "_blank", rel: "noopener noreferrer" }, [
-    text("span", {}, "Read the full news"),
+    text("span", {}, `Read the full story on ${source}`),
     h("i", { "data-lucide": "external-link", "aria-hidden": "true" }),
   ]);
 

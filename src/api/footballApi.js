@@ -1,4 +1,4 @@
-import { withFinalScore, userTimezone } from "../utils/fixtures.js";
+import { userTimezone } from "../utils/fixtures.js";
 import { publicText } from "../utils/errors.js";
 
 const BASE_URL = "/api/football";
@@ -197,7 +197,7 @@ export function ttlFor(endpoint, params, data) {
   }
   // A finished season's table never changes again: keep it for a week instead of ten minutes.
   if (endpoint === "standings" && Number(params.season) && Number(params.season) < currentSeasonYear()) return 7 * DAY;
-  if (["fixtures/events", "fixtures/lineups", "fixtures/statistics", "fixtures/players", "odds"].includes(endpoint) && Array.isArray(data) && data.length && finishedIds.has(Number(params.fixture))) return DAY;
+  if (["fixtures/events", "fixtures/lineups", "fixtures/statistics", "fixtures/players", "odds"].includes(endpoint) && finishedIds.has(Number(params.fixture))) return DAY;
   return TTL_MS[endpoint] ?? DEFAULT_TTL_MS;
 }
 
@@ -237,8 +237,7 @@ const FRIENDLY_ERRORS = {
 
 // A limit or breaker answer pauses all football requests until the wait is over.
 let pausedUntil = 0;
-// Only a real limit pauses (other failures keep their own message), and briefly: the server knows when it has requests again.
-const pauseFrom = (res, data) => { if (res.status === 429) pausedUntil = Date.now() + Math.min(60, Math.max(15, Number(data?.retryAfter) || 60)) * 1000; };
+const pauseFrom = (res, data) => { if (res.status === 429 || data?.retryAfter) pausedUntil = Date.now() + Math.min(900, Math.max(30, Number(data?.retryAfter) || 60)) * 1000; };
 
 async function requestOnce(endpoint, params) {
   if (Date.now() < pausedUntil) throw Object.assign(new Error(FRIENDLY_ERRORS.FOOTBALL_API_RATE_LIMIT), { status: 429, code: "FOOTBALL_API_RATE_LIMIT" });
@@ -295,17 +294,12 @@ async function request(endpoint, params) {
 // Matches from the other data sources (GOAL, KickoffAPI, Highlightly) have ids above this that API-Football doesn't know, so they are never sent
 // to it: a match is remembered from the list it came in, and its details are not offered.
 const GOAL_ID_BASE = 2_000_000_000;
-const SEEN_KEY = "scoutwave.fb.otherMatches";
-// id -> fixture. Kept for the tab, so reloading a match page from one of these sources still finds it.
-const goalSeen = new Map((() => { try { return JSON.parse(window.sessionStorage.getItem(SEEN_KEY)) || []; } catch { return []; } })());
+const goalSeen = new Map(); // id -> fixture
 const isGoalValue = (v) => (String(v).match(/\d+/g) || []).some((n) => Number(n) >= GOAL_ID_BASE); // also "id-id" values such as head to head
 function rememberGoal(rows) {
   if (!Array.isArray(rows)) return;
-  let added = false;
-  for (const row of rows) if (["goal", "kickoff", "highlightly"].includes(row?.source) && row.fixture?.id) { goalSeen.delete(row.fixture.id); goalSeen.set(row.fixture.id, row); added = true; }
-  if (!added) return;
+  for (const row of rows) if (["goal", "kickoff", "highlightly"].includes(row?.source) && row.fixture?.id) { goalSeen.delete(row.fixture.id); goalSeen.set(row.fixture.id, row); }
   while (goalSeen.size > 600) goalSeen.delete(goalSeen.keys().next().value);
-  try { window.sessionStorage.setItem(SEEN_KEY, JSON.stringify([...goalSeen])); } catch { /* full or blocked: memory only */ }
 }
 async function goalFixtureById(id) {
   const known = goalSeen.get(Number(id));
@@ -315,14 +309,7 @@ async function goalFixtureById(id) {
 }
 async function fetchFootball(endpoint, params = {}) {
   const clean = cleanParams(params);
-  // Highlightly matches (ids from 7 billion) do have lineups, events and statistics.
-  const detail = ["fixtures/lineups", "fixtures/events", "fixtures/statistics"].includes(endpoint) && Number(clean.fixture) >= 7_000_000_000;
-  const goal = ["fixtures/lineups", "fixtures/events"].includes(endpoint) ? goalSeen.get(Number(clean.fixture)) : null;
-  if (goal?.source === "goal" && goal.fixture.goalId) {
-    const rows = await fetchFootballRaw(endpoint, { fixture: clean.fixture, ref: goal.fixture.goalId });
-    return rows.map((row) => ({ ...row, team: goal.teams?.[row.side] || {} }));
-  }
-  if (!detail && Object.values(clean).some(isGoalValue)) return endpoint === "fixtures" && clean.id ? goalFixtureById(clean.id) : [];
+  if (Object.values(clean).some(isGoalValue)) return endpoint === "fixtures" && clean.id ? goalFixtureById(clean.id) : [];
   const data = await fetchFootballRaw(endpoint, params);
   if (endpoint === "fixtures") rememberGoal(data);
   return data;
@@ -339,8 +326,7 @@ async function fetchFootballRaw(endpoint, params = {}) {
   usage.network++;
   if (stale) usage.stored++;
   const promise = request(endpoint, clean)
-    .then((raw) => {
-      const data = endpoint === "fixtures" && Array.isArray(raw) ? raw.map(withFinalScore) : raw;
+    .then((data) => {
       writeCache(key, endpoint, data, clean);
       return data;
     })

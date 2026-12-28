@@ -597,12 +597,13 @@ export function matchBackup(row, list) {
   return hits.length === 1 ? hits[0] : null;
 }
 
-async function gradeFromBackups(byDate, done, save, summary) {
+async function gradeFromBackups(byDate, done, save, summary, now) {
   const settings = await providerSettings();
   const sources = providerOrder(settings).filter((id) => SECONDARY[id]);
   const deadline = Date.now() + 30000; // the function itself is stopped at 60 s
   // Newest days first: the backup services are least likely to still list old ones.
   for (const [date, rows] of [...byDate.entries()].sort().reverse()) {
+    if (now - Date.parse(date) > 15 * DAY) continue; // too old for the backups: asking would only spend their allowance
     for (const id of sources) {
       const open = rows.filter((r) => !done.has(Number(r.fixture_id)));
       if (!open.length || Date.now() > deadline) break;
@@ -684,7 +685,7 @@ export async function runGrade({ now = Date.now() } = {}) {
       }
     });
   }
-  await gradeFromBackups(byDate, done, save, summary);
+  await gradeFromBackups(byDate, done, save, summary, now);
   // A backup match nobody has a result for after two weeks is left out, so it can't clog the queue.
   for (const row of pending) {
     if (Number(row.fixture_id) < BACKUP_IDS || done.has(Number(row.fixture_id)) || now - new Date(row.kickoff).getTime() <= 14 * DAY) continue;

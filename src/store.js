@@ -3,7 +3,7 @@ const STORAGE_KEY = "scoutwave.app.state.v2";
 const CLEARED_KEY = "scoutwave.prototype.cleared";
 const PERSISTED_KEYS = [
   "isVip", "coins", "unlockedMatchIds", "favorites",
-  "avatarId", "notificationPrefs", "theme",
+  "selectedDayOffset", "avatarId", "notificationPrefs", "theme",
   "unlockedThemes", "fxTheme"
 ];
 const THEME_VALUES = new Set(["system", "light", "dark"]);
@@ -68,6 +68,7 @@ function readPersisted() {
       safe.favorites = emptyFavorites();
       safe.favorites.match = sanitizeFavoriteList("match", parsed.favoriteMatchIds);
     }
+    if (Number.isInteger(parsed.selectedDayOffset)) safe.selectedDayOffset = Math.max(-3, Math.min(3, parsed.selectedDayOffset));
     if (THEME_VALUES.has(parsed.theme)) safe.theme = parsed.theme;
     if (typeof parsed.avatarId === "string" || parsed.avatarId === null) safe.avatarId = parsed.avatarId;
     if (parsed.notificationPrefs && typeof parsed.notificationPrefs === "object") {

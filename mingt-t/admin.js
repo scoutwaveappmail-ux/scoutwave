@@ -452,9 +452,6 @@ async function viewOverview(main) {
   bar.firstChild.style.width = (pct ?? 0) + "%";
   if (bar.lastChild !== bar.firstChild) bar.lastChild.style.left = (100 - keepPct) + "%";
   const u = ins?.users, m = ins?.messages, pr = ins?.predictions;
-  const left = data.footballLeft || { total: null, counted: 0, sources: [] };
-  const leftText = left.total == null ? "–" : left.total.toLocaleString();
-  const fromText = left.counted ? `requests left across ${left.counted} football API${left.counted === 1 ? "" : "s"}` : "No football API has reported what it has left";
 
   // What needs a person's attention right now.
   const todo = [];
@@ -502,15 +499,13 @@ async function viewOverview(main) {
       el("div", { class: "grid" }, [
         kpi("Registered users", data.users == null ? "–" : data.users.toLocaleString(), u ? `+${u.new7} this week, ${u.active7} active in 7 days` : "", u?.signups.slice(-14).map((d) => d.signups)),
         kpi("New messages", data.inbox?.new == null ? "–" : String(data.inbox.new), data.inbox?.total != null ? `${data.inbox.total} in total` : "", m?.perDay.slice(-14).map((d) => d.messages)),
-        kpi("Football requests left", leftText, fromText),
+        kpi("Football data today", pct == null ? "–" : pct + "%", f.ok ? `${f.used} of ${f.limit} requests used` : "Quota unavailable"),
         kpi("Predictions, next 7 days", pr ? String(pr.upcomingTotal) : "–", pr ? "matches with a prediction" : "", pr?.upcoming.map((d) => d.predictions)),
       ]),
       el("div", { class: "split" }, [attention, el("div", { class: "card quota" }, [
         el("div", { class: "card-head" }, [el("h2", { text: "Football data quota" }), f.ok && f.plan ? el("span", { class: "chip", text: f.plan }) : null]),
-        el("div", { class: "num", text: leftText }),
-        el("div", { class: "kpi-sub", text: fromText }),
-        ...left.sources.map((x) => el("p", { class: "hint", text: `${x.name}: ${x.note || `${x.remaining.toLocaleString()} left (reported ${when(x.at)})`}` })),
-        el("div", { class: "kpi-sub", text: f.ok ? `API-Football: ${f.used} of ${f.limit} requests used today` : "API-Football's quota could not be read right now." }),
+        el("div", { class: "num", text: pct == null ? "–" : pct + "%" }),
+        el("div", { class: "kpi-sub", text: f.ok ? `${f.used} of ${f.limit} requests used today` : "The quota could not be read right now." }),
         f.ok ? bar : null,
         f.ok ? el("p", { class: "hint", text: `Prediction and grading jobs stop at ${100 - keepPct}%, so ${keepPct}% of the day stays free for the app. Top leagues are predicted first.` }) : null,
         el("div", { class: "row" }, [el("button", { class: "btn small", type: "button", text: "See usage", onClick: () => { location.hash = "#/usage"; } })]),
@@ -962,7 +957,6 @@ async function viewSecurity(main) {
 const SLOT_NAMES = { news_list: "In the news list", news_top: "Top of a story", news_inline: "Middle of a story", news_bottom: "End of a story" };
 const rate = (v) => (v == null ? "–" : (v * 100).toFixed(v < 0.1 ? 2 : 1) + "%");
 
-let placementSection = "results";
 async function viewPlacements(main) {
   const r = await api("placements_report");
   if (!r.ready) {
@@ -971,14 +965,13 @@ async function viewPlacements(main) {
   }
   const stat = (num, lbl) => el("div", { class: "card stat" }, [el("div", { class: "num", text: num }), el("div", { class: "lbl", text: lbl })]);
   const stateTone = { live: "ok", scheduled: "warn", ended: "bad", off: "" };
-  // Three sections, matching the Predictions page. The open one survives a refresh.
-  const SECTIONS = [
-    ["results", "Overview", [
+  main.replaceChildren(
+    ...header("Placements", "How often each ad or promotion space is seen and tapped, last 30 days. Counts only: no person, device or address is stored."),
+    el("div", { class: "stack" }, [
       el("div", { class: "grid" }, [stat(String(r.totals.views), "Views"), stat(String(r.totals.clicks), "Taps"), stat(rate(r.totals.ctr), "Tap rate")]),
       barChart({ title: "Views per day", days: r.days, stacks: [{ label: "Views", key: "views", tone: "tone-a" }], hint: "A view is counted when at least half of the space has been on screen for a second, once per visit. People who send Do Not Track or Global Privacy Control are not counted, so real figures are a little higher." }),
       barChart({ title: "Taps per day", days: r.days, stacks: [{ label: "Taps", key: "clicks", tone: "tone-c" }] }),
-    ]],
-    ["spaces", "Spaces", [el("div", { class: "card tablewrap" }, [
+      el("div", { class: "card tablewrap" }, [
         el("h2", { text: "By space" }),
         el("table", {}, [
           el("thead", {}, [el("tr", {}, ["Space", "State", "Headline", "Views", "Taps", "Tap rate"].map((x) => el("th", { text: x })))]),
@@ -988,29 +981,17 @@ async function viewPlacements(main) {
             el("td", { text: s.headline || "–" }), el("td", { text: String(s.views) }), el("td", { text: String(s.clicks) }), el("td", { text: rate(s.ctr) }),
           ]))),
         ]),
-        el("div", { class: "row" }, [el("button", { class: "btn small", type: "button", text: "Edit spaces in Remote config", onClick: () => { location.hash = "#/config"; } })]),
-      ])]],
-    ["campaigns", "Campaigns", [el("div", { class: "card tablewrap" }, [
+        el("p", { class: "sub", text: "Set the headline, link and run dates under Remote config > News placements." }),
+      ]),
+      el("div", { class: "card tablewrap" }, [
         el("h2", { text: "By campaign" }),
         r.slots.some((s) => s.campaigns.length) ? el("table", {}, [
           el("thead", {}, [el("tr", {}, ["Space", "Campaign", "Views", "Taps", "Tap rate"].map((x) => el("th", { text: x })))]),
           el("tbody", {}, r.slots.flatMap((s) => s.campaigns.map((c) => el("tr", {}, [el("td", { text: SLOT_NAMES[s.slot] || s.slot }), el("td", { text: (c.title || "") + (c.current ? "" : "") + " (" + c.campaign + ")" }), el("td", { text: String(c.views) }), el("td", { text: String(c.clicks) }), el("td", { text: rate(c.ctr) })])))),
         ]) : el("div", { class: "empty", text: "Nothing counted yet. Switch a space on and open a story." }),
         el("p", { class: "sub", text: "Changing a space's headline or link starts a new campaign, so each version has its own figures." }),
-      ])]],
-  ];
-  const panels = SECTIONS.map(([, , items]) => el("div", { class: "stack" }, items));
-  const show = (id) => {
-    placementSection = id;
-    SECTIONS.forEach(([key], i) => { panels[i].hidden = key !== id; tabs[i].setAttribute("aria-pressed", String(key === id)); });
-  };
-  const tabs = SECTIONS.map(([id, label]) => el("button", { class: "pill", type: "button", text: label, onClick: () => show(id) }));
-  show(placementSection);
-
-  main.replaceChildren(
-    ...header("Placements", "How often each ad or promotion space is seen and tapped, last 30 days. Counts only: no person, device or address is stored."),
-    el("div", { class: "filters section-tabs", role: "group", "aria-label": "Placement sections" }, tabs),
-    ...panels
+      ]),
+    ])
   );
 }
 
@@ -1159,7 +1140,7 @@ async function viewUsage(main) {
         ]))),
       ])]),
       el("div", { class: "grid" }, [
-        stat(u.footballLeft?.total == null ? "–" : u.footballLeft.total.toLocaleString(), "Football requests left, all APIs combined"),
+        stat(u.quota ? `${u.quota.used} of ${u.quota.limit}` : "–", "Football API requests used today (all sources)"),
         stat(u.totals.calls14d.toLocaleString(), "Provider requests, 14 days"),
         stat(pctOrDash(u.totals.deviceHitRate14d), "Lookups answered on the device, 14 days"),
         stat(top ? top.endpoint : "–", top ? `Most-used endpoint (${top.calls.toLocaleString()} requests)` : "Most-used endpoint"),
@@ -1247,8 +1228,29 @@ async function viewPredictions(main) {
     ]), el("p", { class: "sub", text: "Judge by log loss over a few hundred matches. A few dozen is mostly luck." })]);
   };
 
-  // Four sections by job: run it, browse the matches, judge the model, manage what the AI reads.
-  const latestGraded = el("div", { class: "card tablewrap" }, [el("h2", { text: "Latest graded" }), r.recent?.length ? stackTable(el("table", {}, [
+  // Four sections instead of one very long page. The open one survives the refresh after a job runs.
+  const SECTIONS = [
+    ["summary", "Summary", [
+      el("div", { class: "card" }, [
+        el("h2", { text: "Run jobs and publishing" }),
+        el("p", { class: "sub", text: r.publishReady ? `Enough matches graded (${r.publishNeeds}+). The app can show a real accuracy figure.` : `${h.n || 0} of ${r.publishNeeds} graded matches needed before the app shows an accuracy figure. Until then it only shows the count.` }),
+        el("div", { class: "row" }, [predictBtn, gradeBtn]),
+      ]),
+      el("div", { class: "grid" }, [
+        stat(String(c.total ?? 0), `Matches tracked, ${c.pending ?? 0} waiting, ${c.graded ?? 0} graded`),
+        stat(pc(h.winnerAccuracy), `Winner picked right (${h.n || 0} matches)`),
+        stat(dec(h.brier), "Brier score (0.667 = guessing)"),
+        stat(dec(h.logLoss), "Log loss (1.099 = guessing)"),
+      ]),
+      el("div", { class: "grid" }, [
+        stat(pc(h.exactScore), "Exact score"), stat(pc(h.top3Score), "Real score in top 3"), stat(pc(h.top5Score), "Real score in top 5"),
+        stat(`${pc(h.overUnderAccuracy)} / ${pc(h.bttsAccuracy)}`, "Over/under 2.5 / both teams score"),
+      ]),
+    ]],
+    ["sources", "Sources", [sourcesCard()]],
+    ["matches", "Matches", [
+      predictedMatchesCard(),
+      el("div", { class: "card tablewrap" }, [el("h2", { text: "Latest graded" }), r.recent?.length ? stackTable(el("table", {}, [
         el("thead", {}, [el("tr", {}, ["Kick-off", "Match", "Our pick", "Result", "Real score ranked", "Correct score", "O/U 2.5", "BTTS", "Safer pick"].map((x) => el("th", { text: x })))]),
         el("tbody", {}, r.recent.map((m) => el("tr", {}, [
           el("td", { "data-sort": stamp(m.kickoff), text: when(m.kickoff) }),
@@ -1258,40 +1260,15 @@ async function viewPredictions(main) {
           el("td", { text: m.topScoreRank ? "#" + m.topScoreRank : "outside grid" }),
           ...[m.exact, m.overCorrect, m.bttsCorrect, m.safeHit].map((v) => el("td", { text: v == null ? "–" : v ? "✓" : "✗" })),
         ]))),
-      ])) : el("div", { class: "empty", text: "Nothing graded yet." })]);
-  const group = (title, note, ...items) => el("section", { class: "stack" }, [
-    el("div", { class: "group-head" }, [el("h2", { text: title }), el("p", { class: "sub", text: note })]), ...items,
-  ]);
-  const job = (title, note, button) => el("div", { class: "card job" }, [el("h2", { text: title }), el("p", { class: "sub", text: note }), button]);
-  const SECTIONS = [
-    ["summary", "Overview", [
-      el("div", { class: "grid three" }, [stat(String(c.total ?? 0), "Matches tracked"), stat(String(c.pending ?? 0), "Waiting for a result"), stat(String(c.graded ?? 0), "Graded")]),
-      el("div", { class: "grid wide" }, [
-        job("1. Record", "Saves predictions for matches that haven't kicked off.", predictBtn),
-        job("2. Grade", "Scores finished matches against the 90-minute result.", gradeBtn),
-      ]),
-      el("div", { class: "card" }, [
-        el("h2", { text: "Public accuracy figure" }),
-        el("p", { class: "sub", text: r.publishReady ? `Enough matches graded (${r.publishNeeds}+). The app can show a real accuracy figure.` : `${h.n || 0} of ${r.publishNeeds} graded matches needed before the app shows an accuracy figure. Until then it only shows the count.` }),
-      ]),
+      ])) : el("div", { class: "empty", text: "Nothing graded yet." })]),
     ]],
-    ["matches", "Matches", [predictedMatchesCard()]],
     ["accuracy", "Accuracy", [
-      group("Match result and goals", `Based on ${h.n || 0} graded matches.`, el("div", { class: "grid three" }, [
-        stat(pc(h.winnerAccuracy), "Winner picked right"),
-        stat(pc(h.overUnderAccuracy), "Over/under 2.5 right"),
-        stat(pc(h.bttsAccuracy), "Both teams score right"),
-        stat(dec(h.brier), "Brier score (0.667 = guessing)"),
-        stat(dec(h.logLoss), "Log loss (1.099 = guessing)"),
-      ])),
-      group("Exact scores", "How often the real score was among our likeliest.", el("div", { class: "grid three" }, [
-        stat(pc(h.exactScore), "Exact score"), stat(pc(h.top3Score), "In top 3"), stat(pc(h.top5Score), "In top 5"),
-      ])),
-      group("Calibration", "When we give a chance, does it happen that often?", el("div", { class: "grid wide" }, [calTable("Match result", r.calibration?.outcome || []), calTable("Over 2.5 goals", r.calibration?.over25 || []), calTable("Both teams score", r.calibration?.btts || [])])),
-      group("Comparisons", "Against other model versions and the bookmakers.", ...(r.modelCompare || []).map((m) => modelCard(r.model, m)), versus("the bookmaker market", r.versus?.market)),
-      latestGraded,
+      el("div", { class: "grid" }, [calTable("Calibration: match result", r.calibration?.outcome || []), calTable("Calibration: over 2.5 goals", r.calibration?.over25 || []), calTable("Calibration: both teams score", r.calibration?.btts || [])]),
     ]],
-    ["sources", "Sources", [sourcesCard()]],
+    ["compare", "Comparisons", [
+      ...(r.modelCompare || []).map((m) => modelCard(r.model, m)),
+      versus("the bookmaker market", r.versus?.market),
+    ]],
   ];
   const panels = SECTIONS.map(([, , items]) => el("div", { class: "stack" }, items));
   const show = (id) => {
