@@ -1,7 +1,7 @@
 // Admin API for the dashboard at /mingt-t. One endpoint, POST only, JSON in and
 // out: { action, ...params }. Everything except "login" needs a valid token.
 import { listSources, addSource, removeSource, collectSource } from "./_sources.js";
-import { readQuotas, noteQuota } from "./_quota.js";
+import { readQuotas, noteQuota, footballLeft } from "./_quota.js";
 import crypto from "node:crypto";
 import { allowedAdminEmails, adminEmails,
   env, adminConfigured, serviceKeyProblem, signToken, verifyToken, TOKEN_TTL_MS, clientIp, supabaseConfigured, sb, HttpError, validateConfig, readConfig, writeConfig, audit, KNOWN_FLAGS, DEFAULT_CONFIG,
@@ -73,6 +73,7 @@ async function overview() {
   const [football, config, newMessages, totalMessages, users, accountsTable, predictionsTable, adminSecReady, recentErrors] = settled.map((s) => (s.status === "fulfilled" ? s.value : null));
   const supabaseOk = settled[1].status === "fulfilled" && supabaseConfigured();
   const sources = config?.providers || DEFAULT_CONFIG.providers;
+  const left = footballLeft(await readQuotas(football), sources);
   const off = "Switched off in Remote config";
   const flag = (name) => !!env(name);
   return {
@@ -91,6 +92,7 @@ async function overview() {
       { id: "seo", label: "Search engine setup", ok: seoOk, detail: seoOk ? `SITE_URL set${env("GOOGLE_SITE_VERIFICATION") ? "" : " · add GOOGLE_SITE_VERIFICATION to claim the site in Search Console"} · full check on the SEO page` : "Set SITE_URL to your https address so canonical links and sitemaps never use a preview address" },
       { id: "site", label: "Public site URL", ok: flag("SITE_URL"), detail: flag("SITE_URL") ? env("SITE_URL") : "SITE_URL not set (the request host is used for canonical links)" },
     ],
+    footballLeft: left,
     football: football ? { ...football, keepFreeShare: keepFreeShare() } : { configured: false },
     recentErrors: Array.isArray(recentErrors) ? recentErrors.map((r) => ({ ...r, label: KIND_LABELS[r.kind] || KIND_LABELS.other })) : [],
     inbox: { new: newMessages, total: totalMessages },
@@ -190,6 +192,8 @@ async function usageOverview() {
     sb(`/rest/v1/client_cache_daily?day=gte.${Q.day(since)}&select=*`),
     footballStatus(),
   ]);
+  const quotas = await readQuotas(football);
+  const providers = (await readConfig().catch(() => DEFAULT_CONFIG)).providers;
   const days = [];
   for (let i = 13; i >= 0; i--) days.push(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10));
   const rows = Array.isArray(usage) ? usage : [];
@@ -220,7 +224,8 @@ async function usageOverview() {
     endpoints: [...byEndpoint.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([endpoint, calls]) => ({ endpoint, calls })),
     totals: { calls14d: total("proxy") + total("cron"), deviceHitRate14d: lookups ? deviceHits / lookups : null },
     quota: football?.ok ? { used: football.used, limit: football.limit } : null,
-    quotas: await readQuotas(football),
+    quotas,
+    footballLeft: footballLeft(quotas, providers),
     footballError: football?.configured !== false && !football?.ok ? football?.error || "no answer" : null,
   };
 }

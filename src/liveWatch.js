@@ -84,7 +84,8 @@ function sync() {
   const key = ids.join(",") + "|" + (club?.id || "") + "|" + (players ? "+" + (state.favorites.player || []).join(",") : "");
   if (key === watchKey) return;
   watchKey = key;
-  if (!ids.length && !club && !players) { window.clearInterval(timer); timer = null; known.clear(); return; }
+  known.clear(); // an un-starred live match must not keep the polling going
+  if (!ids.length && !club && !players) { window.clearInterval(timer); timer = null; return; }
   if (!timer) timer = window.setInterval(() => tick(false), pollMs(45_000));
   tick(true);
 }

@@ -452,6 +452,9 @@ async function viewOverview(main) {
   bar.firstChild.style.width = (pct ?? 0) + "%";
   if (bar.lastChild !== bar.firstChild) bar.lastChild.style.left = (100 - keepPct) + "%";
   const u = ins?.users, m = ins?.messages, pr = ins?.predictions;
+  const left = data.footballLeft || { total: null, counted: 0, sources: [] };
+  const leftText = left.total == null ? "–" : left.total.toLocaleString();
+  const fromText = left.counted ? `requests left across ${left.counted} football API${left.counted === 1 ? "" : "s"}` : "No football API has reported what it has left";
 
   // What needs a person's attention right now.
   const todo = [];
@@ -499,13 +502,15 @@ async function viewOverview(main) {
       el("div", { class: "grid" }, [
         kpi("Registered users", data.users == null ? "–" : data.users.toLocaleString(), u ? `+${u.new7} this week, ${u.active7} active in 7 days` : "", u?.signups.slice(-14).map((d) => d.signups)),
         kpi("New messages", data.inbox?.new == null ? "–" : String(data.inbox.new), data.inbox?.total != null ? `${data.inbox.total} in total` : "", m?.perDay.slice(-14).map((d) => d.messages)),
-        kpi("Football data today", pct == null ? "–" : pct + "%", f.ok ? `${f.used} of ${f.limit} requests used` : "Quota unavailable"),
+        kpi("Football requests left", leftText, fromText),
         kpi("Predictions, next 7 days", pr ? String(pr.upcomingTotal) : "–", pr ? "matches with a prediction" : "", pr?.upcoming.map((d) => d.predictions)),
       ]),
       el("div", { class: "split" }, [attention, el("div", { class: "card quota" }, [
         el("div", { class: "card-head" }, [el("h2", { text: "Football data quota" }), f.ok && f.plan ? el("span", { class: "chip", text: f.plan }) : null]),
-        el("div", { class: "num", text: pct == null ? "–" : pct + "%" }),
-        el("div", { class: "kpi-sub", text: f.ok ? `${f.used} of ${f.limit} requests used today` : "The quota could not be read right now." }),
+        el("div", { class: "num", text: leftText }),
+        el("div", { class: "kpi-sub", text: fromText }),
+        ...left.sources.map((x) => el("p", { class: "hint", text: `${x.name}: ${x.note || `${x.remaining.toLocaleString()} left (reported ${when(x.at)})`}` })),
+        el("div", { class: "kpi-sub", text: f.ok ? `API-Football: ${f.used} of ${f.limit} requests used today` : "API-Football's quota could not be read right now." }),
         f.ok ? bar : null,
         f.ok ? el("p", { class: "hint", text: `Prediction and grading jobs stop at ${100 - keepPct}%, so ${keepPct}% of the day stays free for the app. Top leagues are predicted first.` }) : null,
         el("div", { class: "row" }, [el("button", { class: "btn small", type: "button", text: "See usage", onClick: () => { location.hash = "#/usage"; } })]),
@@ -1154,7 +1159,7 @@ async function viewUsage(main) {
         ]))),
       ])]),
       el("div", { class: "grid" }, [
-        stat(u.quota ? `${u.quota.used} of ${u.quota.limit}` : "–", "Football API requests used today (all sources)"),
+        stat(u.footballLeft?.total == null ? "–" : u.footballLeft.total.toLocaleString(), "Football requests left, all APIs combined"),
         stat(u.totals.calls14d.toLocaleString(), "Provider requests, 14 days"),
         stat(pctOrDash(u.totals.deviceHitRate14d), "Lookups answered on the device, 14 days"),
         stat(top ? top.endpoint : "–", top ? `Most-used endpoint (${top.calls.toLocaleString()} requests)` : "Most-used endpoint"),
