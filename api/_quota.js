@@ -54,3 +54,15 @@ export async function readQuotas(football) {
   const known = football?.ok && football.limit != null && football.used != null;
   return [{ name: "API-Football", configured: football?.configured !== false, remaining: known ? Math.max(0, football.limit - football.used) : null, limit: known ? football.limit : null, at: known ? new Date().toISOString() : null }, ...list];
 }
+
+// Requests left across the football APIs (news is not one). A source counts only if it is set up, switched on and has
+// reported in the last 24 hours; the others are listed with the reason, so the total is never padded with guesses.
+export function footballLeft(quotas, providers = {}, now = Date.now()) {
+  const ids = { "API-Football": "apifootball", "GOAL API": "goal", KickoffAPI: "kickoff", Highlightly: "highlightly" };
+  const sources = quotas.filter((x) => Object.hasOwn(ids, x.name)).map((x) => {
+    const note = !x.configured ? "Not set up" : providers[ids[x.name]] === false ? "Switched off" : x.remaining == null ? "Not reported yet" : now - Date.parse(x.at) > 86400_000 ? "No report in 24 hours" : "";
+    return { name: x.name, remaining: note ? null : Math.max(0, Number(x.remaining)), at: x.at, note };
+  });
+  const counted = sources.filter((x) => !x.note);
+  return { total: counted.length ? counted.reduce((sum, x) => sum + x.remaining, 0) : null, counted: counted.length, sources };
+}

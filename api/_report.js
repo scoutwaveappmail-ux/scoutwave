@@ -22,13 +22,11 @@ async function all(path, max = 6000) {
 
 export const minToPublish = () => Math.max(1, Math.floor(Number(env("PREDICT_MIN_PUBLISH")) || 200));
 
-const servedModel = () => (process.env.PREDICT_ENGINE === "deepseek" ? "deepseek-v1" : MODEL_VERSION);
-
-export async function gradedRows(model = servedModel()) {
+export async function gradedRows(model = MODEL_VERSION) {
   return all(`/rest/v1/predictions?model=eq.${q.word(model)}&status=eq.graded&select=fixture_id,kickoff,league_name,home_name,away_name,probs,matrix,grade,home_goals,away_goals&order=kickoff.desc`);
 }
 
-export async function counts(model = servedModel()) {
+export async function counts(model = MODEL_VERSION) {
   const rows = await all(`/rest/v1/predictions?model=eq.${q.word(model)}&select=status`, 20000);
   const by = { pending: 0, graded: 0, void: 0 };
   for (const r of rows) by[r.status] = (by[r.status] || 0) + 1;
@@ -42,7 +40,7 @@ const share = (xs) => (xs.length ? Math.round((xs.filter(Boolean).length / xs.le
 export async function publicAccuracy() {
   const rows = await gradedRows();
   const need = minToPublish();
-  const base = { model: servedModel(), sample: rows.length, needed: need, ready: rows.length >= need };
+  const base = { model: MODEL_VERSION, sample: rows.length, needed: need, ready: rows.length >= need };
   return base.ready ? { ...base, ...summarizeGrades(rows.map((r) => r.grade)) } : base;
 }
 
@@ -95,7 +93,7 @@ export async function adminReport() {
   }
 
   return {
-    model: servedModel(), counts: count, headline, calibration: calib, versus, modelCompare,
+    model: MODEL_VERSION, counts: count, headline, calibration: calib, versus, modelCompare,
     publishNeeds: minToPublish(), publishReady: rows.length >= minToPublish(),
     recent: rows.slice(0, 15).map((r) => ({ fixtureId: r.fixture_id, kickoff: r.kickoff, league: r.league_name, home: r.home_name, away: r.away_name, score: `${r.home_goals}-${r.away_goals}`, pick: r.grade?.pick, pickCorrect: r.grade?.pickCorrect, topScoreRank: r.grade?.scoreRank, exact: r.grade?.exact, overCorrect: r.grade?.overCorrect, bttsCorrect: r.grade?.bttsCorrect, safeHit: r.grade?.safe?.hit })),
   };

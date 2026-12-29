@@ -26,16 +26,38 @@ function statsCard(rows) {
   const has = (type) => homeMap.get(type) != null || awayMap.get(type) != null;
   const rings = [["Total Shots", "Shots"], ["Passes %", "Pass accuracy"], ["Ball Possession", "Possession"]].filter(([t]) => has(t))
     .map(([type, label]) => ring(label, homeMap.get(type), awayMap.get(type)));
-  const bars = [["Shots on Goal", "Shots on target"], ["Shots off Goal", "Shots off target"], ["Corner Kicks", "Corners"], ["Yellow Cards", "Yellow cards"], ["Red Cards", "Red cards"]].filter(([t]) => has(t)).map(([type, label]) => {
-    const a = number(homeMap.get(type)) || 0, b = number(awayMap.get(type)) || 0;
+  const val = (map, type) => number(map.get(type)) || 0;
+  // Corners and cards sit either side of the shot bars, as small icon-over-number columns.
+  const tallies = [["Corner Kicks", "corner", "Corners"], ["Yellow Cards", "yellow", "Yellow cards"], ["Red Cards", "red", "Red cards"]].filter(([t]) => has(t));
+  const column = (map, list) => h("div", { className: "mo-tallies" }, list.map(([type, kind, label]) =>
+    h("span", { className: "mo-tally", role: "img", "aria-label": `${label}: ${val(map, type)}` }, [h("i", { className: "mo-icon " + kind }), text("b", { className: "mono" }, String(val(map, type)))])));
+  const bars = [[["Shots on Goal"], "Shots on target"], [["Shots off Goal", "Blocked Shots"], "Shots off target / blocked"]].filter(([types]) => types.some(has)).map(([types, label]) => {
+    const [a, b] = [homeMap, awayMap].map((map) => types.reduce((sum, t) => sum + val(map, t), 0));
     return h("div", { className: "mo-bar-row" }, [
       text("strong", { className: "mono" }, String(a)),
       h("div", {}, [text("span", { className: "mo-label" }, label), h("span", { className: "mo-bar" + (a + b ? "" : " none"), "aria-hidden": "true" }, [h("i", { style: { width: (a + b ? (a / (a + b)) * 100 : 50) + "%" } })])]),
       text("strong", { className: "mono" }, String(b)),
     ]);
   });
-  if (!rings.length && !bars.length) return null;
-  return card(null, rings.length ? h("div", { className: "mo-rings" }, rings) : null, ...bars);
+  if (!rings.length && !bars.length && !tallies.length) return null;
+  const lower = tallies.length || bars.length ? h("div", { className: "mo-shots" }, [column(homeMap, tallies), h("div", { className: "mo-bars" }, bars), column(awayMap, [...tallies].reverse())]) : null;
+  return card(null, rings.length ? h("div", { className: "mo-rings" }, rings) : null, lower);
+}
+
+// Goals and cards placed on a 0' to 90' line: home above, away below.
+function timelineCard(events, fx) {
+  if (!Array.isArray(events)) return null;
+  const marks = events.map((e) => {
+    const type = String(e.type || "").toLowerCase();
+    const goal = type === "goal" && !isMissedPenalty(e);
+    if ((!goal && type !== "card") || e.time?.elapsed == null) return null;
+    const away = goal ? assignGoals([e], fx).away.length > 0 : e.team?.id === fx.teams?.away?.id;
+    const end = events.some((x) => (x.time?.elapsed ?? 0) > 90) ? 120 : 90; // matches the labels under the line
+    return h("i", { className: "mo-mark " + (goal ? "goal" : isRedCard(e) ? "red" : "yellow") + (away ? " away" : ""), style: { left: (e.time.elapsed / end) * 100 + "%" }, role: "img", "aria-label": `${e.time.elapsed}' ${goal ? "goal" : "card"}, ${e.team?.name || ""}` });
+  }).filter(Boolean);
+  if (!marks.length) return null;
+  const late = events.some((e) => (e.time?.elapsed ?? 0) > 90);
+  return card(null, h("div", { className: "mo-line" }, marks), h("div", { className: "mo-axis mono" }, [text("span", {}, "0'"), text("span", {}, late ? "" : "45'"), text("span", {}, late ? "120'" : "90'")]));
 }
 
 // Newest first, like a live feed. Each goal shows the score it made; away events sit on the right.
@@ -105,6 +127,7 @@ export function matchOverview(fx) {
   const teamRows = (team) => (team.id ? getTeamFixtures(team.id, { last: 8 }).catch(() => []) : Promise.resolve([]));
   return h("div", { className: "mo" }, [
     h("div", { className: "mo-legend" }, [text("span", {}, home.name || "Home"), text("span", {}, away.name || "Away")]),
+    started ? slot(saved("events") || getFixtureEvents(fx.fixture.id), (rows) => timelineCard(rows, fx)) : null,
     started ? slot(saved("statistics") || getFixtureStatistics(fx.fixture.id), statsCard) : null,
     started ? slot(saved("events") || getFixtureEvents(fx.fixture.id), (rows) => eventsCard(rows, fx)) : null,
     slot(Promise.all([teamRows(home), teamRows(away)]), ([a, b]) => {

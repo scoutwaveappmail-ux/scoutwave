@@ -1,112 +1,84 @@
-// Scoutwave's own matchday calendar, shown as a bottom sheet. Weekends are banded because that's when most football
-// is played. Days are whole day numbers built from the calendar date (UTC arithmetic), so clock changes can never
-// shift a day.
+// Scoutwave's match day picker, in the app's own drawer (drag it down to close). Swipe the dates sideways to change
+// month. Days are whole day numbers built with UTC arithmetic, so clock changes can never shift a day.
 import { h, text } from "../utils/h.js";
+import { createSheet } from "./Sheet.js";
 
 const dayNumber = (y, m, d) => Date.UTC(y, m, d) / 86400000;
 const todayNumber = () => { const t = new Date(); return dayNumber(t.getFullYear(), t.getMonth(), t.getDate()); };
 const asDate = (n) => new Date(n * 86400000);
 const label = (n, options) => asDate(n).toLocaleDateString("en-GB", { timeZone: "UTC", ...options });
-const relative = (diff) => (diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : diff > 0 ? `In ${diff} days` : `${-diff} days ago`);
 const KEYS = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
 export function openCalendar({ selectedOffset, onSelect }) {
   const today = todayNumber(), selected = today + selectedOffset;
   let year = asDate(selected).getUTCFullYear(), month = asDate(selected).getUTCMonth();
-  let choosingMonth = false, swipe = null, slide = "";
+  let picked = null, swipe = null;
 
-  const view = h("div", { className: "cal-view" });
-  const title = h("button", { type: "button", className: "cal-title", "aria-live": "polite", onClick: () => { choosingMonth = !choosingMonth; draw(); } });
-  const close = () => { window.removeEventListener("popstate", close); dialog.remove(); };
-  const pick = (n) => { close(); onSelect(n - today); };
-  const show = (y, m) => { const next = new Date(Date.UTC(y, m, 1)); year = next.getUTCFullYear(); month = next.getUTCMonth(); };
-  const step = (by) => { slide = by > 0 ? "next" : "prev"; if (choosingMonth) show(year + by, month); else show(year, month + by); draw(); };
-  const arrow = (by, name) => h("button", { type: "button", className: "cal-arrow " + (by < 0 ? "prev" : "next"), "aria-label": name, onClick: () => step(by) }, h("span", { "aria-hidden": "true" }));
+  // The day is handed over after the drawer has gone, so the page change doesn't fight its Back-button entry.
+  const sheet = createSheet({ title: "Choose a day", label: "Choose a match day", onClose: () => { if (picked != null) onSelect(picked - today); } });
+  const pick = (n) => { picked = n; sheet.close(); };
 
-  const dayButton = (n) => h("button", {
-    type: "button",
-    className: "cal-day" + (asDate(n).getUTCMonth() !== month ? " outside" : "") + (n === today ? " today" : "") + (n === selected ? " selected" : ""),
-    "data-day": n,
-    "aria-label": label(n, { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
-    "aria-pressed": n === selected,
-    tabindex: "-1",
-    "aria-current": n === today ? "date" : null,
-    onClick: () => pick(n),
-  }, String(asDate(n).getUTCDate()));
-
-  function monthGrid() {
-    return h("div", { className: "cal-months" }, Array.from({ length: 12 }, (_, m) => h("button", {
-      type: "button",
-      className: "cal-month" + (m === month ? " selected" : "") + (m === asDate(today).getUTCMonth() && year === asDate(today).getUTCFullYear() ? " today" : ""),
-      onClick: () => { month = m; choosingMonth = false; draw(); },
-    }, label(dayNumber(year, m, 1), { month: "short" }))));
-  }
-
-  function dayGrid() {
-    const first = dayNumber(year, month, 1);
-    const start = first - ((asDate(first).getUTCDay() + 6) % 7); // weeks start on Monday
-    return h("div", { className: "cal-grid" }, [
-      ...["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => text("span", { className: "cal-weekday" + (i > 4 ? " weekend" : ""), "aria-hidden": "true" }, d)),
-      ...Array.from({ length: 42 }, (_, i) => dayButton(start + i)), // always six weeks, so the sheet never changes height
-    ]);
-  }
+  const title = h("strong", { className: "md-month", "aria-live": "polite" });
+  const grid = h("div", { className: "md-grid" });
+  const show = (y, m) => { const next = new Date(Date.UTC(y, m, 1)); year = next.getUTCFullYear(); month = next.getUTCMonth(); draw(); };
+  const arrow = (by, name, icon) => h("button", { type: "button", className: "md-arrow", "aria-label": name, onClick: () => show(year, month + by) }, [h("i", { "data-lucide": icon })]);
 
   function draw() {
-    title.textContent = choosingMonth ? String(year) : label(dayNumber(year, month, 1), { month: "long", year: "numeric" });
-    title.setAttribute("aria-expanded", String(choosingMonth));
-    const grid = choosingMonth ? monthGrid() : dayGrid();
-    if (slide) grid.classList.add("cal-slide-" + slide);
-    slide = "";
-    view.replaceChildren(grid);
-    // One day is reachable with Tab; the arrow keys move from there.
-    const stop = view.querySelector(`[data-day="${selected}"]`) || view.querySelector(`[data-day="${dayNumber(year, month, 1)}"]`);
-    stop?.setAttribute("tabindex", "0");
+    const first = dayNumber(year, month, 1);
+    const blanks = (asDate(first).getUTCDay() + 6) % 7; // weeks start on Monday
+    const length = dayNumber(year, month + 1, 1) - first;
+    title.textContent = label(first, { month: "long", year: "numeric" });
+    grid.style.transform = "";
+    grid.replaceChildren(...Array.from({ length: 42 }, (_, i) => { // always six weeks, so the drawer never changes height
+      const n = first + i - blanks;
+      if (i < blanks || n >= first + length) return h("span", { className: "md-blank" });
+      return h("button", {
+        type: "button", "data-day": n, tabindex: "-1",
+        className: "md-day" + (n === today ? " today" : "") + (n === selected ? " selected" : ""),
+        "aria-label": label(n, { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
+        "aria-pressed": String(n === selected),
+        "aria-current": n === today ? "date" : null,
+        onClick: () => pick(n),
+      }, String(asDate(n).getUTCDate()));
+    }));
+    (grid.querySelector(`[data-day="${selected}"]`) || grid.querySelector("[data-day]"))?.setAttribute("tabindex", "0");
   }
 
-  // Arrow keys move between days, turning the page at the edge of a month.
-  const onKey = (e) => {
-    if ((e.key === "PageUp" || e.key === "PageDown") && !choosingMonth) { e.preventDefault(); step(e.key === "PageUp" ? -1 : 1); view.querySelector('[tabindex="0"]')?.focus(); return; }
+  grid.addEventListener("keydown", (e) => {
     const by = KEYS[e.key], from = Number(e.target?.getAttribute?.("data-day"));
     if (!by || !from) return;
     e.preventDefault();
     const to = from + by;
-    if (asDate(to).getUTCMonth() !== month) { show(asDate(to).getUTCFullYear(), asDate(to).getUTCMonth()); draw(); }
-    view.querySelector(`[data-day="${to}"]`)?.focus();
-  };
+    if (asDate(to).getUTCMonth() !== month) show(asDate(to).getUTCFullYear(), asDate(to).getUTCMonth());
+    grid.querySelector(`[data-day="${to}"]`)?.focus();
+  });
 
-  const toSaturday = (6 - asDate(today).getUTCDay() + 7) % 7 || 7;
-  const shortcut = (name, n) => h("button", { type: "button", className: "cal-chip" + (n === selected ? " selected" : ""), onClick: () => pick(n) }, [text("span", {}, name), text("small", {}, label(n, { day: "numeric", month: "short" }))]);
-  // On a Friday, Saturday is already "Tomorrow", so it isn't offered twice.
-  const shortcuts = [["Yesterday", today - 1], ["Today", today], ["Tomorrow", today + 1], ["Saturday", today + toSaturday]].filter(([name, n]) => name !== "Saturday" || n !== today + 1);
-
-  const dialog = h("dialog", { className: "cal-sheet", "aria-label": "Choose a match day", onClose: close, onClick: (e) => { if (e.target === dialog) close(); } }, [
-    h("div", { className: "cal-body" }, [
-      h("div", { className: "cal-handle", "aria-hidden": "true" }),
-      h("div", { className: "cal-hero" }, [
-        h("div", {}, [
-          text("strong", { className: "cal-hero-date" }, label(selected, { weekday: "long", day: "numeric", month: "long" })),
-          text("span", { className: "cal-hero-when" }, relative(selectedOffset)),
-        ]),
-        h("button", { type: "button", className: "cal-close", "aria-label": "Close", onClick: close }, "\u00d7"),
-      ]),
-      h("div", { className: "cal-chips" }, shortcuts.map(([name, n]) => shortcut(name, n))),
-      h("div", { className: "cal-head" }, [title, arrow(-1, "Previous"), arrow(1, "Next")]),
-      view,
-    ]),
-  ]);
-  view.addEventListener("keydown", onKey);
-  // Sideways turns the page; a pull down on the top of the sheet closes it.
-  dialog.addEventListener("touchstart", (e) => { swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, inView: view.contains(e.target) }; }, { passive: true });
-  dialog.addEventListener("touchend", (e) => {
+  // The dates follow the finger sideways. A sideways drag is kept from the drawer's own pull-down.
+  grid.addEventListener("touchstart", (e) => { swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, side: null }; }, { passive: true });
+  grid.addEventListener("touchmove", (e) => {
     if (!swipe) return;
-    const dx = e.changedTouches[0].clientX - swipe.x, dy = e.changedTouches[0].clientY - swipe.y, { inView } = swipe;
-    swipe = null;
-    if (inView && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) step(dx > 0 ? -1 : 1);
-    else if (!inView && dy > 70 && dy > Math.abs(dx)) close();
+    const dx = e.touches[0].clientX - swipe.x, dy = e.touches[0].clientY - swipe.y;
+    if (swipe.side === null && Math.max(Math.abs(dx), Math.abs(dy)) > 6) swipe.side = Math.abs(dx) > Math.abs(dy);
+    if (!swipe.side) return;
+    e.stopPropagation();
+    swipe.dx = dx;
+    grid.style.transform = `translateX(${dx}px)`;
   }, { passive: true });
+  const release = () => {
+    const dx = swipe?.side ? swipe.dx : 0;
+    swipe = null;
+    if (Math.abs(dx) > 50) show(year, month + (dx > 0 ? -1 : 1)); else grid.style.transform = "";
+  };
+  grid.addEventListener("touchend", release);
+  grid.addEventListener("touchcancel", release);
+
+  const shortcut = (name, n) => h("button", { type: "button", className: "md-quick" + (n === selected ? " selected" : ""), onClick: () => pick(n) }, [text("span", {}, name), text("small", {}, label(n, { day: "numeric", month: "short" }))]);
+
   draw();
-  window.addEventListener("popstate", close);
-  document.body.appendChild(dialog);
-  dialog.showModal();
-  view.querySelector('[tabindex="0"]')?.focus({ preventScroll: true });
+  sheet.setBody(h("div", { className: "md-body" }, [
+    h("div", { className: "md-quicks" }, [shortcut("Yesterday", today - 1), shortcut("Today", today), shortcut("Tomorrow", today + 1)]),
+    h("div", { className: "md-head" }, [arrow(-1, "Previous month", "chevron-left"), title, arrow(1, "Next month", "chevron-right")]),
+    h("div", { className: "md-week", "aria-hidden": "true" }, ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => text("span", {}, d))),
+    h("div", { className: "md-window" }, [grid]),
+  ]));
 }

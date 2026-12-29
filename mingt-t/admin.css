@@ -571,3 +571,11 @@ a.btn.primary{color:var(--on-accent)}
 /* Section tabs: one row that scrolls sideways if it must, instead of wrapping unevenly */
 .filters.section-tabs{flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:none;padding-bottom:2px}
 .filters.section-tabs .pill{flex:1 0 auto;min-width:0;white-space:nowrap;padding-left:14px;padding-right:14px}
+
+/* Predictions: grouped sections */
+.group-head h2{margin:8px 0 2px;font-size:17px}
+.group-head .sub{margin:0;color:var(--muted);font-size:13px}
+.grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.card.job{display:flex;flex-direction:column;align-items:flex-start}
+.card.job .btn{margin-top:auto}
+@media (max-width:640px){.grid.three{grid-template-columns:repeat(2,minmax(0,1fr))}}

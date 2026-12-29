@@ -12,5 +12,4 @@ export const CURRENT = { model: MODEL_VERSION, predict: predictFromTable };
 export const SHADOWS = [{ model: V1, predict: predictV1 }, { model: V3, predict: predictFromMatches, needsMatches: true }];
 export const ALL_MODELS = [CURRENT, ...SHADOWS];
 export const SHADOW_NAMES = SHADOWS.map((m) => m.model);
-// "deepseek-v1" is recorded by api/_deepseek.js, not by the model loop.
-export const ALL_NAMES = [...ALL_MODELS.map((m) => m.model), "deepseek-v1"];
+export const ALL_NAMES = ALL_MODELS.map((m) => m.model);

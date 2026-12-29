@@ -5,7 +5,7 @@ import { createSheet } from "./Sheet.js";
 import { buildSlug } from "../utils/slug.js";
 import { safeMessage } from "../utils/errors.js";
 
-const TITLES = { match: "Share match", player: "Share player", club: "Share club", venue: "Share venue", league: "Share league", recap: "Share recap" };
+const TITLES = { match: "Share match", player: "Share player", club: "Share club", venue: "Share venue", league: "Share league", recap: "Share recap", article: "Share story" };
 
 // The drawer itself (drag to dismiss, Escape, Back button, focus handling) lives in Sheet.js.
 // #share-sheet-root sits outside #root (like #toast-root), so App.js's full re-render on every
@@ -21,6 +21,7 @@ function linkFor(type, data) {
     case "venue": return data?.id ? `/venue/${buildSlug(data.id, data.name || "venue")}` : "";
     case "league": return data?.league?.id ? `/league/${buildSlug(data.league.id, data.league.name || "league")}` : "";
     case "recap": return "/recap";
+    case "article": return data?.path || "";
     default: return id("");
   }
 }
@@ -33,52 +34,57 @@ function captionFor(type, data) {
     const scored = data?.goals?.home != null && data?.goals?.away != null && status && status !== "NS" && status !== "TBD";
     return scored ? `${home} ${data.goals.home}\u2013${data.goals.away} ${away}` : `${home} v ${away}`;
   }
+  if (type === "article") return data?.title || "Football news on Scoutwave";
   const name = data?.player?.name || data?.team?.name || data?.name || data?.league?.name;
   return name ? `${name} on Scoutwave` : "Football on Scoutwave";
 }
 
-function loadingBody() {
-  return h("div", { className: "share-sheet-body share-sheet-loading" }, [
-    h("span", { className: "spinner share-sheet-spinner", "aria-hidden": "true" }),
-    text("p", {}, "Preparing your image\u2026"),
-  ]);
+// Where a link can be sent. Each opens that service's own share address in a new tab.
+const TARGETS = [
+  ["WhatsApp", "message-square", (u, t) => `https://wa.me/?text=${encodeURIComponent(t + " " + u)}`],
+  ["Telegram", "arrow-up-right", (u, t) => `https://t.me/share/url?url=${encodeURIComponent(u)}&text=${encodeURIComponent(t)}`],
+  ["X", "twitter", (u, t) => `https://twitter.com/intent/tweet?url=${encodeURIComponent(u)}&text=${encodeURIComponent(t)}`],
+  ["Facebook", "globe", (u) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(u)}`],
+  ["Email", "mail", (u, t) => `mailto:?subject=${encodeURIComponent(t)}&body=${encodeURIComponent(u)}`],
+];
+
+const tile = (name, icon, props, tag = "button") => h(tag, { className: "share-tile", ...(tag === "button" ? { type: "button" } : {}), ...props }, [h("i", { "data-lucide": icon, "aria-hidden": "true" }), text("span", {}, name)]);
+
+function linkTiles(share) {
+  if (!share.url) return [];
+  return [
+    tile("Copy link", "link", { onClick: async () => {
+      try { await navigator.clipboard.writeText(share.url); showToast("Link copied", "success"); } catch { showToast("Couldn't copy the link", "error"); }
+    } }),
+    ...TARGETS.map(([name, icon, to]) => tile(name, icon, { href: to(share.url, share.text), target: "_blank", rel: "noopener noreferrer" }, "a")),
+  ];
 }
 
-function errorBody(message, onRetry) {
-  return h("div", { className: "share-sheet-body share-sheet-error" }, [
-    h("i", { "data-lucide": "circle-alert", "aria-hidden": "true" }),
-    text("p", {}, message || "Couldn't create the image. Check your connection and try again."),
-    h("button", { type: "button", className: "secondary-button", onClick: onRetry }, "Try again"),
-  ]);
-}
-
-function readyBody(blob, type, sheet, share) {
-  const url = URL.createObjectURL(blob);
-  const img = h("img", { className: "share-sheet-preview", src: url, alt: "" });
-
-  async function onShare() {
-    try {
-      await shareImageFile(blob, type, share);
-    } catch (error) {
-      if (error?.name !== "AbortError") showToast("Couldn't open the share sheet. Try downloading instead.", "error");
-    }
-  }
-  function onDownload() {
-    downloadImageFile(blob, type);
-    showToast("Image saved", "success");
-  }
-
-  const actions = h("div", { className: "share-sheet-actions" }, [
-    canShareFiles() ? h("button", { type: "button", className: "primary-button", onClick: onShare }, [h("i", { "data-lucide": "share-2" }), text("span", {}, "Share")]) : null,
-    h("button", { type: "button", className: canShareFiles() ? "secondary-button" : "primary-button", onClick: onDownload }, [h("i", { "data-lucide": "download" }), text("span", {}, "Download")]),
-  ]);
-  const copy = share.url ? h("button", { type: "button", className: "text-action share-sheet-copy", onClick: async () => {
-    try { await navigator.clipboard.writeText(share.url); showToast("Link copied", "success"); } catch { showToast("Couldn't copy the link", "error"); }
-  } }, [h("i", { "data-lucide": "link", "aria-hidden": "true" }), text("span", {}, "Copy link")]) : null;
-
-  const body = h("div", { className: "share-sheet-body" }, [img, actions, copy]);
-  sheet.setBody(body, () => URL.revokeObjectURL(url)); // released when the drawer is replaced or closed
-  return body;
+// The picture card, made after the panel is already usable.
+function pictureArea(type, data, extra, sheet, share) {
+  const area = h("div", { className: "share-picture" });
+  let url = null;
+  const run = () => {
+    area.replaceChildren(h("span", { className: "spinner share-sheet-spinner", role: "status", "aria-label": "Preparing your picture" }));
+    generateShareImage(type, data, extra).then((blob) => {
+      if (sheet.closed) return;
+      url = URL.createObjectURL(blob);
+      area.replaceChildren(
+        h("img", { className: "share-sheet-preview", src: url, alt: "" }),
+        h("div", { className: "share-picture-actions" }, [
+          tile("Save picture", "download", { onClick: () => { downloadImageFile(blob, type); showToast("Image saved", "success"); } }),
+          canShareFiles() ? tile("Send picture", "share-2", { onClick: async () => {
+            try { await shareImageFile(blob, type, share); } catch (error) { if (error?.name !== "AbortError") showToast("Couldn't send the picture. Save it instead.", "error"); }
+          } }) : null,
+        ]),
+      );
+    }).catch((error) => {
+      if (sheet.closed) return;
+      area.replaceChildren(text("p", {}, safeMessage(error, "Couldn't create the picture.")), h("button", { type: "button", className: "secondary-button", onClick: run }, "Try again"));
+    });
+  };
+  run();
+  return { area, dispose: () => { if (url) URL.revokeObjectURL(url); } };
 }
 
 // A standalone header share button (pairs with utils/ui.js's
@@ -97,11 +103,10 @@ export function openShareSheet(type, data, extra) {
   const sheet = createSheet({ title: TITLES[type] || "Share", label: TITLES[type] || "Share" });
   const path = linkFor(type, data);
   const share = { title: captionFor(type, data), text: captionFor(type, data) + " | Scoutwave", url: path ? location.origin + path : "" };
-  function run() {
-    sheet.setBody(loadingBody());
-    generateShareImage(type, data, extra)
-      .then((blob) => { if (!sheet.closed) readyBody(blob, type, sheet, share); })
-      .catch((error) => { if (!sheet.closed) sheet.setBody(errorBody(safeMessage(error), run)); });
-  }
-  run();
+  const picture = type === "article" ? null : pictureArea(type, data, extra, sheet, share); // stories are shared as links only
+  sheet.setBody(h("div", { className: "share-sheet-body" }, [
+    text("p", { className: "share-caption" }, share.title),
+    h("div", { className: "share-tiles" }, linkTiles(share)),
+    picture?.area,
+  ]), picture?.dispose);
 }

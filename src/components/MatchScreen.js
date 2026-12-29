@@ -79,6 +79,7 @@ export function MatchScreen({ fixtureId, matchTab = "summary", isFavorite, onBac
   const draw = (pop = false) => {
     if (!view.fixture) return;
     hero.replaceChildren(scoreboard(view.fixture, { pop, events: view.events, form: view.form, clubs: { isFavorite: isClubFavorite, toggle: onToggleClub } }));
+    view.onDraw?.();
   };
 
   fixturePromise
@@ -115,16 +116,23 @@ export function MatchScreen({ fixtureId, matchTab = "summary", isFavorite, onBac
     })),
   });
 
-  // Once the big scoreboard has scrolled away, the header keeps the score in view.
-  const mini = h("span", { className: "mo-mini mono", "aria-hidden": "true" });
-  page.firstElementChild?.append(mini);
+  page.classList.add("match-page");
+
+  // The bar names the competition; once the scoreboard has scrolled away it shows the teams and score instead.
+  const title = page.querySelector(".page-header-title");
+  view.onDraw = () => paintTitle();
+  let scrolledPast = false;
+  const paintTitle = () => {
+    const fx = view.fixture;
+    if (!fx || !title) return;
+    const score = scoreOf(fx);
+    title.textContent = scrolledPast
+      ? `${fx.teams?.home?.name || "Home"} ${score ? score.home + "\u2013" + score.away : "v"} ${fx.teams?.away?.name || "Away"}`
+      : fx.league?.name || "Match";
+  };
+  fixturePromise.then(paintTitle).catch(() => {});
   if ("IntersectionObserver" in window) {
-    new IntersectionObserver(([entry]) => {
-      const fx = view.fixture, goals = fx?.goals;
-      const show = !entry.isIntersecting && goals?.home != null;
-      if (show) mini.textContent = `${goals.home} - ${goals.away}`;
-      mini.classList.toggle("on", show);
-    }, { rootMargin: "-60px 0px 0px 0px" }).observe(hero);
+    new IntersectionObserver(([entry]) => { scrolledPast = !entry.isIntersecting; paintTitle(); }, { rootMargin: "-60px 0px 0px 0px" }).observe(hero);
   }
 
   // Live matches refresh themselves once a minute (the provider's own data only
@@ -234,6 +242,10 @@ function loadTab(tab, fixture) {
   const eventsData = () => embedded("events") || getFixtureEvents(id);
   const playersData = () => embedded("players") || getFixturePlayers(id);
 
+  // Matches from the backup sources have no ratings or odds (and GOAL ones no stats yet): say so plainly.
+  if (["goal", "kickoff", "highlightly"].includes(fixture.source) && (tab === "ratings" || tab === "odds" || (tab === "stats" && fixture.source !== "highlightly"))) {
+    return Promise.resolve(emptyNode({ ratings: "Player ratings", odds: "Odds", stats: "Match stats" }[tab] + " aren't available for this match."));
+  }
   if (tab === "events") return eventsData().then(renderEvents);
   if (tab === "lineups") {
     // Events are optional (they only add goal / card / substitution badges).
@@ -365,10 +377,17 @@ function fillPositions(fx, badges) {
   }).catch(() => {});
 }
 
+const scoreOf = (fx) => (fx.goals?.home != null && fx.goals?.away != null ? fx.goals : null);
+
+function scoreNode(fx, pop) {
+  const score = scoreOf(fx);
+  if (score) return text("div", { className: "match-score-big mono" + (pop ? " score-pop" : "") }, score.home + " \u2013 " + score.away);
+  return text("div", { className: "match-score-big match-no-score" }, isFinished(fx.fixture?.status?.short) ? "Score not available" : "vs");
+}
+
 function scoreboard(fx, { pop = false, events = null, form = {}, clubs = { isFavorite: () => false, toggle: null } } = {}) {
   const status = fx.fixture?.status?.short;
   const live = isLive(status);
-  const goals = fx.goals || {};
   const headline = statusHeadline(fx);
   const reds = redCardCounts(events, fx);
   const kickoff = new Date(fx.fixture?.date).getTime();
@@ -384,7 +403,7 @@ function scoreboard(fx, { pop = false, events = null, form = {}, clubs = { isFav
       teamCell(fx.teams?.home, false, { form: form.home, reds: reds.home, rankEl: badges.home, clubs }),
       showCountdown
         ? countdown(kickoff)
-        : text("div", { className: "match-score-big mono" + (pop ? " score-pop" : "") }, (goals.home ?? "\u2013") + " \u2013 " + (goals.away ?? "\u2013")),
+        : scoreNode(fx, pop),
       teamCell(fx.teams?.away, true, { form: form.away, reds: reds.away, rankEl: badges.away, clubs }),
     ]),
     scorersRow(fx, events),
@@ -428,23 +447,25 @@ function renderSummary(fx) {
 
   const h2hSlot = h("div", { className: "h2h-loading" }, [SkeletonCards({ count: 1 })]);
   const clips = isFinished(status.short) ? clipsCard(fx) : null;
+  // Shown only once there are past meetings to talk about.
+  const h2hCard = h("div", { className: "card match-summary-card", hidden: true }, [
+    text("span", { className: "section-kicker" }, "Head to head"),
+    h2hSlot,
+    home.id && away.id ? h("button", { type: "button", className: "secondary-button rivalry-link", onClick: () => navigate("/h2h/" + home.id + "-" + away.id) }, "Full head-to-head record") : null,
+  ]);
   const root = h("section", { className: "match-panel real-match-panel" }, [
     matchOverview(fx),
     h("div", { className: "card match-summary-card" }, [
-      text("span", { className: "section-kicker" }, "Match status"),
-      text("strong", { className: "match-summary-status" }, status.long || status.short || "Scheduled"),
+      text("span", { className: "section-kicker" }, "Match info"),
       detailRows.length ? h("div", { className: "match-info-grid" }, detailRows) : null,
     ]),
     clips,
-    h("div", { className: "card match-summary-card" }, [
-      text("span", { className: "section-kicker" }, "Head to head"),
-      h2hSlot,
-      home.id && away.id ? h("button", { type: "button", className: "secondary-button rivalry-link", onClick: () => navigate("/h2h/" + home.id + "-" + away.id) }, "Full rivalry: record, biggest wins, form") : null,
-    ]),
+    h2hCard,
   ]);
 
   const h2hPromise = home.id && away.id ? getHeadToHead(home.id, away.id, 5).catch(() => []) : Promise.resolve([]);
   h2hPromise.then((rows) => {
+    h2hCard.hidden = !rows?.length;
     h2hSlot.innerHTML = "";
     h2hSlot.appendChild(renderH2H(rows, home, away));
   });

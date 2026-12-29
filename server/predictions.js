@@ -39,8 +39,7 @@ export function firstRows(found) {
   for (const r of found) {
     const id = Number(r.fixture_id), have = first.get(id);
     const earlier = !have || new Date(r.made_at) < new Date(have.made_at) || (+new Date(r.made_at) === +new Date(have.made_at) && (r.model || MODEL_VERSION) === MODEL_VERSION && (have.model || MODEL_VERSION) !== MODEL_VERSION);
-    const ai = (x) => x?.model === "deepseek-v1";
-    if (!have || (ai(r) && !ai(have)) || (ai(r) === ai(have) && earlier)) first.set(id, r);
+    if (earlier) first.set(id, r);
   }
   return [...first.values()];
 }

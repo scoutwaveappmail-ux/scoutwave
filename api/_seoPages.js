@@ -365,7 +365,7 @@ async function buildArticle(id, path, origin) {
     meta: { path, kind: "article", title: clip(article.title, 62) + " | " + SITE_NAME, description, image: article.image || "" },
     heading: article.title, cache: 21600,
     jsonLd: [{ "@context": "https://schema.org", "@type": "NewsArticle", headline: clip(article.title, 110), ...(article.image ? { image: [article.image] } : {}), ...(article.publishedAt ? { datePublished: article.publishedAt, dateModified: article.publishedAt } : {}), author: { "@type": "Organization", name: article.source || "Publisher" }, publisher: { "@type": "Organization", name: SITE_NAME, logo: { "@type": "ImageObject", url: origin + "/icons/icon-512.png" } }, mainEntityOfPage: origin + path }, breadcrumbs(origin, [["Home", "/"], ["News", "/news"], [clip(article.title, 60), path]])],
-    body: `<p>${esc(description)}</p>${article.source ? `<p>Source: ${esc(article.source)}</p>` : ""}<p><a href="${esc(article.url)}" rel="noopener nofollow">Read the full story${article.source ? " on " + esc(article.source) : ""}</a></p>${list([link("/news", "More football news")])}`,
+    body: `<p>${esc(description)}</p>${article.source ? `<p>Source: ${esc(article.source)}</p>` : ""}<p><a href="${esc(article.url)}" rel="noopener nofollow">Read the full news</a></p>${list([link("/news", "More football news")])}`,
   };
 }
 

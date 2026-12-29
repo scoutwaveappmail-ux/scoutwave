@@ -36,25 +36,25 @@ const SECTIONS = {
   club: {
     title: "Clubs",
     skeletonAvatar: "square",
-    fetch: (ids) => Promise.all(ids.map((id) => getTeamById(id).then((rows) => rows[0]).catch(() => null))),
+    fetch: (ids) => Promise.allSettled(ids.map((id) => getTeamById(id).then((rows) => rows[0]))),
     toRow: (r) => ({ id: r.team.id, image: r.team.logo, title: r.team.name, subtitle: r.team.country, path: `/club/${buildSlug(r.team.id, r.team.name)}` }),
   },
   player: {
     title: "Players",
     skeletonAvatar: "round",
-    fetch: (ids) => Promise.all(ids.map((id) => getPlayerProfile(id).catch(() => null))),
+    fetch: (ids) => Promise.allSettled(ids.map((id) => getPlayerProfile(id))),
     toRow: (r) => ({ id: r.player.id, image: r.player.photo, title: r.player.name, subtitle: r.player.nationality, path: `/player/${buildSlug(r.player.id, r.player.name)}`, round: true }),
   },
   venue: {
     title: "Venues",
     skeletonAvatar: "square",
-    fetch: (ids) => Promise.all(ids.map((id) => getVenueById(id).then((rows) => rows[0]).catch(() => null))),
+    fetch: (ids) => Promise.allSettled(ids.map((id) => getVenueById(id).then((rows) => rows[0]))),
     toRow: (r) => ({ id: r.id, image: r.image, title: r.name, subtitle: r.city, path: `/venue/${buildSlug(r.id, r.name)}` }),
   },
   league: {
     title: "Leagues",
     skeletonAvatar: "square",
-    fetch: (ids) => Promise.all(ids.map((id) => getLeagueById(id).then((rows) => rows[0]).catch(() => null))),
+    fetch: (ids) => Promise.allSettled(ids.map((id) => getLeagueById(id).then((rows) => rows[0]))),
     toRow: (r) => ({ id: r.league.id, image: r.league.logo, title: r.league.name, subtitle: r.country?.name, path: `/league/${buildSlug(r.league.id, r.league.name)}` }),
   },
 };
@@ -74,10 +74,14 @@ function entitySection(type, ids, onToggleFavorite, onOpenEntity, onEmptied) {
   body.appendChild(SkeletonList({ rows: Math.min(3, ids.length), avatar: def.skeletonAvatar, lines: 2, trailing: true }));
   def.fetch(ids)
     .then((results) => {
-      const found = results.filter(Boolean).map(def.toRow);
+      const found = results.map((r) => r.value).filter(Boolean).map(def.toRow);
+      // A failed lookup is not an un-starred favourite: say it couldn't load instead of "No favourites yet".
+      const failed = results.find((r) => r.status === "rejected");
+      if (!found.length && failed) throw failed.reason;
       if (!found.length) { section.remove(); onEmptied(); return; }
       const list = h("div", { className: "entity-list" });
       body.replaceChildren(list);
+      if (failed) body.appendChild(text("div", { className: "async-error-state" }, `Some of your ${def.title.toLowerCase()} couldn't be loaded right now.`));
       found.forEach((entity) => {
         const row = favoriteEntityRow({
           image: entity.image,
@@ -90,7 +94,7 @@ function entitySection(type, ids, onToggleFavorite, onOpenEntity, onEmptied) {
             const now = onToggleFavorite(type, entity.id);
             if (!now) {
               row.remove();
-              if (!list.children.length) { section.remove(); onEmptied(); }
+              if (!list.children.length && !failed) { section.remove(); onEmptied(); }
             }
             return now;
           },
