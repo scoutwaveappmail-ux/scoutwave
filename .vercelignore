@@ -17,3 +17,4 @@ api/sitemap.js
 api/spend.js
 api/usage.js
 /supabase/
+/tools/

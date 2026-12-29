@@ -79,7 +79,7 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
       for (const { model, predict, needsMatches } of ALL_MODELS) {
         if (needsMatches) continue;
         const prediction = predict({ homeId: home.id, awayId: away.id, rows: table, form, matches: null, now });
-        if (!prediction) continue;
+        if (!prediction) { if (model === MODEL_VERSION) break; continue; }
         const { matrix, exact, ...shown } = prediction;
         Object.assign(shown, { fixtureId: fx.fixture.id, confidence: "low" });
         rows.push({

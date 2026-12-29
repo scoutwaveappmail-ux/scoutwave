@@ -11,7 +11,7 @@ import { ratingPill } from "./LineupPitch.js";
 import { buildSlug } from "../utils/slug.js";
 import { createTabbedPage, emptyNode } from "../utils/tabbedPage.js";
 import { isLive, isFinished, statusHeadline, resultFor, roundLabel } from "../utils/fixtures.js";
-import { eventsOf, assignGoals, redCardCounts, formLetters, formatCountdown, isMissedPenalty, isRedCard } from "../utils/matchEvents.js";
+import { eventsOf, assignGoals, redCardCounts, formLetters, formatCountdown, isMissedPenalty, isShootout, isRedCard } from "../utils/matchEvents.js";
 import { observeFixtures } from "../liveAlerts.js";
 import { setPageSeo } from "../seo.js";
 import { isFeatureOn } from "../features.js";
@@ -199,6 +199,7 @@ const formOf = (fixture) => {
 
 const POLL_MS = 60_000;
 const scoreSignature = (fx) => [fx.fixture?.status?.short, fx.goals?.home, fx.goals?.away, (fx.events || []).length].join("|");
+const clockSignature = (fx) => [fx.fixture?.status?.elapsed, fx.fixture?.status?.extra].join("+");
 
 function shouldPoll(fx) {
   const status = fx.fixture?.status?.short;
@@ -222,6 +223,8 @@ function startPolling(initial, fixtureId, hero, page, onUpdate) {
         const scored = (next.goals?.home ?? 0) + (next.goals?.away ?? 0) > (current.goals?.home ?? 0) + (current.goals?.away ?? 0);
         onUpdate(next, scored);
         page.reload?.();
+      } else if (clockSignature(next) !== clockSignature(current)) {
+        onUpdate(next, false); // only the minute moved: redraw the scoreboard, leave the open tab alone
       }
       current = next;
     } catch {
@@ -242,9 +245,9 @@ function loadTab(tab, fixture) {
   const eventsData = () => embedded("events") || getFixtureEvents(id);
   const playersData = () => embedded("players") || getFixturePlayers(id);
 
-  // Matches from the backup sources have no ratings or odds (and GOAL ones no stats yet): say so plainly.
-  if (["goal", "kickoff", "highlightly"].includes(fixture.source) && (tab === "ratings" || tab === "odds" || (tab === "stats" && fixture.source !== "highlightly"))) {
-    return Promise.resolve(emptyNode({ ratings: "Player ratings", odds: "Odds", stats: "Match stats" }[tab] + " aren't available for this match."));
+  // Matches from the backup sources have no ratings (and GOAL and KickoffAPI ones no stats): say so plainly.
+  if (["goal", "kickoff", "highlightly"].includes(fixture.source) && (tab === "ratings" || (tab === "stats" && fixture.source !== "highlightly"))) {
+    return Promise.resolve(emptyNode({ ratings: "Player ratings", stats: "Match stats" }[tab] + " aren't available for this match."));
   }
   if (tab === "events") return eventsData().then(renderEvents);
   if (tab === "lineups") {
@@ -257,7 +260,7 @@ function loadTab(tab, fixture) {
   }
   if (tab === "ratings") return playersData().then((payload) => renderRatings(payload, fixture));
   if (tab === "stats") return (embedded("statistics") || getFixtureStatistics(id)).then(renderStats);
-  if (tab === "odds") return getFixtureOdds(id).then((payload) => OddsTable({ match: { odds: oddsRows(payload) } }));
+  if (tab === "odds") return getFixtureOdds(id).catch((error) => { if (fixture.source) return []; throw error; }).then((payload) => OddsTable({ match: { odds: oddsRows(payload) } }));
   // Predictions come from Scoutwave's own model (src/predictions), never from a
   // third-party prediction API, and stay off until the "predictions" flag is on.
   if (tab === "prediction") {
@@ -528,7 +531,7 @@ function eventBadge(event) {
   const detail = String(event.detail || "").toLowerCase();
   // A missed penalty arrives as type "Goal": it is not a goal.
   if (isMissedPenalty(event)) return h("span", { className: "event-badge ev-missed" }, "Missed");
-  if (type === "goal") return h("span", { className: "event-badge ev-goal" }, /own/.test(detail) ? "OG" : "Goal");
+  if (type === "goal") return h("span", { className: "event-badge ev-goal" }, isShootout(event) ? "Shootout" : /own/.test(detail) ? "OG" : "Goal");
   if (type === "card") return h("span", { className: "event-badge ev-card " + (isRedCard(event) ? "ev-red" : "ev-yellow"), "aria-label": event.detail }, "");
   if (type === "subst") return h("span", { className: "event-badge ev-sub" }, "Sub");
   if (type === "var") return h("span", { className: "event-badge ev-var" }, "VAR");

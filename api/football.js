@@ -8,6 +8,7 @@ import { footballStatus } from "./_predict.js";
 import { providerSettings, providerOrder, SECONDARY } from "./_providers.js";
 import { isGoalDetail, goalDetail } from "./_goalapi.js";
 import { isHighlightlyDetail, highlightlyDetail } from "./_highlightly.js";
+import { isKickoffOdds, kickoffOdds } from "./_kickoff.js";
 import { sameLeague } from "./_sameLeague.js";
 import { fillScores, missingResult } from "./_fillScores.js";
 import { saveAnswer, savedAnswer } from "./_stale.js";
@@ -235,7 +236,9 @@ export default async function handler(req, res) {
   // A GOAL match is asked for by GOAL's own id (`ref`), and only GOAL can answer: API-Football is never asked.
   const ref = String([req.query?.ref].flat()[0] || "");
   if (ref) {
-    const detail = order.includes("goal") && isGoalDetail(wanted, ref) ? await goalDetail(wanted, ref) : null;
+    let detail = null;
+    if (isKickoffOdds(wanted, ref)) detail = order.includes("kickoff") ? await kickoffOdds(ref) : null;
+    else if (order.includes("goal") && isGoalDetail(wanted, ref)) detail = await goalDetail(wanted, ref);
     if (detail) return sendOther(res, detail);
     res.setHeader("Cache-Control", "no-store");
     return res.status(503).json({ error: "Football data is unavailable right now.", code: "FOOTBALL_API_PROVIDER_ERROR" });
@@ -254,7 +257,7 @@ export default async function handler(req, res) {
   if (!apiKey) {
     console.error("Football data is not configured: the provider key is missing.");
     await recordServiceError("football", "config", "-", "SCOUTWAVE_FOOTBALL_API_KEY is not set in Supabase", 503);
-    return res.status(503).json({ error: "Football data is unavailable right now.", code: "MISSING_FOOTBALL_API_KEY" });
+    return res.status(503).json({ error: "Football data is unavailable right now.", code: "FOOTBALL_API_PROVIDER_ERROR" });
   }
 
   const rawEndpoint = req.query?.endpoint;

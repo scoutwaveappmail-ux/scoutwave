@@ -25,7 +25,8 @@
 import { safePickFromMatrix } from "./metrics.js";
 export const MODEL_VERSION = "poisson-v2";
 
-const MAX_GOALS = 8;
+const MAX_GOALS = 15;            // 8 left out about 4% of a team's goal probability at the highest expected goals
+const MIN_GAMES = 3;             // below this a forecast is mostly the league prior, the same for every match
 const RHO = -0.03;               // Dixon-Coles low-score correction (unchanged from v1)
 const MIN_LAMBDA = 0.2;
 const MAX_LAMBDA = 4.5;
@@ -235,6 +236,13 @@ export function summarize(grid) {
   return { home: pHome, draw: pDraw, away: pAway, over25: Math.round(over25 * 100), btts: Math.round(btts * 100), scores: scores.slice(0, 3) };
 }
 
+// A missing figure must never be read as zero: that turns a team into the league average.
+export function completeRow(row) {
+  const have = (v) => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) && Number(v) >= 0;
+  return ["home", "away"].every((s) => have(row?.[s]?.played) && have(row[s].goals?.for) && have(row[s].goals?.against))
+    && Number(row.home.played) + Number(row.away.played) >= MIN_GAMES;
+}
+
 // Predict one fixture from a standings table. Returns null when there isn't
 // enough data (no table, or a team missing from it).
 // form: { home: ["W","D",...], away: [...] }, newest last (optional).
@@ -242,10 +250,10 @@ export function predictFromTable({ homeId, awayId, rows, form = {} }) {
   if (!Array.isArray(rows) || !rows.length) return null;
   const homeRow = rows.find((r) => r?.team?.id === homeId);
   const awayRow = rows.find((r) => r?.team?.id === awayId);
-  if (!homeRow || !awayRow) return null;
+  if (!homeRow || !awayRow || homeId === awayId || !completeRow(homeRow) || !completeRow(awayRow)) return null;
 
-  const avg = leagueAverages(rows);
-  const kappa = estimateKappa(rows, avg);
+  const avg = leagueAverages(rows.filter((r) => r?.home && r?.away));
+  const kappa = estimateKappa(rows.filter((r) => r?.home && r?.away), avg);
   const home = strengthsOf(homeRow, avg, kappa);
   const away = strengthsOf(awayRow, avg, kappa);
   const shifts = { home: formShift(form.home, homeRow), away: formShift(form.away, awayRow) };
@@ -286,6 +294,7 @@ export function predictFromTable({ homeId, awayId, rows, form = {} }) {
     basis: {
       gamesHome: home.homePlayed, gamesAway: away.awayPlayed, leagueAvgHome: r2(avg.home), leagueAvgAway: r2(avg.away),
       formUsed: !!(form.home?.length || form.away?.length),
+      formGames: { home: form.home?.length || 0, away: form.away?.length || 0 }, tableTeams: rows.length, rho: RHO, maxGoals: MAX_GOALS,
       // What v2 measured about this competition and match (stored for later back-tests; not shown in the app).
       kappa: Math.round(kappa * 10) / 10, drawBoost: r3(drawBoost), leagueDrawRate: leagueDraws === null ? null : r3(leagueDraws),
       formShift: { home: r3(shifts.home), away: r3(shifts.away) },

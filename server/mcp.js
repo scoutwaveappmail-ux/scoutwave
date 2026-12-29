@@ -16,7 +16,7 @@ export const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"]; // newest f
 const SERVER_INFO = { name: "scoutwave", title: "Scoutwave football data", version: "1.0.0" };
 const INSTRUCTIONS =
   "Scoutwave: football livescores, fixtures, standings, match details, head to head, injuries, odds, predictions and news. " +
-  "All tools are read-only. Ids are API-Football ids: find them with `search` (leagues, teams, venues, players) or from `get_matches`. " +
+  "All tools are read-only. Find ids with `search` (leagues, teams, venues, players) or from `get_matches`. " +
   "Dates are YYYY-MM-DD (UTC unless a timezone is given). `season` is the year the season started (2025 = 2025/26) and defaults to the current one. " +
   "Predictions come from Scoutwave's own model; a pick can be locked (only its confidence is shown) unless the caller is signed in with Premium or unlocked that match. " +
   "Football data is limited by a daily allowance, so ask for what you need rather than sweeping many matches.";
@@ -97,7 +97,7 @@ function origin(req) {
   const configured = String(process.env.SITE_URL || "").trim().replace(/\/+$/, "");
   if (configured) return configured;
   const host = String(req.headers?.["x-forwarded-host"] || req.headers?.host || "").split(",")[0].trim();
-  if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(host)) throw new Fail("The Scoutwave address is not configured (set SITE_URL).");
+  if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(host)) throw new Fail("Scoutwave data is unavailable right now.");
   const local = /^(localhost|127\.0\.0\.1)(:|$)/i.test(host);
   return `${local ? "http" : "https"}://${host}`; // a public address is always reached over https
 }

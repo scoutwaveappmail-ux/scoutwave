@@ -11,7 +11,7 @@ export function displayNameOf(authUser) {
 export function EditProfileScreen({ onBack, avatarSrc, onChooseAvatar, authUser, onSaveName, onSignIn }) {
   const avatarSection = h("section", { className: "avatar-editor" }, [
     h("button", { type: "button", className: "avatar-editor-button", onClick: onChooseAvatar, "aria-label": "Choose an avatar" }, [
-      avatarSrc ? SkeletonImage({ src: avatarSrc, size: 84, radius: "50%" }) : text("span", { className: "avatar-editor-fallback" }, "S"),
+      avatarSrc ? SkeletonImage({ src: avatarSrc, size: 84, radius: "50%" }) : text("span", { className: "avatar-editor-fallback" }, displayNameOf(authUser).trim().charAt(0).toUpperCase() || "S"),
     ]),
     h("button", { type: "button", className: "text-action", onClick: onChooseAvatar }, "Change avatar"),
   ]);
@@ -32,6 +32,7 @@ export function EditProfileScreen({ onBack, avatarSrc, onChooseAvatar, authUser,
   const save = h("button", { type: "button", className: "primary-button" }, "Save changes");
 
   async function submit() {
+    if (save.disabled) return; // Enter pressed again while saving
     const value = name.value.trim();
     if (!value) {
       showToast("Display name can't be empty", "error");
@@ -41,7 +42,7 @@ export function EditProfileScreen({ onBack, avatarSrc, onChooseAvatar, authUser,
     try {
       await onSaveName(value);
       showToast("Profile updated", "success");
-      onBack();
+      if (save.isConnected) onBack(); // already left the page: going back again would skip one
     } catch (error) {
       showToast(authErrorMessage(error), "error");
       save.disabled = false;

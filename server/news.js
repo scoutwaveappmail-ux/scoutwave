@@ -71,7 +71,7 @@ export default async function handler(req, res) {
   if (!token) {
     console.error("News is not configured: the provider token is missing.");
     await recordServiceError("news", "config", "news", "NEWS_ACCESS is not set in Supabase", 503);
-    return res.status(503).json({ error: "News is unavailable right now.", code: "MISSING_NEWS_ACCESS" });
+    return res.status(503).json({ error: "News is unavailable right now.", code: "NEWS_UNAVAILABLE" });
   }
 
   // One story by id (an article opened from a shared link): ask the provider for just that story.

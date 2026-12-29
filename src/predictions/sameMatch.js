@@ -2,7 +2,7 @@
 // prediction by both teams and the kick-off time, and answers only when exactly one fits.
 const EXTRA = new Set(["fc", "cf", "sc", "afc", "fk", "club"]);
 const words = (name) => String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !EXTRA.has(w));
-const squad = (w) => w.filter((x) => /^(u\d\d|w|women|ii|b)$/.test(x)).join();
+const squad = (w) => w.filter((x) => /^(u\d\d|w|women|ladies|ii|iii|b|reserves)$/.test(x)).join();
 
 function sameTeam(a, b) {
   const x = words(a), y = words(b);

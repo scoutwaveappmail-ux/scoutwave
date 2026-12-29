@@ -5,7 +5,7 @@
 //   /api/cron?task=grade     grade matches that have finished
 //   /api/cron?task=all       grade, then predict
 import { HttpError, safeEqual, env } from "./_admin.js";
-import { runPredict, runGrade } from "./_predict.js";
+import { runScheduledPredict, runGrade } from "./_predict.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -17,8 +17,12 @@ export default async function handler(req, res) {
   if (!["predict", "grade", "all"].includes(task)) return res.status(400).json({ error: "Unknown task" });
   try {
     const out = [];
-    if (task === "grade" || task === "all") out.push(await runGrade());
-    if (task === "predict" || task === "all") out.push(await runPredict());
+    let failed = null; // one job failing must not stop the other
+    for (const [name, run] of [["grade", runGrade], ["predict", runScheduledPredict]]) {
+      if (task !== name && task !== "all") continue;
+      try { out.push(await run()); } catch (e) { failed ||= e; console.error("cron", name, "failed:", e?.message || e); }
+    }
+    if (failed) throw failed;
     console.log("cron", JSON.stringify(out));
     return res.status(200).json({ ok: true, results: out });
   } catch (error) {

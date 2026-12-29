@@ -105,7 +105,8 @@ export async function adminReport() {
 // e.g.  2026-10-20,Arsenal,Chelsea,52,25,23,2-1,1-0,2-0,1-1,3-1
 // ---------------------------------------------------------------------------
 const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\b(fc|cf|afc|sc|ac|as|ss|club|de|the)\b/g, "").replace(/[^a-z0-9]/g, "");
-const sameTeam = (a, b) => { const x = norm(a), y = norm(b); return !!x && !!y && (x === y || (x.length >= 4 && y.includes(x)) || (y.length >= 4 && x.includes(y))); };
+const squad = (s) => (String(s || "").toLowerCase().match(/\b(u\d\d|w|women|ladies|ii|iii|b|reserves)\b/g) || []).join(); // youth, women's and reserve sides
+const sameTeam = (a, b) => { const x = norm(a), y = norm(b); return squad(a) === squad(b) && !!x && !!y && (x === y || (x.length >= 4 && y.includes(x)) || (y.length >= 4 && x.includes(y))); };
 
 export async function importForebet(text, { now = Date.now() } = {}) {
   const lines = String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 300);

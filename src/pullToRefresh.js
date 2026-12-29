@@ -21,6 +21,7 @@ const GAP = 8; // breathing room between the dial and the content edge
 
 let onRefresh = null; // set by App.js: null on screens that opt out
 let root = null, icon = null;
+let startX = 0, axisLocked = false; // a gesture is a pull or a sideways swipe, never both
 let startY = 0, pulling = false, refreshing = false;
 let topAtStart = false; // the finger went down while the page was scrolled to the very top
 let safeTop = 0; // notch / status-bar inset, so the dial clears it
@@ -39,7 +40,8 @@ function measureSafeTop() {
 
 const screenEl = () => document.querySelector("#root .screen");
 
-const pageScrollTop = () => (document.scrollingElement || document.documentElement).scrollTop || window.scrollY || 0;
+// Rounded down below 1px: some phones report a fraction of a pixel when the page is at the top.
+const pageScrollTop = () => Math.floor((document.scrollingElement || document.documentElement).scrollTop || window.scrollY || 0);
 
 // True when the touch began inside something that scrolls on its own (a sheet,
 // a list, a text box) and is not at its top: that gesture belongs to it.
@@ -103,6 +105,11 @@ async function triggerRefresh() {
     clearNewsCache();
     if (onRefresh) onRefresh(); // re-renders, which replaces .screen with a fresh element…
     moveContent(hold, false); // …so hold the new one open too, or the gap would snap shut
+    // Keep the spinner until the new data is on screen (for at most 8 seconds).
+    while (Date.now() - started < 8000 && document.querySelector('#root .screen [aria-busy="true"]')) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      moveContent(hold, false);
+    }
   } finally {
     const elapsed = Date.now() - started;
     if (elapsed < MIN_SPINNER_MS) await new Promise((resolve) => setTimeout(resolve, MIN_SPINNER_MS - elapsed));
@@ -117,6 +124,8 @@ function onTouchStart(event) {
   if (event.touches.length !== 1 || pageScrollTop() > 0 || insideOwnScroller(event.target)) return;
   topAtStart = true;
   startY = event.touches[0].clientY;
+  startX = event.touches[0].clientX;
+  axisLocked = false;
   // Some screens (forms) have nothing to refetch; the gesture is still handled
   // there (see App.js) but never while a refresh is already running.
   if (!onRefresh || refreshing) return;
@@ -127,11 +136,20 @@ function onTouchStart(event) {
 function onTouchMove(event) {
   if (!topAtStart || event.touches.length !== 1) return;
   const delta = event.touches[0].clientY - startY;
+  const sideways = Math.abs(event.touches[0].clientX - startX);
+
+  // A sideways swipe (days, tabs, chips) is left to the browser. Once clearly a pull, drifting sideways is fine.
+  if (!axisLocked && sideways > 6 && sideways > Math.abs(delta)) {
+    topAtStart = false;
+    if (pulling) { pulling = false; settle(); }
+    return;
+  }
+  if (delta > 10 && delta > sideways) axisLocked = true;
 
   // Swallow the browser's own pull-to-refresh / rubber-band for any downward
   // drag that started at the top of the page — on every screen, installed or
   // not, whether or not this screen refreshes, and while a refresh is running.
-  if (delta > 0 && pageScrollTop() <= 0 && event.cancelable) event.preventDefault();
+  if (delta > 0 && (axisLocked || delta >= sideways) && pageScrollTop() <= 0 && event.cancelable) event.preventDefault();
 
   if (!pulling || refreshing) return;
   if (pageScrollTop() > 0) { pulling = false; topAtStart = false; settle(); return; }

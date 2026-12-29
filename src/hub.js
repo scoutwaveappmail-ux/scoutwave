@@ -54,6 +54,8 @@ export async function hubClubs(state) {
   const list = own ? [{ id: own.teamId, name: own.name, logo: own.logo, tag: own.id }] : [];
   const starred = (state.favorites?.club || []).filter((id) => id !== own?.teamId).slice(0, 6);
   const found = await Promise.all(starred.map((id) => getTeamById(id).then((rows) => rows?.[0]?.team).catch(() => null)));
+  // Starred clubs that all failed to load is an error, not "no starred clubs".
+  if (starred.length && !found.some((team) => team?.id)) throw new Error("Couldn't load your clubs.");
   for (const team of found) if (team?.id) list.push({ id: team.id, name: team.name, logo: team.logo, tag: "" });
   return list;
 }

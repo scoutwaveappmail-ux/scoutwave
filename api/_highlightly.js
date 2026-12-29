@@ -13,6 +13,7 @@ import { noteQuota, takeQuota } from "./_quota.js";
 import { env } from "./_admin.js";
 import { recordUsage } from "./_usage.js";
 import { recordServiceError } from "./_errors.js";
+import { toOddsBody } from "./_odds.js";
 
 // Its own id range, above the other sources, so a match is never mistaken for another provider's.
 export const HIGHLIGHTLY_ID_BASE = 7_000_000_000;
@@ -59,7 +60,8 @@ export function mapHighlightlyFixture(row) {
 }
 
 let pausedUntil = 0; // this instance stops asking after a limit or a rejected key
-export const resetHighlightly = () => { pausedUntil = 0; detailCache.clear(); clipCache.clear(); dayCache.clear(); clipDay = ""; clipCount = 0; };
+let oddsPausedUntil = 0; // odds are a paid feature: a refusal stops odds requests only
+export const resetHighlightly = () => { pausedUntil = 0; oddsPausedUntil = 0; detailCache.clear(); clipCache.clear(); dayCache.clear(); clipDay = ""; clipCount = 0; };
 const pause = (ms) => { pausedUntil = Math.max(pausedUntil, Date.now() + ms); };
 
 // One request -> the parsed body, or null. Never throws.
@@ -88,7 +90,8 @@ async function ask(path, query, label, valid = (b) => Array.isArray(b?.data)) {
   if (!res.ok || !valid(body)) {
     const s = res.status;
     if (s === 429) pause(60 * 60 * 1000);
-    if (s === 401 || s === 403) pause(30 * 60 * 1000);
+    if (label === "odds" && (s === 401 || s === 402 || s === 403)) oddsPausedUntil = Date.now() + 6 * 3600_000;
+    else if (s === 401 || s === 403) pause(30 * 60 * 1000);
     const kind = s === 401 || s === 403 ? "key" : s === 429 ? "quota" : "other";
     return fail(kind, String(body?.message || body?.error || "HTTP " + s), s);
   }
@@ -185,8 +188,13 @@ function statsRow(row) {
   };
 }
 
+const fullTime = (b) => toOddsBody((b.data?.[0]?.odds || [])
+  .filter((m) => m?.market === "Full Time Result")
+  .map((m) => { const of = (name) => m.values?.find((v) => v.value === name)?.odd; return { book: m.bookmakerName || "Bookmaker " + m.bookmakerId, h: of("Home"), d: of("Draw"), a: of("Away") }; }));
+
 // The free plan is 100 requests a day, so answers are kept a while.
 const DETAIL = {
+  odds: { path: "/odds", query: (id) => ({ matchId: String(id), oddsType: "prematch" }), ttl: 3600, valid: (b) => Array.isArray(b?.data), map: fullTime },
   "fixtures/lineups": { path: "/lineups/", ttl: 900, valid: (b) => !!b?.homeTeam && !!b?.awayTeam, map: (b) => [lineupSide(b.homeTeam), lineupSide(b.awayTeam)].filter(Boolean) },
   "fixtures/events": { path: "/events/", ttl: 120, valid: Array.isArray, map: (b) => b.map(eventRow) },
   "fixtures/statistics": { path: "/statistics/", ttl: 300, valid: Array.isArray, map: (b) => b.map(statsRow) },
@@ -199,10 +207,12 @@ export const isHighlightlyDetail = (endpoint, fixture) => Object.hasOwn(DETAIL, 
 export async function highlightlyDetail(endpoint, fixture) {
   if (!isHighlightlyDetail(endpoint, fixture) || !highlightlyConfigured()) return null;
   const d = DETAIL[endpoint];
+  if (endpoint === "odds" && Date.now() < oddsPausedUntil) return null;
   const key = endpoint + "|" + fixture;
   let hit = detailCache.get(key);
   if (!hit || Date.now() >= hit.until) {
-    const raw = await ask(d.path + (Number(fixture) - HIGHLIGHTLY_ID_BASE), {}, endpoint, d.valid);
+    const id = Number(fixture) - HIGHLIGHTLY_ID_BASE;
+    const raw = await ask(d.query ? d.path : d.path + id, d.query ? d.query(id) : {}, endpoint, d.valid);
     if (!raw) return null;
     const body = d.map(raw);
     hit = { body, until: Date.now() + (body.length ? d.ttl : 300) * 1000 };

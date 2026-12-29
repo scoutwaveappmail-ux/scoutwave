@@ -38,12 +38,12 @@ export function PredictionCard(prediction, fx) {
       text("span", { className: "section-kicker" }, "Scoutwave model"),
       text("span", { className: "pred-conf pred-conf-" + prediction.confidence }, CONFIDENCE[prediction.confidence]),
     ]),
-    h("div", { className: "pred-pick" }, [text("span", {}, "Most likely"), text("strong", {}, pickLabel(prediction, fx) + (prediction.pick === "draw" ? "" : " to win"))]),
+    h("div", { className: "pred-pick" }, [text("span", {}, "Most likely"), text("strong", {}, pickLabel(prediction, fx) + (prediction.pick === "draw" ? "" : " lean") + " (" + prediction.probs[prediction.pick] + "%)")]),
     bar(prediction.probs, fx),
     safeLine(prediction, fx),
     marksOf(prediction, fx).length ? h("div", { className: "pred-marks", "aria-label": "How the prediction did" }, markChips(marksOf(prediction, fx))) : null,
     h("div", { className: "pred-stats" }, [
-      stat("Likely score", likelyScore.home + " \u2013 " + likelyScore.away),
+      stat("Likeliest exact score", likelyScore.home + " \u2013 " + likelyScore.away + (prediction.topScores?.[0] ? " (" + Math.round(prediction.topScores[0].p) + "% chance)" : "")),
       stat("Expected goals", xg.home.toFixed(1) + " \u2013 " + xg.away.toFixed(1)),
       stat("Over 2.5 goals", prediction.over25 + "%"),
       stat("Both teams score", prediction.btts + "%"),
@@ -90,6 +90,12 @@ function confidenceChip(level) {
   ]);
 }
 
+// Today's matches say "kick-off"; any other day is named, so tomorrow's pick isn't read as today's.
+function kickoffDay(date) {
+  const d = new Date(date);
+  return d.toDateString() === new Date().toDateString() ? "kick-off" : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+}
+
 export function PredictionRow(prediction, fx, { locked = false } = {}) {
   const league = fx.league || {};
   return h("article", { className: "vip-card pred-row " + (locked ? "locked" : "unlocked") }, [
@@ -99,7 +105,7 @@ export function PredictionRow(prediction, fx, { locked = false } = {}) {
     ]),
     h("div", { className: "pred-matchup", "aria-label": `${fx.teams?.home?.name} vs ${fx.teams?.away?.name}` }, [
       side(fx.teams?.home, "Home"),
-      h("div", { className: "pred-time" }, [text("strong", {}, kickoffTime(fx.fixture?.date)), text("span", {}, "kick-off")]),
+      h("div", { className: "pred-time" }, [text("strong", {}, kickoffTime(fx.fixture?.date)), text("span", {}, kickoffDay(fx.fixture?.date))]),
       side(fx.teams?.away, "Away"),
     ]),
     locked

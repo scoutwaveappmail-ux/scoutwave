@@ -12,6 +12,7 @@ import { noteQuota, takeQuota } from "./_quota.js";
 import { env } from "./_admin.js";
 import { recordUsage } from "./_usage.js";
 import { recordServiceError } from "./_errors.js";
+import { toOddsBody } from "./_odds.js";
 
 // KickoffAPI ids are strings ("fx_..."). They become numbers in their own range, above API-Football and GOAL, so a match
 // is never mistaken for another provider's (and stored predictions never attach to the wrong one).
@@ -46,7 +47,7 @@ export function mapKickoffFixture(row) {
   const team = (t) => ({ id: kickoffNumericId(t.id), name: String(t.name), logo: String(t.logo || "") });
   const l = row.league || {};
   return {
-    fixture: { id, referee: null, timezone: "UTC", date: new Date(ms).toISOString(), timestamp: Math.floor(ms / 1000), periods: { first: null, second: null }, venue: { id: null, name: null, city: null }, status: { long: STATUS[short] || short, short, elapsed: num(row.status?.elapsed), extra: null } },
+    fixture: { id, koId: String(row.id), referee: null, timezone: "UTC", date: new Date(ms).toISOString(), timestamp: Math.floor(ms / 1000), periods: { first: null, second: null }, venue: { id: null, name: null, city: null }, status: { long: STATUS[short] || short, short, elapsed: num(row.status?.elapsed), extra: null } },
     league: { id: kickoffNumericId(l.id), name: String(l.name || ""), country: String(l.country || ""), logo: String(l.logo || ""), flag: null, season: num(l.season) ?? new Date(ms).getUTCFullYear(), round: "" },
     teams: { home: { ...team(row.home), winner: decided ? gh > ga : null }, away: { ...team(row.away), winner: decided ? ga > gh : null } },
     goals: { home: started ? gh : null, away: started ? ga : null },
@@ -108,4 +109,37 @@ export async function kickoffServes(endpoint, params, { allowEmpty = true } = {}
   if (!mapped.length && (!allowEmpty || body.data.length)) return null;
   const ttl = awaitingResult(mapped) ? Math.min(p.ttl, 120) : p.ttl;
   return { status: 200, cache: "public, s-maxage=" + ttl + ", stale-while-revalidate=" + ttl, body: mapped, source: "kickoff" };
+}
+
+// Pre-match prices for one match, asked for by KickoffAPI's own id ("fx_..."). A paid-plan feature.
+let oddsPausedUntil = 0;
+export const isKickoffOdds = (endpoint, ref) => endpoint === "odds" && /^fx_[A-Za-z0-9]{1,60}$/.test(ref);
+
+export async function kickoffOdds(ref) {
+  if (!kickoffConfigured() || Date.now() < Math.max(pausedUntil, oddsPausedUntil)) return null;
+  const fail = async (kind, text, status) => {
+    await recordUsage("kickoff", "odds", 1, 1);
+    await recordServiceError("kickoff", kind, "odds", text, status);
+    return null;
+  };
+  const base = (env("KICKOFF_API_BASE") || "https://api.kickoffapi.com/api/v2").replace(/\/+$/, "");
+  if (!(await takeQuota("kickoff", 2))) return null;
+  let res, body;
+  try {
+    res = await fetch(new URL(base + "/odds?fixture=" + ref + "&limit=2000"), { headers: { "x-api-key": env("KICKOFF_API_KEY"), Accept: "application/json" }, signal: AbortSignal.timeout(5000) });
+    body = await res.json().catch(() => null);
+  } catch (error) {
+    return fail("network", String(error?.message || error), null);
+  }
+  if (!res.ok || !Array.isArray(body?.data)) {
+    const s = res.status;
+    if (s === 401 || s === 402 || s === 403) oddsPausedUntil = Date.now() + 6 * 3600 * 1000;
+    if (s === 429) pause(Date.now() + 60 * 1000);
+    return fail(s === 429 ? "rate" : "other", String(body?.error || body?.code || "HTTP " + s), s);
+  }
+  await recordUsage("kickoff", "odds", 1, 0);
+  // Rows from KickoffAPI's own model (bookmaker id 0) are estimates, not bookmaker prices: left out.
+  const rows = body.data.filter((r) => r?.bookmaker?.id !== 0 && r?.kind !== "model" && /^match winner$/i.test(r?.betType?.name || ""))
+    .map((r) => { const of = (name) => r.values?.find((v) => v.value === name)?.odd; return { book: r.bookmaker?.name, h: of("Home"), d: of("Draw"), a: of("Away") }; });
+  return { status: 200, cache: "public, s-maxage=600, stale-while-revalidate=600", body: toOddsBody(rows), source: "kickoff" };
 }

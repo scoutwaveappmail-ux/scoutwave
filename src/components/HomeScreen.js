@@ -1,7 +1,7 @@
 import { h, text } from "../utils/h.js";
 import { leaguePriority } from "../predictions/tiers.js";
 import { getFixturesByDate, peekFixturesByDate } from "../api/footballApi.js";
-import { localDateISO, groupByLeague, isLive } from "../utils/fixtures.js";
+import { localDateISO, groupByLeague, isLive, statusLabel } from "../utils/fixtures.js";
 import { observeFixtures } from "../liveAlerts.js";
 import { store } from "../store.js";
 import { pollMs } from "../perf.js";
@@ -83,17 +83,18 @@ export function HomeScreen(props) {
 
   // Live scores: while today's list has a match in play, refresh it once a
   // minute. Goals / half time / full time on starred matches trigger the live
-  // alerts; the list is only redrawn when something actually changed.
+  // alerts; the list is only redrawn when a status changes.
   let lastRows = [];
   let loaded = false;
-  const signature = (rows) => rows.map((fx) => [fx.fixture?.id, fx.fixture?.status?.short, fx.goals?.home, fx.goals?.away].join(":")).join(",");
+  const shape = (rows) => rows.map((fx) => fx.fixture?.id + ":" + fx.fixture?.status?.short).sort().join(",");
   // In play, or due to have kicked off since the list was loaded.
   const mayBeLive = (fx) => {
     if (isLive(fx.fixture?.status?.short)) return true;
     const since = Date.now() - Date.parse(fx.fixture?.date);
     return fx.fixture?.status?.short === "NS" && since >= 0 && since < 6 * 3_600_000; // a late result is still waited for
   };
-  if (offset === 0) {
+  // Yesterday too: a late kick-off can still be playing after midnight.
+  if (offset === 0 || offset === -1) {
     const timer = window.setInterval(async () => {
       if (!root.isConnected) { window.clearInterval(timer); return; }
       if (document.hidden || !lastRows.some(mayBeLive)) return;
@@ -101,7 +102,19 @@ export function HomeScreen(props) {
         const rows = await getFixturesByDate(date);
         if (!root.isConnected) return;
         observeFixtures(rows, { only: store.getState().favorites.match || [] });
-        if (signature(rows) !== signature(lastRows)) showRows(rows);
+        // A redraw of the whole list stutters and can jump, so it is kept for a match added, removed or changing
+        // status. Goals and minutes are written into the rows already on screen.
+        if (shape(rows) !== shape(lastRows)) return void showRows(rows);
+        const fresh = new Map(rows.map((fx) => [fx.fixture?.id, fx]));
+        // The same objects are kept and updated, so rows still waiting to be drawn get the new numbers too.
+        for (const fx of lastRows) {
+          Object.assign(fx, fresh.get(fx.fixture?.id));
+          const row = content.querySelector(`[data-fixture="${Number(fx.fixture?.id)}"]`);
+          if (!row) continue;
+          row.querySelectorAll(".ios-score").forEach((node, i) => { node.textContent = (i ? fx.goals?.away : fx.goals?.home) ?? "\u2013"; });
+          const minute = isLive(fx.fixture?.status?.short) && row.querySelector(".ios-live-status span:last-child");
+          if (minute) minute.textContent = statusLabel(fx);
+        }
       } catch {
         // Keep showing the last good list; the next tick retries.
       }
@@ -126,15 +139,18 @@ export function HomeScreen(props) {
     const [, label, fits] = STATUS_VIEWS.find(([id]) => id === statusFilter);
     const wanted = rows.filter((fx) => fits(fx.fixture?.status?.short));
     const mine = ++drawn; // a newer draw (live refresh, day change, filter) makes any unfinished older one stop
-    const draw = (list, rankOf) => appendInPieces(content, groupByLeague(list, rankOf), (group) => leagueSection(group, props), { first: 10, isStale: () => mine !== drawn });
-    // One banner after the third competition. The ad code loads on demand, so it never delays the scores.
-    if (content.children.length >= 3) {
-      import("./AdSlot.js").then((m) => {
-        const ad = mine === drawn && content.isConnected ? m.adSlot("banner") : null;
-        const third = content.children[2];
-        if (ad && third?.classList.contains("ios-league-section")) third.after(ad);
-      }).catch(() => {});
-    }
+    // One banner after the third competition, placed once the list is drawn. The ad code loads on demand, so it
+    // never delays the scores.
+    const placeAd = () => import("./AdSlot.js").then((m) => {
+      const third = content.children[2];
+      if (mine !== drawn || !third?.classList.contains("ios-league-section")) return;
+      const ad = m.adSlot("banner");
+      if (ad) third.after(ad);
+    }).catch(() => {});
+    const draw = (list, rankOf) => {
+      appendInPieces(content, groupByLeague(list, rankOf), (group) => leagueSection(group, props), { first: 10, isStale: () => mine !== drawn });
+      placeAd();
+    };
     const none = (message) => content.appendChild(h("div", { className: "empty-state" }, message));
     if (!wanted.length) return void none(`No ${label.toLowerCase()} matches on this day.`);
     if (matchFilter !== "predicted") return void draw(wanted);

@@ -16,6 +16,7 @@ import { env } from "./_admin.js";
 import { recordUsage } from "./_usage.js";
 import { recordServiceError } from "./_errors.js";
 import { mapFixtures, mapLineups, mapEvents } from "./_goalMap.js";
+import { toOddsBody } from "./_odds.js";
 
 const BASE = () => (env("GOAL_API_BASE") || "https://api.goal-api.com/v1").replace(/\/+$/, "");
 export const goalMode = () => { const m = String(env("GOAL_API_MODE") || "fallback").toLowerCase(); return m === "first" || m === "off" ? m : "fallback"; };
@@ -50,7 +51,7 @@ export async function goalGet(path, params = {}, timeoutMs = BUDGET_MS()) {
   if (res.status === 429) pausedUntil = Math.max(pausedUntil, Date.now() + Math.max(30, header("retry-after") || 60) * 1000);
   if (!res.ok || body?.success === false) {
     const text = String(body?.message ?? body?.error ?? "HTTP " + res.status);
-    const kind = res.status === 401 || res.status === 403 ? "key" : res.status === 402 ? "plan" : res.status === 429 ? "rate" : res.status >= 500 ? "server" : "other";
+    const kind = res.status === 402 || /plan_upgrade/i.test(String(body?.code ?? body?.error?.code ?? "")) ? "plan" : res.status === 401 || res.status === 403 ? "key" : res.status === 429 ? "rate" : res.status >= 500 ? "server" : "other";
     if (kind === "key") pausedUntil = Math.max(pausedUntil, Date.now() + 30 * 60 * 1000);
     return { ok: false, status: res.status, kind, text };
   }
@@ -102,7 +103,9 @@ export async function goalServes(endpoint, params, { allowEmpty = true } = {}) {
 }
 
 // Lineups and events of one GOAL match, asked for by GOAL's own id (`ref`). -> the same answer shape as goalServes, or null.
+const mapOdds = (rows) => toOddsBody((Array.isArray(rows) ? rows : []).map((r) => ({ book: r?.bookmaker, h: r?.odd1, d: r?.oddX, a: r?.odd2 })));
 const DETAIL = {
+  odds: { paths: ["odds"], map: mapOdds },
   "fixtures/lineups": { paths: ["lineups"], map: mapLineups },
   "fixtures/events": { paths: ["events", "cards"], map: mapEvents },
 };

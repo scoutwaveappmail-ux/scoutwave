@@ -13,13 +13,15 @@ const LARGE_TITLE = [
 let compact = null;
 let queued = false;
 
+let inset = null; // measured once per screen size: measuring on every scroll frame forced a layout each time
 function safeTop() {
+  if (inset !== null) return inset;
   const probe = document.createElement("div");
   probe.style.cssText = "position:fixed;top:0;height:env(safe-area-inset-top,0px);visibility:hidden";
   document.body.appendChild(probe);
   const value = probe.offsetHeight;
   probe.remove();
-  return value;
+  return (inset = value);
 }
 
 function update() {
@@ -60,7 +62,7 @@ export function initNavBars() {
   compact.appendChild(document.createElement("span"));
   document.body.appendChild(compact);
   window.addEventListener("scroll", schedule, { passive: true });
-  window.addEventListener("resize", schedule);
+  window.addEventListener("resize", () => { inset = null; schedule(); });
 }
 
 export const syncNavBars = schedule;

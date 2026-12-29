@@ -18,7 +18,7 @@ const words = (n) => n.text().replace(/\s+/g, " ").trim();
 
 test("an open row reads: league and confidence, teams around the kick-off time, the pick in plain words, the outcome bar", () => {
   const row = PredictionRow(pred, fx);
-  assert.match(words(row), /^Premier League High confidence Arsenal .*kick-off Chelsea Model pick Arsenal 52% chance Expected goals 1\.8 to 1\.1 52% Arsenal 26% Draw 22% Chelsea$/);
+  assert.match(words(row), /^Premier League High confidence Arsenal .*(kick-off|[A-Z][a-z]{2}, [A-Za-z0-9 ]+) Chelsea Model pick Arsenal 52% chance Expected goals 1\.8 to 1\.1 52% Arsenal 26% Draw 22% Chelsea$/);
   assert.ok(!/\u00b7/.test(words(row)), "no middle-dot joined meta text");
   const meter = all(row).filter((n) => n.className === "on");
   assert.equal(meter.length, 3, "high confidence lights all three bars");

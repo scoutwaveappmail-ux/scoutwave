@@ -17,3 +17,7 @@
 
 ## Next steps as the app grows
 `src/App.js`, `mingt-t/admin.js` and `src/styles/theme.css` are the largest files. Split them one feature at a time, with tests passing after each move.
+
+## Prediction jobs
+
+`api/_predict.js` re-exports the code in `api/_jobs/`: `football.js` (API client and request budget), `predict.js`, `grade.js`, `odds.js`, `notes.js`.

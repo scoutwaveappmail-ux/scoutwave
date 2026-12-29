@@ -143,7 +143,7 @@ await test("without an API-Football key, GOAL answers day lists; everything else
   resetBreaker(); resetGoal(); const saved = process.env.SCOUTWAVE_FOOTBALL_API_KEY; delete process.env.SCOUTWAVE_FOOTBALL_API_KEY;
   const hits = world({ af: afOk, goal: goalOk });
   const r = await call(day); assert.equal(r.code, 200); assert.equal(r.headers["X-Data-Source"], "goal");
-  const other = await call({ endpoint: "teams", id: "33" }); assert.equal(other.code, 503); assert.equal(other.body.code, "MISSING_FOOTBALL_API_KEY");
+  const other = await call({ endpoint: "teams", id: "33" }); assert.equal(other.code, 503); assert.equal(other.body.code, "FOOTBALL_API_PROVIDER_ERROR");
   assert.equal(hits.af, 0); process.env.SCOUTWAVE_FOOTBALL_API_KEY = saved;
 });
 await test("if GOAL fails too, the visitor gets the original answer, not a new kind of error", async () => {

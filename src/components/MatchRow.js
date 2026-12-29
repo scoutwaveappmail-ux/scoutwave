@@ -31,7 +31,7 @@ export function MatchRow(fx, { isFavorite, onOpen, onToggleFavorite }) {
     },
   }, [h("i", { "data-lucide": "star", fill: isFavorite ? "currentColor" : "none" })]);
 
-  const row = h("article", { className: "ios-match-row" + (live ? " is-live" : "") }, [
+  const row = h("article", { className: "ios-match-row" + (live ? " is-live" : ""), "data-fixture": fixture.id }, [
     h("button", {
       type: "button",
       className: "match-main ios-match-main",

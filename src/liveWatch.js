@@ -60,6 +60,8 @@ async function fetchOnce() {
   const mine = [];
   if (teams.size) {
     const today = await getFixturesByDate(localDateISO(0)).catch(() => []);
+    // Just after midnight, last night's late matches can still be playing.
+    if (new Date().getHours() < 3) today.push(...(await getFixturesByDate(localDateISO(-1)).catch(() => [])).filter((fx) => isLive(fx.fixture?.status?.short)));
     mine.push(...today.filter((fx) => teams.has(fx.teams?.home?.id) || teams.has(fx.teams?.away?.id)));
     rows.push(...mine);
   }

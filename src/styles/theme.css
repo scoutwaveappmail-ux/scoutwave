@@ -1828,7 +1828,6 @@ a.announce-text{text-decoration:underline;text-underline-offset:2px}
 .match-page .detail-tab.active{background:none;color:var(--accent-text);border-bottom-color:var(--accent);box-shadow:none}
 
 .match-page .mo{gap:8px}
-.match-page .mo-legend{font-size:11.5px}
 .match-page .mo-card,.match-page .match-summary-card{gap:8px;padding:10px 12px;border-radius:14px}
 .match-page .match-summary-card{margin-bottom:8px}
 .match-page .match-summary-status{font-size:15px}
@@ -1857,6 +1856,8 @@ a.announce-text{text-decoration:underline;text-underline-offset:2px}
 .mo-mark.red{background:#e5383b}
 .mo-mark.goal{border-radius:50%;background:var(--mo-home)}
 .mo-mark.goal.away{background:var(--mo-away)}
+.mo-side{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;font-weight:600}
+.mo-side img{width:16px;height:16px;object-fit:contain}
 .mo-axis{display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-muted)}
 .match-page .mo-events{gap:7px}
 .match-page .mo-minute{width:34px;font-size:12px}
@@ -1883,7 +1884,6 @@ a.announce-text{text-decoration:underline;text-underline-offset:2px}
 .match-page .match-club-star{color:var(--text-muted)}
 .match-page .match-club-star.selected{color:var(--warning)}
 .match-page .match-no-score{max-width:96px;padding-top:14px;font-size:13px;font-weight:600;line-height:1.3;letter-spacing:0;white-space:normal;color:var(--text-muted)}
-.match-page .mo:not(:has(.mo-card)) .mo-legend{display:none}
 .match-page .match-summary-card[hidden]{display:none}
 .match-page .rivalry-link{min-height:34px;font-size:12.5px}
 .match-page .mo{margin-bottom:8px}
@@ -2059,7 +2059,7 @@ img{image-rendering:auto}
 .pred-meter i.on{opacity:1}
 .pred-matchup{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
 .pred-team{display:grid;justify-items:center;gap:6px;min-width:0;text-align:center;font-size:15px;font-weight:600;line-height:1.2}
-.pred-team span{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pred-team span{max-width:100%;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .pred-crest{width:36px;height:36px;object-fit:contain}
 .pred-crest-blank{display:block;border-radius:50%;background:var(--fill)}
 .pred-time{display:grid;justify-items:center;gap:1px}
@@ -2159,7 +2159,7 @@ img{image-rendering:auto}
 .pred-row .pred-conf{padding:4px 11px}
 .pred-matchup{padding:6px 0 2px}
 .pred-crest{width:40px;height:40px}
-.pred-team{font-size:15px;font-weight:600}
+.pred-team{font-size:12.5px;font-weight:600}
 .pred-time strong{font-size:19px;font-weight:800}
 .pred-row .vip-pick{padding:14px 16px;border-radius:14px}
 .pred-row .vip-pick strong{font-size:21px;font-weight:800}
@@ -2770,9 +2770,6 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .mo,.mo-h2h{--mo-home:var(--accent);--mo-away:#1f9d48}
 .mo{display:grid;gap:12px}
 .mo-slot:empty{display:none}
-.mo-legend{display:flex;justify-content:space-between;gap:16px;font-size:13px;font-weight:600}
-.mo-legend span{min-width:0;padding:0 8px;border-left:3px solid var(--mo-home)}
-.mo-legend span:last-child{border-left:0;border-right:3px solid var(--mo-away);text-align:right}
 .mo-card{display:grid;gap:12px;margin:0;padding:16px}
 .mo-title{margin:0;font-size:16px}
 .mo-label{display:block;font-size:12px;color:var(--text-muted);text-align:center}

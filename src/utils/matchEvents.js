@@ -10,7 +10,9 @@ export const eventsOf = (fx) => (Array.isArray(fx?.events) ? fx.events : null);
 
 // "Goal" events that actually put the ball in: a missed penalty is also sent
 // as type "Goal" (detail "Missed Penalty") and must never count.
-export const isScoredGoal = (event) => lower(event?.type) === "goal" && !/missed/.test(lower(event?.detail));
+// Shoot-out kicks are sent as goals too; they are not part of the match score.
+export const isShootout = (event) => /shootout/.test(lower(event?.comments));
+export const isScoredGoal = (event) => lower(event?.type) === "goal" && !/missed/.test(lower(event?.detail)) && !isShootout(event);
 export const isMissedPenalty = (event) => lower(event?.type) === "goal" && /missed/.test(lower(event?.detail));
 export const isRedCard = (event) => lower(event?.type) === "card" && /red|second yellow/.test(lower(event?.detail));
 
@@ -22,7 +24,9 @@ export function formatMinute(time) {
 // Which side each goal counts for. Providers disagree on whether an own goal is
 // filed under the team of the player or the team it helped, so check both
 // readings against the final score and keep the one that adds up.
-export function assignGoals(events, fx) {
+// The side ("home" | "away") of each goal event, judged over all the match's goals together: one own goal on its own
+// can't be checked against the final score.
+export function goalSides(events, fx) {
   const homeId = fx?.teams?.home?.id;
   const awayId = fx?.teams?.away?.id;
   const goals = (Array.isArray(events) ? events : []).filter(isScoredGoal);
@@ -37,10 +41,12 @@ export function assignGoals(events, fx) {
   const fits = (c) => c.home === (fx?.goals?.home ?? -1) && c.away === (fx?.goals?.away ?? -1);
   const flip = fits(count(true)) || !fits(count(false));
 
+  return new Map(goals.map((event) => [event, sideOf(event, flip)]).filter(([, side]) => side));
+}
+
+export function assignGoals(events, fx) {
   const sides = { home: new Map(), away: new Map() };
-  for (const event of goals) {
-    const side = sideOf(event, flip);
-    if (!side) continue;
+  for (const [event, side] of goalSides(events, fx)) {
     const name = event.player?.name || "Unknown";
     const key = (event.player?.id ?? name) + "|" + (/own/.test(lower(event.detail)) ? "og" : "");
     const entry = sides[side].get(key) || { name, minutes: [], own: /own/.test(lower(event.detail)), penalty: false };

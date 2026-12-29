@@ -34,6 +34,7 @@ export function ChangePasswordScreen({ onBack, authUser, onSignIn }) {
   const submit = h("button", { type: "button", className: "primary-button" }, "Update password");
 
   async function save() {
+    if (submit.disabled) return; // Enter pressed again while saving
     if (!current.input.value) return showToast("Enter your current password", "error");
     if (next.input.value.length < 8) return showToast("New password must be at least 8 characters", "error");
     if (next.input.value !== confirm.input.value) return showToast("New passwords don't match", "error");
@@ -43,7 +44,9 @@ export function ChangePasswordScreen({ onBack, authUser, onSignIn }) {
     // Re-verify the current password before allowing the change.
     const check = await supabase.auth.signInWithPassword({ email: authUser.email, password: current.input.value });
     if (check.error) {
-      showToast("Current password is incorrect", "error");
+      // A network or rate-limit failure is not a wrong password.
+      const why = authErrorMessage(check.error);
+      showToast(why === "The email or password is incorrect." ? "Current password is incorrect" : why, "error");
       submit.disabled = false;
       return;
     }
@@ -54,7 +57,7 @@ export function ChangePasswordScreen({ onBack, authUser, onSignIn }) {
       return;
     }
     showToast("Password updated", "success");
-    onBack();
+    if (submit.isConnected) onBack();
   }
   submit.addEventListener("click", save);
   confirm.input.addEventListener("keydown", (event) => { if (event.key === "Enter") save(); });

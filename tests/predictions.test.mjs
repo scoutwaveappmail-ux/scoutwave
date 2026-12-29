@@ -14,13 +14,13 @@ await test("model: probabilities sum to 1, stronger side favoured, matrix return
   const p = predictFromTable({ homeId: 1, awayId: 2, rows: table, form: { home: ["W","W","W"], away: ["L","L","L"] } });
   assert.ok(Math.abs(p.exact.home + p.exact.draw + p.exact.away - 1) < 1e-9);
   assert.ok(p.exact.home > p.exact.away && p.pick === "home");
-  assert.equal(p.matrix.length, 9); assert.equal(p.top5.length, 5);
+  assert.equal(p.matrix.length, 16); assert.equal(p.top5.length, 5);
   assert.ok(Math.abs(p.matrix.flat().reduce((a, b) => a + b, 0) - 1) < 1e-3);
 });
-await test("model: a table row without a home/away split does not crash the drivers", () => {
+await test("model: a table row without a home/away split is rejected", () => {
   const flat = table.map((r) => ({ team: r.team, form: r.form, home: { played: 0, goals: { for: 0, against: 0 } }, away: undefined }));
   const p = predictFromTable({ homeId: 1, awayId: 2, rows: flat });
-  assert.ok(p && p.drivers.awayConceding === 0 && Number.isFinite(p.probs.home));
+  assert.equal(p, null); // no home/away split: rejected rather than priced as an average team
 });
 await test("model: drivers are goals per game to two decimals", () => {
   const p = predictFromTable({ homeId: 1, awayId: 2, rows: table });
@@ -115,7 +115,7 @@ await test("v3: needs a real sample, then rates a dominant team above a poor one
   const now = t * 864e5 / 4;
   const p = v3.predictFromMatches({ homeId: 1, awayId: 2, matches: ms, now });
   assert.ok(p.exact.home > p.exact.away && Math.abs(p.exact.home + p.exact.draw + p.exact.away - 1) < 1e-9 && p.model === "ratings-v3");
-  assert.equal(p.matrix.length, 9); assert.ok(p.basis.homeAdvantage > 1);
+  assert.equal(p.matrix.length, 16); assert.ok(p.basis.homeAdvantage > 1);
   const fit = v3.fitRatings(ms, now); assert.ok(fit.A.get(1) > 1.4 && fit.D.get(2) > 1.4); // team 1 attacks, team 2 defends badly
   assert.equal(v3.predictFromMatches({ homeId: 1, awayId: 99, matches: ms, now }), null); // unknown team
 });
@@ -205,7 +205,7 @@ await test("predict job: records only valid pre-match fixtures, stays in budget,
   assert.equal(db.predictions[0].made_at, db.predictions[1].made_at); // same run, same inputs
   const r = db.predictions.find((x) => x.model === "poisson-v2");
   assert.equal(r.fixture_id, 101); assert.ok(new Date(r.made_at) < new Date(r.kickoff));
-  assert.equal(r.matrix.length, 9); assert.equal(r.inputs.form.home, "WWWDW");
+  assert.equal(r.matrix.length, 16); assert.equal(r.inputs.form.home, "WWWDW");
   assert.ok(r.analysis?.rows.length >= 3 && !("analysis" in r.prediction));
   assert.equal(db.prediction_benchmarks[0].source, "market");
   const again = await runPredict({ now: NOW });

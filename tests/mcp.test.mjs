@@ -189,7 +189,7 @@ await test("get_prediction_accuracy, get_news and get_app_status shape their ans
 await test("backend trouble becomes a clear tool error, never a crash or a leak", async () => {
   backend = () => ({ status: 429, headers: { "retry-after": "60" }, body: { error: "Football data is unavailable right now.", code: "FOOTBALL_API_RATE_LIMIT" } });
   let r = await call("get_matches", {}); assert.equal(r.result.isError, true); assert.match(r.text, /limit.*60 seconds/);
-  backend = () => ({ status: 503, body: { error: "Football data is unavailable right now.", code: "MISSING_FOOTBALL_API_KEY" } });
+  backend = () => ({ status: 503, body: { error: "Football data is unavailable right now.", code: "FOOTBALL_API_PROVIDER_ERROR" } });
   r = await call("get_matches", {}); assert.equal(r.result.isError, true); assert.ok(!/KEY|key/.test(r.text.replace("unavailable", "")), r.text);
   mcp._deps.fetch = async () => { throw new Error("socket hang up 10.0.0.5"); };
   r = await call("get_matches", {}); assert.equal(r.result.isError, true); assert.match(r.text, /unreachable/); assert.ok(!r.text.includes("10.0.0.5"));
@@ -209,7 +209,7 @@ await test("the address is SITE_URL, or the request's own host; a strange host i
   backend = () => ({ status: 200, body: {} });
   delete process.env.SITE_URL;
   await call("get_app_status", {}, { host: "scoutwave.test", "x-forwarded-host": "app.example.com" }); assert.equal(calls[0].url.origin, "https://app.example.com");
-  assert.match((await call("get_app_status", {}, { "x-forwarded-host": "evil.test/@x" })).text, /SITE_URL/);
+  assert.match((await call("get_app_status", {}, { "x-forwarded-host": "evil.test/@x" })).text, /unavailable/);
   assert.equal(calls.length, 0);
   process.env.SITE_URL = "https://app.test/";
   await call("get_app_status", {}); assert.equal(calls[0].url.origin, "https://app.test");

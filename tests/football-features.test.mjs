@@ -144,6 +144,15 @@ await test("news: topic and club must both match; a themed club uses its own tag
 });
 
 // ---- season recap -------------------------------------------------------------------------------------------------
+await test("match goals: an own goal keeps its side, and shoot-out kicks don't count", async () => {
+  const { goalSides, assignGoals } = await import("../src/utils/matchEvents.js");
+  const fx = { teams: { home: { id: 1 }, away: { id: 2 } }, goals: { home: 2, away: 1 } };
+  const goal = (team, detail = "Normal Goal", comments = null) => ({ type: "Goal", detail, comments, team: { id: team }, player: { id: team }, time: { elapsed: 10 } });
+  const events = [goal(1), goal(1, "Own Goal"), goal(2), goal(2, "Penalty", "Penalty Shootout")];
+  const sides = goalSides(events, fx);
+  assert.deepEqual(events.map((e) => sides.get(e)), ["home", "home", "away", undefined]);
+  assert.equal(assignGoals(events, fx).away.length, 1);
+});
 await test("recap: record, best and worst result, runs, main league, top scorer, table position", () => {
   const C = [49, "Chelsea"], d = (n) => `2026-0${1 + Math.floor(n / 10)}-${String(1 + (n % 10) * 2).padStart(2, "0")}T15:00:00Z`;
   const fixtures = [
@@ -164,13 +173,23 @@ await test("recap: league table row, season and ordinal wording", () => {
   assert.equal(rec.seasonLabel(2025), "2025/26"); assert.equal(rec.seasonLabel(2099), "2099/00");
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map(rec.ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "101st", "111th"]);
 });
+await test("recap: friendlies don't count, the league is the regular-season one, and unplayed games mean in progress", () => {
+  const at = (id, date, leagueId, name, round, status = "FT") => ({ fixture: { id, date, status: { short: status } }, league: { id: leagueId, name, round, season: 2026 }, teams: { home: { id: 49, name: "Chelsea" }, away: { id: 1, name: "A" } }, goals: status === "FT" ? { home: 1, away: 0 } : { home: null, away: null } });
+  const now = Date.parse("2026-09-01T00:00:00Z");
+  const list = [at(1, "2026-07-20T15:00:00Z", 667, "Friendlies Clubs", "Club Friendlies"), at(2, "2026-08-10T15:00:00Z", 2, "UEFA Champions League", "League Stage - 1"), at(3, "2026-08-17T15:00:00Z", 2, "UEFA Champions League", "League Stage - 2"), at(4, "2026-08-24T15:00:00Z", 39, "Premier League", "Regular Season - 1"), at(5, "2026-09-10T15:00:00Z", 39, "Premier League", "Regular Season - 2", "NS")];
+  const r = rec.seasonRecap(list, 49, { now });
+  assert.equal(r.record.played, 3); assert.equal(r.league.id, 39); assert.equal(r.inProgress, true); assert.equal(r.calendar, false);
+  assert.equal(rec.seasonRecap(list.slice(0, 4), 49, { now }).inProgress, false);
+  const spring = rec.seasonRecap([at(6, "2026-03-01T15:00:00Z", 253, "MLS", "Regular Season - 1")], 49, { now });
+  assert.equal(rec.recapLabel(2026, spring), "2026");
+});
 await test("recap: the card draws the whole story, and leaves out what it doesn't have", async () => {
   const { recapCard } = await import("../src/components/RecapScreen.js");
   const full = rec.seasonRecap([game(1, "2026-01-01T15:00:00Z", [49, "Chelsea"], [1, "A"], 4, 0), game(2, "2026-01-08T15:00:00Z", [2, "B"], [49, "Chelsea"], 0, 2), game(3, "2026-01-15T15:00:00Z", [49, "Chelsea"], [3, "C"], 1, 0)], 49, { standing: { rank: 3, points: 66 }, scorers: [{ player: { id: 1, name: "Palmer" }, statistics: [{ team: { id: 49 }, goals: { total: 15 } }] }] });
   const club = { name: "Chelsea", logo: "https://x.test/c.png", primary: "#034694", secondary: "#fff" };
-  const words = texts(recapCard(club, 2025, full, false)).join(" | ");
+  const words = texts(recapCard(club, 2025, full)).join(" | ");
   for (const s of ["Chelsea", "2025/26 season", "Won", "Finished 3rd", "66 points in the Premier League", "4\u20130 v A", "Palmer, 15 goals", "3 games"]) assert.ok(words.includes(s), s + " in: " + words);
-  const so = texts(recapCard(club, 2026, rec.seasonRecap([game(1, "2026-01-01T15:00:00Z", [49, "Chelsea"], [1, "A"], 0, 0)], 49), true)).join(" | ");
+  const so = texts(recapCard(club, 2026, rec.seasonRecap([game(1, "2026-01-01T15:00:00Z", [49, "Chelsea"], [1, "A"], 0, 0)], 49) && { ...rec.seasonRecap([game(1, "2026-01-01T15:00:00Z", [49, "Chelsea"], [1, "A"], 0, 0)], 49), inProgress: true })).join(" | ");
   assert.ok(so.includes("2026/27 so far") && !so.includes("Finished") && !so.includes("Top scorer") && !so.includes("unbeaten"));
 });
 

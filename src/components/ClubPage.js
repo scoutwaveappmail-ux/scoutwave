@@ -97,7 +97,9 @@ const orDash = (v) => (v == null || v === "" ? dash : v);
 function pickCoach(rows, teamId) {
   const list = Array.isArray(rows) ? rows : [];
   // Only a manager whose spell at this club is still open; never guess.
-  return list.find((c) => (c.career || []).some((step) => step.team?.id === teamId && !step.end)) || null;
+  // Old spells are sometimes left open, so of the open ones take the most recently started.
+  const since = (c) => Math.max(-1, ...(c.career || []).filter((step) => step.team?.id === teamId && !step.end).map((step) => Date.parse(step.start) || 0));
+  return list.filter((c) => since(c) >= 0).sort((a, b) => since(b) - since(a))[0] || null;
 }
 
 function stadiumCard(venue) {

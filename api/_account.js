@@ -52,6 +52,18 @@ export function effective(row, now = Date.now()) {
   };
 }
 
+// Is a paid Pro Plus purchase still running? Each Plus order adds its days, from the order date or from the end of
+// the Plus time before it. Refunded orders don't count.
+export function proPlusActive(orders, now = Date.now()) {
+  let end = 0;
+  for (const o of [...(orders || [])].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) end = Math.max(end, Date.parse(o.at)) + o.grant_days * 86400000;
+  return end > now;
+}
+
+export async function hasProPlus(userId) {
+  return proPlusActive(await sb(`/rest/v1/payment_events?user_id=eq.${q.uuid(userId)}&item=like.premium:plus:*&refunded_at=is.null&select=at,grant_days`));
+}
+
 export async function getRow(userId) {
   if (!isUuid(userId)) throw new HttpError(400, "Bad user id.");
   const rows = await sb(`/rest/v1/entitlements?user_id=eq.${q.uuid(userId)}&select=*&limit=1`);

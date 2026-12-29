@@ -231,7 +231,6 @@ function safe(fn) {
 // Transport
 const FRIENDLY_ERRORS = {
   FOOTBALL_API_RATE_LIMIT: "The football data limit has been reached for now. Please try again later.",
-  MISSING_FOOTBALL_API_KEY: "Football data is unavailable right now. Please try again shortly.",
   FOOTBALL_API_NETWORK_ERROR: "Couldn't load football data. Please try again.",
 };
 
@@ -316,8 +315,12 @@ async function goalFixtureById(id) {
 async function fetchFootball(endpoint, params = {}) {
   const clean = cleanParams(params);
   // Highlightly matches (ids from 7 billion) do have lineups, events and statistics.
-  const detail = ["fixtures/lineups", "fixtures/events", "fixtures/statistics"].includes(endpoint) && Number(clean.fixture) >= 7_000_000_000;
+  const detail = ["fixtures/lineups", "fixtures/events", "fixtures/statistics", "odds"].includes(endpoint) && Number(clean.fixture) >= 7_000_000_000;
   const goal = ["fixtures/lineups", "fixtures/events"].includes(endpoint) ? goalSeen.get(Number(clean.fixture)) : null;
+  // GOAL and KickoffAPI price a match by their own id.
+  const priced = endpoint === "odds" ? goalSeen.get(Number(clean.fixture)) : null;
+  const ownId = priced?.source === "goal" ? priced.fixture.goalId : priced?.source === "kickoff" ? priced.fixture.koId : null;
+  if (ownId) return fetchFootballRaw(endpoint, { fixture: clean.fixture, ref: ownId });
   if (goal?.source === "goal" && goal.fixture.goalId) {
     const rows = await fetchFootballRaw(endpoint, { fixture: clean.fixture, ref: goal.fixture.goalId });
     return rows.map((row) => ({ ...row, team: goal.teams?.[row.side] || {} }));

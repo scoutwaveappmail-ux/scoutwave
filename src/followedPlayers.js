@@ -45,7 +45,7 @@ export function followedAlerts(events, followedIds) {
     const type = String(ev.type || "").toLowerCase(), detail = String(ev.detail || "").toLowerCase();
     const push = (who, kind) => out.push({ key: eventKey(ev) + "|" + kind, kind, playerId: Number(who.id), name: who.name || "Player", minute: minuteOf(ev) + "'" });
     if (type === "goal") {
-      if (detail.includes("missed")) continue;
+      if (detail.includes("missed") || /shootout/i.test(ev.comments || "")) continue;
       if (set.has(Number(ev.player?.id))) push(ev.player, detail.includes("own") ? "owngoal" : detail.includes("pen") ? "penalty" : "goal");
       if (!detail.includes("own") && set.has(Number(ev.assist?.id))) push(ev.assist, "assist");
     } else if (type === "card" && set.has(Number(ev.player?.id))) {

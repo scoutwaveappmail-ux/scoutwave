@@ -57,7 +57,7 @@ function modelFeed(isUnlocked) {
     count.textContent = shown.length + (shown.length === 1 ? " pick" : " picks");
     feed.replaceChildren(...(shown.length
       ? shown.map((i) => PredictionRow(i.prediction, i.fx, { locked: isLocked(i) }))
-      : [h("div", { className: "empty-state" }, items.length ? "You haven't unlocked any of today's picks yet." : "No predicted matches coming up yet. Check back soon.")]));
+      : [h("div", { className: "empty-state" }, items.length ? "You haven't unlocked any of these picks yet." : "No predicted matches coming up yet. Check back soon.")]));
   };
   const filters = h("div", { className: "vip-filters", role: "group", "aria-label": "Show picks" }, VIEWS.map(([id, label]) =>
     h("button", { type: "button", "aria-pressed": String(id === view), onClick: (e) => {
@@ -99,7 +99,7 @@ export function VipTipsScreen({ isUnlocked, isVip = false, onRequestUpgrade = ()
       model.count,
     ]),
     model.filters,
-    h("div", {}, [model.feed, h("p", { className: "pred-footnote" }, [h("i", { "data-lucide": "info" }), text("span", {}, "Picks come from Scoutwave's own statistical model, built from this season's league results. They are estimates, not guarantees or betting advice.")])]),
+    h("div", {}, [model.feed]),
     adSlot("rect"),
     accuracySection(),
     adSlot("banner"),
@@ -108,7 +108,7 @@ export function VipTipsScreen({ isUnlocked, isVip = false, onRequestUpgrade = ()
   return h("main", { className: "screen vip-screen" }, [
     h("section", { className: "vip-hero" }, [
       text("span", { className: "section-kicker" }, "Scoutwave Premium"),
-      text("h1", {}, "Today's predictions"),
+      text("h1", {}, "Match predictions"),
       text("p", {}, "Our model's prediction and confidence for each match."),
     ]),
     tabs,

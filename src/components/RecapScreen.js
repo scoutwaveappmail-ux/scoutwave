@@ -6,7 +6,7 @@ import { navigate } from "../router.js";
 import { pills, seasonPicker } from "../utils/ui.js";
 import { safeMessage } from "../utils/errors.js";
 import { hubClubs } from "../hub.js";
-import { loadRecap, seasonLabel, ordinal } from "../recap.js";
+import { loadRecap, seasonLabel, recapLabel, ordinal } from "../recap.js";
 import { seasonFor } from "../myClub.js";
 import { CLUBS } from "../clubs.js";
 import { openShareSheet } from "./ShareSheet.js";
@@ -14,12 +14,12 @@ import { openShareSheet } from "./ShareSheet.js";
 const stat = (value, label) => h("div", { className: "rc-stat" }, [text("strong", {}, String(value)), text("span", {}, label)]);
 const note = (message, cls = "muted-copy") => text("p", { className: cls + " hub-note" }, message);
 
-export function recapCard(club, season, r, inProgress) {
-  const { record } = r;
+export function recapCard(club, season, r) {
+  const { record, inProgress } = r;
   const rows = [
     h("div", { className: "rc-head" }, [
       club.logo ? h("img", { className: "rc-crest", src: club.logo, alt: "", width: "64", height: "64" }) : null,
-      h("div", {}, [text("strong", { className: "rc-name" }, club.name), text("span", { className: "rc-season" }, seasonLabel(season) + (inProgress ? " so far" : " season"))]),
+      h("div", {}, [text("strong", { className: "rc-name" }, club.name), text("span", { className: "rc-season" }, recapLabel(season, r) + (inProgress ? " so far" : " season"))]),
     ]),
     h("div", { className: "rc-wdl" }, [stat(record.won, "Won"), stat(record.drawn, "Drawn"), stat(record.lost, "Lost")]),
     h("div", { className: "rc-grid" }, [stat(record.played, "Played"), stat(record.goalsFor, "Goals scored"), stat(record.goalsAgainst, "Goals conceded"), stat(record.cleanSheets, "Clean sheets")]),
@@ -43,19 +43,20 @@ export function RecapScreen({ onBack }) {
       const r = await loadRecap({ teamId: club.id }, season);
       if (mine !== token) return;
       panel.replaceChildren();
+      // Only the results say whether this club plays calendar-year seasons, so the dropdown is relabelled once they're in.
+      if (r.record.played) for (const option of body.querySelectorAll("option")) option.textContent = recapLabel(Number(option.value), r);
       if (!r.record.played) { panel.appendChild(note("No finished matches found for " + club.name + " in " + seasonLabel(season) + ".")); return; }
-      const month = new Date().getMonth(), inProgress = season === seasonFor() && (month >= 7 || month <= 4);
       const themed = CLUBS.find((c) => c.teamId === club.id) || { primary: "#d50000", secondary: "#ff8a00" };
       const view = { name: club.name, logo: club.logo, primary: themed.primary, secondary: themed.secondary };
-      panel.appendChild(recapCard(view, season, r, inProgress));
-      panel.appendChild(h("button", { type: "button", className: "primary-button", onClick: () => openShareSheet("recap", { name: `${club.name} ${seasonLabel(season)}`, club: view, season, summary: r, inProgress }) }, "Share my recap"));
+      panel.appendChild(recapCard(view, season, r));
+      panel.appendChild(h("button", { type: "button", className: "primary-button", onClick: () => openShareSheet("recap", { name: `${club.name} ${recapLabel(season, r)}`, club: view, season, summary: r, inProgress: r.inProgress }) }, "Share my recap"));
     } catch (error) { if (mine === token) panel.replaceChildren(note(safeMessage(error, "Couldn't load the season."), "async-error-state")); }
   }
 
   function drawPage() {
     body.replaceChildren();
     if (!club) {
-      body.appendChild(h("section", { className: "card diary-empty" }, [text("strong", {}, "Star a club"), text("p", {}, "Star a club to see its season recap."), h("button", { type: "button", className: "primary-button", onClick: () => navigate("/appearance") }, "Pick my club")]));
+      body.appendChild(h("section", { className: "card diary-empty" }, [text("strong", {}, "Star a club"), text("p", {}, "Star a club to see its season recap."), h("button", { type: "button", className: "primary-button", onClick: () => navigate("/search") }, "Find a club")]));
       return;
     }
     if (clubs.length > 1) body.appendChild(pills(clubs.map((c) => ({ id: String(c.id), label: c.name })), (id) => { club = clubs.find((c) => String(c.id) === id); drawRecap(); }, String(club.id)).node);

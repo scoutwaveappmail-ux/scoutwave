@@ -136,7 +136,11 @@ const actions = {
     return !isFav;
   },
   setMatchTab: (matchTab) => store.setState({ matchTab }, { silent: true }),
-  selectDay: (offset) => store.setState({ selectedDayOffset: offset }),
+  selectDay: (offset) => {
+    // On a dated link (/livescores/2026-12-20), drop the date, or coming Back would return to it over the day just picked.
+    if (/^\/livescores/.test(window.location.pathname)) window.history.replaceState(window.history.state, "", "/");
+    store.setState({ selectedDayOffset: offset });
+  },
   toggleNotificationPref: (key) =>
     store.setState((state) => ({ notificationPrefs: { ...state.notificationPrefs, [key]: !state.notificationPrefs[key] } })),
   // Not silent: theme.js's store subscriber needs to run so the new theme is
@@ -275,6 +279,7 @@ function App(state) {
   } else {
     content = lazyScreen("ProfileScreen", () => import("./components/ProfileScreen.js"), {
       isVip: state.isVip,
+      isProPlus: state.isProPlus,
       coins: state.coins,
       favoritesCount: Object.values(state.favorites).reduce((sum, list) => sum + list.length, 0),
       onOpenFavorites: actions.openFavorites,

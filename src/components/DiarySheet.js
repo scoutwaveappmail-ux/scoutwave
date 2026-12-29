@@ -12,7 +12,9 @@ export function openDiarySheet(fx, { onChange } = {}) {
   if (!id) return null;
   const existing = entryFor(id);
   const draft = { kind: existing?.kind || "watched", rating: existing?.rating || 0, note: existing?.note || "" };
-  const snap = existing?.match || snapshotOf(fx);
+  // The match page passes the match as it is now, so a score saved mid-match gets corrected on the next save. The diary
+  // screen only has the stored copy (no status), and keeps it.
+  const snap = fx.fixture.status?.short ? snapshotOf(fx) : existing?.match || snapshotOf(fx);
   const sheet = createSheet({ title: existing ? "Edit diary entry" : "Add to diary", label: "Match diary" });
 
   const kindButtons = KINDS.map((kind) => h("button", { type: "button", className: "diary-kind" + (draft.kind === kind ? " active" : ""), "aria-pressed": draft.kind === kind, onClick: () => { draft.kind = kind; paintKind(); } }, LABEL[kind]));

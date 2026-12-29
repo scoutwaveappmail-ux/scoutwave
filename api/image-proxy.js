@@ -40,7 +40,7 @@ export default async function handler(req, res) {
   try {
     const upstream = await fetch(parsed.href, { headers: { Accept: "image/*" } });
     if (!upstream.ok) {
-      return res.status(upstream.status).json({ error: "Image request failed (HTTP " + upstream.status + ").", code: "IMAGE_HTTP_ERROR" });
+      return res.status(upstream.status).json({ error: "Image request failed.", code: "IMAGE_HTTP_ERROR" });
     }
 
     const contentType = upstream.headers.get("content-type") || "";

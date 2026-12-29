@@ -38,11 +38,17 @@ async function call(path, { method = "GET", body } = {}) {
   }
 }
 
+// When the account's Premium ends, remembered so a renewal (still Premium, same coins) can be recognised.
+const UNTIL = "scoutwave.vipUntil";
+const vipUntil = () => { try { return window.localStorage.getItem(UNTIL) || ""; } catch { return ""; } };
+
 // Mirror the server's answer into the store (only if something actually changed).
 export function applyEntitlements(e) {
   if (!e || typeof e !== "object") return;
+  try { window.localStorage.setItem(UNTIL, String(e.vipUntil || "")); } catch { /* blocked */ }
   const next = {
     isVip: e.isVip === true,
+    isProPlus: e.isVip === true && (typeof e.proPlus === "boolean" ? e.proPlus : store.getState().isProPlus === true),
     coins: Number.isFinite(e.coins) ? Math.max(0, Math.floor(e.coins)) : store.getState().coins,
     unlockedThemes: (Array.isArray(e.unlockedThemes) ? e.unlockedThemes : []).filter((id) => COIN_THEME_IDS.includes(id)),
     unlockedMatchIds: (Array.isArray(e.unlockedTips) ? e.unlockedTips : []).map(Number).filter(Number.isFinite),
@@ -50,7 +56,7 @@ export function applyEntitlements(e) {
   const now = store.getState();
   const changedAccess = now.isVip !== next.isVip || now.unlockedMatchIds.join() !== next.unlockedMatchIds.join();
   if (changedAccess) window.dispatchEvent(new Event("scoutwave:entitlements-changed")); // before the screen rebuilds, so it asks again
-  const same = now.isVip === next.isVip && now.coins === next.coins
+  const same = now.isVip === next.isVip && now.isProPlus === next.isProPlus && now.coins === next.coins
     && JSON.stringify(now.unlockedThemes) === JSON.stringify(next.unlockedThemes)
     && JSON.stringify(now.unlockedMatchIds) === JSON.stringify(next.unlockedMatchIds);
   if (!same) store.setState(next);
@@ -67,7 +73,7 @@ export function clearIfSignedOut() {
   const state = store.getState();
   if (state.authUser || !(marked() || (state.isVip && isFeatureOn("serverEntitlements")))) return;
   mark(false);
-  store.setState({ isVip: false, coins: 8, unlockedThemes: [], unlockedMatchIds: [], fxTheme: null });
+  store.setState({ isVip: false, isProPlus: false, coins: 8, unlockedThemes: [], unlockedMatchIds: [], fxTheme: null });
 }
 
 export async function syncEntitlements() {
@@ -107,14 +113,14 @@ async function finishCheckoutReturn() {
   params.delete("checkout"); params.delete("trxref"); params.delete("reference");
   const query = params.toString();
   window.history.replaceState(window.history.state, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
-  const before = store.getState();
+  const before = store.getState(), untilBefore = vipUntil();
   const showToast = (await import("./toast.js")).showToast;
   showToast("Thanks! Confirming your payment…", "default", 4000);
   for (let attempt = 0; attempt < 8; attempt++) {
     await new Promise((resolve) => window.setTimeout(resolve, attempt === 0 ? 1500 : 3000));
     await syncEntitlements();
     const now = store.getState();
-    if (now.isVip !== before.isVip || now.coins !== before.coins) { showToast("Payment received. Your account is updated.", "success", 4500); return; }
+    if (now.isVip !== before.isVip || now.coins !== before.coins || vipUntil() !== untilBefore) { showToast("Payment received. Your account is updated.", "success", 4500); return; }
   }
   showToast("Payment received. It can take a minute to show up here; pull to refresh.", "default", 6000);
 }

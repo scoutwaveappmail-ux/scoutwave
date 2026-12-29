@@ -11,7 +11,7 @@ const TECHNICAL = new RegExp([
   "chunk", "dynamically imported", "importing a module", "missing screen", "\\bmodule\\b", "stack", "\\bat \\w+ \\(",
   // services, settings and secrets
   "api[ _-]?key", "apikey", "secret", "token", "supabase", "vercel", "postgres", "paystack", "formspree", "openai", "deepseek", "api-?football", "api-?sports",
-  "thenewsapi", "news_access", "scoutwave_", "\\benv", "\\.env", "readme", "docs/", "migration", "service[ _-]?role", "\\brls\\b", "webhook",
+  "goal[ -]?api", "kickoff ?api", "highlightly", "adsterra", "thenewsapi", "news_access", "scoutwave_", "\\benv", "\\.env", "readme", "docs/", "migration", "service[ _-]?role", "\\brls\\b", "webhook",
   "\\bcron\\b", "proxy", "endpoint", "serverless", "function logs", "deploy", "configur", "not set", "set up yet", "credentials? (is|are) ",
   "\\brelation\\b", "does not exist", "\\bcolumn\\b", "constraint", "violates", "duplicate key", "permission denied", "row[- ]level", "\\bschema\\b", "\\bquery\\b",
   "\\bcors\\b", "\\bsql\\b", "\\bjwt\\b", "\\bhttp\\b", "\\bapi\\b", "\\bserver\\b", "\\bbackend\\b",

@@ -29,7 +29,7 @@ export const ABOUT_SECTIONS = [
   ] },
   { h: "How our predictions work", p: [
     "Scoutwave predictions come from our own statistical model, not from a third-party tipster. The model starts with league tables, using the goals each team scores and concedes at home and away to estimate the strength of its attack and defence. When a team has played only a few games, those estimates are blended toward the league average so a small sample cannot mislead.",
-    "Recent form can move the expected goals a little, but only by a small, capped amount. A Poisson scoreline model then turns expected goals into probabilities for a home win, draw or away win, for over or under 2.5 goals, for both teams to score, and for the most likely score.",
+    "Recent form can move the expected goals a little, but only by a small, capped amount. A scoreline model then turns expected goals into probabilities for a home win, draw or away win, for over or under 2.5 goals, for both teams to score, and for the most likely score.",
     "A probability is not a promise. A 60 percent chance means the other outcomes still happen four times in ten. We label our confidence honestly, and we mark a prediction as low confidence when there is little data or the match is close to a coin flip.",
   ] },
   { h: "Honest accuracy", p: [
@@ -78,10 +78,10 @@ export const PRIVACY_SECTIONS = [
   { h: "5. Who we share it with", p: [
     "We use a small number of service providers who process data on our behalf, only to provide their service to us:",
   ], ul: [
-    "Supabase, for our database and sign-in.",
-    "Vercel, for hosting and delivering the app.",
+    "A database and sign-in provider.",
+    "A hosting provider, to run and deliver the app.",
     "Paystack, for checkout and payment. Paystack collects your payment and billing details directly under its own privacy policy.",
-    "Formspree, which emails us the support and feedback messages you submit.",
+    "A form delivery provider, which emails us the support and feedback messages you submit.",
     "Adsterra, whose network supplies the display ads shown in the app (Premium members do not see them). Your browser contacts the ad network directly to load each ad, which reveals your IP address and browser details to it, and it may use cookies or similar technology to choose and measure ads. Ads are loaded in a separate frame that has no access to your Scoutwave account or saved settings. We do not give the network your name, email or account details.",
     "Google Fonts, which supplies the typeface. Your browser contacts Google to download it, which reveals your IP address to Google. The font is skipped on slow connections and in data saver mode.",
     "Football and news data providers. We request match and news data from our servers, so these providers do not receive your personal details.",

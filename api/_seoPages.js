@@ -11,9 +11,12 @@ import { siteOrigin, esc, footballData, slugOf, currentSeasonYear, TOP_LEAGUES }
 import { env, sb, supabaseConfigured } from "./_admin.js";
 import { q } from "./_query.js";
 import { ALL_NAMES } from "./_models.js";
-import { cleanArticle } from "../server/news.js";
-import { parseArticleId, isProviderId } from "../src/newsArticle.js";
-import { SOCIAL_LINKS } from "../src/config.js";
+import { firstRows } from "../server/predictions.js";
+import { cleanArticle, latestArticles } from "../server/news.js";
+import { parseArticleId, isProviderId, articlePath } from "../src/newsArticle.js";
+import { ABOUT_SECTIONS, PRIVACY_SECTIONS, TERMS_SECTIONS, LEGAL_UPDATED } from "../src/legalContent.js";
+import { faqItems } from "../src/data/faq.js";
+import { SOCIAL_LINKS, SUPPORT_EMAIL } from "../src/config.js";
 
 const link = (href, text) => `<a href="${esc(href)}">${esc(text)}</a>`;
 const list = (items) => (items.length ? `<ul>${items.map((i) => `<li>${i}</li>`).join("")}</ul>` : "");
@@ -79,12 +82,9 @@ async function storedPredictions(ids) {
   const list = [...new Set(ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 400);
   if (!list.length || !supabaseConfigured()) return out;
   try {
-    const rows = (await sb(`/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&fixture_id=in.(${q.ints(list)})&select=fixture_id,made_at,prediction`)) || [];
-    const made = new Map();
-    for (const r of rows) {
-      const id = Number(r.fixture_id), at = +new Date(r.made_at);
-      if (made.has(id) && made.get(id) <= at) continue;
-      made.set(id, at);
+    const rows = (await sb(`/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&fixture_id=in.(${q.ints(list)})&select=fixture_id,model,made_at,prediction`)) || [];
+    for (const r of firstRows(rows)) { // the same row the app shows
+      const id = Number(r.fixture_id);
       const p = r.prediction || {};
       out.set(id, { confidence: p.confidence || null, pick: p.pick || null, pickProb: p.pickProb ?? null, safe: p.safe || null, probs: p.probs || null, likelyScore: p.likelyScore || null, over25: p.over25 ?? null });
     }
@@ -237,7 +237,7 @@ async function buildMatch(id, path, origin) {
   if (!fx) return { notFound: true };
   const meta = { ...metaForFixture(fx, path), image: fx.teams?.home?.logo || "" };
   const home = fx.teams?.home, away = fx.teams?.away;
-  const goals = (fx.events || []).filter((e) => String(e.type).toLowerCase() === "goal" && !/missed/i.test(e.detail || ""));
+  const goals = (fx.events || []).filter((e) => String(e.type).toLowerCase() === "goal" && !/missed/i.test(e.detail || "") && !/shootout/i.test(e.comments || ""));
   const live = !FINISHED.has(fx.fixture?.status?.short) && fx.fixture?.status?.short !== "NS" && fx.fixture?.status?.short !== "TBD";
   const upcoming = NOT_STARTED.has(fx.fixture?.status?.short);
   const matchDay = fx.fixture?.date ? new Date(fx.fixture.date).toISOString().slice(0, 10) : "";
@@ -370,6 +370,25 @@ async function buildArticle(id, path, origin) {
 }
 
 // ---------------------------------------------------------------------------
+// The fixed pages, with the same words the app shows.
+const sections = (items) => items.map((s) => `<h2>${esc(s.h)}</h2>${(s.p || []).map((t) => `<p>${esc(t)}</p>`).join("")}${list((s.ul || []).map((t) => esc(t)))}`).join("");
+const STATIC_PAGES = {
+  "/about": () => ({ body: sections(ABOUT_SECTIONS) }),
+  "/privacy-policy": () => ({ body: `<p>Last updated: ${esc(LEGAL_UPDATED)}</p>${sections(PRIVACY_SECTIONS)}` }),
+  "/terms-of-use": () => ({ body: `<p>Last updated: ${esc(LEGAL_UPDATED)}</p>${sections(TERMS_SECTIONS)}` }),
+  "/contact-us": () => ({ body: `<p>Questions, bugs or ideas? Email <a href="mailto:${esc(SUPPORT_EMAIL)}">${esc(SUPPORT_EMAIL)}</a>.</p>${list([link("/help-centre", "Help Centre")])}` }),
+  "/help-centre": () => ({
+    body: faqItems.map((f) => `<h2>${esc(f.q)}</h2><p>${esc(f.a)}</p>`).join("") + list([link("/contact-us", "Contact us")]),
+    jsonLd: [{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faqItems.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }],
+  }),
+  "/leagues": () => ({ body: `<p>${esc(metaForPath("/leagues").description)}</p>${list(TOP_LEAGUES.map(([id, name]) => `${link(`/league/${slugOf(id, name)}`, name)}: ${link(`/predictions/${slugOf(id, name)}`, "predictions")}`))}`, cache: 3600 }),
+  "/news": async () => {
+    const stories = await latestArticles();
+    return stories.length ? { body: `<p>${esc(metaForPath("/news").description)}</p>${list(stories.map((a) => link(articlePath(a), a.title)))}`, cache: 1800 } : null;
+  },
+};
+
+// ---------------------------------------------------------------------------
 // The main sections, named the way they should read in a result: a hint for the links Google may show under the site.
 const NAV = [["Livescores", "/livescores"], ["Predictions", "/predictions"], ["Leagues", "/leagues"], ["News", "/news"], ["About", "/about"], ["Privacy policy", "/privacy-policy"]];
 const navLd = (origin) => ({ "@context": "https://schema.org", "@graph": NAV.map(([name, path]) => ({ "@type": "SiteNavigationElement", name, url: origin + path })) });
@@ -429,6 +448,10 @@ export async function renderPage(rawPath, origin) {
   let cache = 300, built = null;
   try {
     if (path === "/") built = await buildHome(origin);
+    else if (Object.hasOwn(STATIC_PAGES, path)) {
+      const page = await STATIC_PAGES[path]();
+      if (page) built = { cache: 86400, ...page, heading };
+    }
     else if ((kind === "livescores" || kind === "predictions") && (!slug || isDaySlug(slug))) built = await buildDay(kind, slug || todayUtc(), path, origin, slug);
     else if (kind === "predictions" && /^\d+/.test(slug || "")) built = await buildLeaguePredictions(parseInt(slug, 10), path, origin, slug);
     else if (kind === "match" && /^\d+$/.test(slug || "")) built = await buildMatch(slug, path, origin);

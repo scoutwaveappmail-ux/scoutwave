@@ -3,7 +3,7 @@
 import { h, text } from "../utils/h.js";
 import { getFixtureStatistics, getFixtureEvents, getTeamFixtures } from "../api/footballApi.js";
 import { isFinished, resultFor } from "../utils/fixtures.js";
-import { assignGoals, formLetters, isMissedPenalty, isRedCard } from "../utils/matchEvents.js";
+import { goalSides, formLetters, isScoredGoal, isRedCard } from "../utils/matchEvents.js";
 
 const card = (title, ...children) => h("div", { className: "card mo-card" }, [title ? text("h3", { className: "mo-title" }, title) : null, ...children]);
 const number = (v) => parseFloat(String(v ?? "").replace("%", ""));
@@ -47,31 +47,38 @@ function statsCard(rows) {
 // Goals and cards placed on a 0' to 90' line: home above, away below.
 function timelineCard(events, fx) {
   if (!Array.isArray(events)) return null;
+  const sides = goalSides(events, fx);
   const marks = events.map((e) => {
     const type = String(e.type || "").toLowerCase();
-    const goal = type === "goal" && !isMissedPenalty(e);
+    const goal = isScoredGoal(e);
     if ((!goal && type !== "card") || e.time?.elapsed == null) return null;
-    const away = goal ? assignGoals([e], fx).away.length > 0 : e.team?.id === fx.teams?.away?.id;
+    const away = goal ? sides.get(e) === "away" : e.team?.id === fx.teams?.away?.id;
     const end = events.some((x) => (x.time?.elapsed ?? 0) > 90) ? 120 : 90; // matches the labels under the line
     return h("i", { className: "mo-mark " + (goal ? "goal" : isRedCard(e) ? "red" : "yellow") + (away ? " away" : ""), style: { left: (e.time.elapsed / end) * 100 + "%" }, role: "img", "aria-label": `${e.time.elapsed}' ${goal ? "goal" : "card"}, ${e.team?.name || ""}` });
   }).filter(Boolean);
   if (!marks.length) return null;
   const late = events.some((e) => (e.time?.elapsed ?? 0) > 90);
-  return card(null, h("div", { className: "mo-line" }, marks), h("div", { className: "mo-axis mono" }, [text("span", {}, "0'"), text("span", {}, late ? "" : "45'"), text("span", {}, late ? "120'" : "90'")]));
+  // Each team is named on its own side of the line: home above, away below.
+  const side = (team, fallback) => h("div", { className: "mo-side" }, [
+    team?.logo ? h("img", { src: team.logo, alt: "", width: "16", height: "16" }) : null,
+    text("span", {}, team?.name || fallback),
+  ]);
+  return card(null, side(fx.teams?.home, "Home"), h("div", { className: "mo-line" }, marks), side(fx.teams?.away, "Away"), h("div", { className: "mo-axis mono" }, [text("span", {}, "0'"), text("span", {}, late ? "" : "45'"), text("span", {}, late ? "120'" : "90'")]));
 }
 
 // Newest first, like a live feed. Each goal shows the score it made; away events sit on the right.
 function eventsCard(events, fx) {
   if (!Array.isArray(events)) return null;
   const score = { home: 0, away: 0 };
+  const sides = goalSides(events, fx);
   const when = (e) => (e.time?.elapsed ?? 0) + (e.time?.extra ?? 0) / 100;
   const items = [...events].sort((a, b) => when(a) - when(b)).map((e) => {
     const type = String(e.type || "").toLowerCase();
-    const goal = type === "goal" && !isMissedPenalty(e);
+    const goal = isScoredGoal(e);
     if (!goal && type !== "card") return null;
     let away = e.team?.id === fx.teams?.away?.id;
     if (goal) {
-      away = assignGoals([e], fx).away.length > 0;
+      away = sides.get(e) === "away";
       score[away ? "away" : "home"]++;
     }
     return { goal, node: h("li", { className: "mo-event" + (away ? " away" : "") + (goal ? " goal" : "") }, [
@@ -126,7 +133,6 @@ export function matchOverview(fx) {
   const saved = (key) => (isFinished(status) && fx[key]?.length ? Promise.resolve(fx[key]) : null);
   const teamRows = (team) => (team.id ? getTeamFixtures(team.id, { last: 8 }).catch(() => []) : Promise.resolve([]));
   return h("div", { className: "mo" }, [
-    h("div", { className: "mo-legend" }, [text("span", {}, home.name || "Home"), text("span", {}, away.name || "Away")]),
     started ? slot(saved("events") || getFixtureEvents(fx.fixture.id), (rows) => timelineCard(rows, fx)) : null,
     started ? slot(saved("statistics") || getFixtureStatistics(fx.fixture.id), statsCard) : null,
     started ? slot(saved("events") || getFixtureEvents(fx.fixture.id), (rows) => eventsCard(rows, fx)) : null,

@@ -27,7 +27,7 @@ export function summarizeEvents(events, starterIds = null) {
 
     if (type === "goal" && id) {
       if (detail.includes("own goal")) get(id).own++;
-      else if (!detail.includes("missed")) get(id).goals++;
+      else if (!detail.includes("missed") && !/shootout/i.test(event.comments || "")) get(id).goals++;
     } else if (type === "card" && id) {
       if (detail.includes("red") || detail.includes("second yellow")) get(id).red = true;
       else get(id).yellow++;

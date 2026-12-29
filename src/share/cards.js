@@ -352,7 +352,7 @@ export async function drawRecapCard(data) {
   const cx = CARD_W / 2, { club = {}, summary: r = {}, season, inProgress } = data || {};
   const record = r.record || {};
   const accent = /^#[0-9a-f]{6}$/i.test(club.primary || "") ? club.primary : RED;
-  const label = `${season}/${String(Number(season) + 1).slice(2)}`;
+  const label = r.calendar ? String(season) : `${season}/${String(Number(season) + 1).slice(2)}`;
 
   const logo = await loadImage(club.logo).catch(() => null);
   drawImageContain(ctx, logo, cx - 110, panel.y + 56, 220, 220);

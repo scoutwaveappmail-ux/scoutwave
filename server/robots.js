@@ -1,7 +1,7 @@
 import { siteOrigin } from "../api/_site.js";
 import { env } from "../api/_admin.js";
 
-const PRIVATE = ["/api/", "/mingt-t", "/auth", "/profile", "/edit-profile", "/change-password", "/coins", "/premium", "/themes", "/notifications", "/favorites", "/appearance", "/language", "/feedback", "/report-issue", "/avatar"];
+const PRIVATE = ["/api/", "/mingt-t", "/auth", "/profile", "/edit-profile", "/change-password", "/coins", "/premium", "/themes", "/notifications", "/favorites", "/appearance", "/language", "/feedback", "/report-issue", "/avatar", "/diary"];
 
 // AI crawlers. robots.txt is a request that well-behaved crawlers honour, not enforcement. Names are the ones the
 // vendors publish today; check their documentation from time to time, they change.
