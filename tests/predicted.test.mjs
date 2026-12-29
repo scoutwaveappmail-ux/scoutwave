@@ -68,7 +68,7 @@ await test("demo mode (gate off): everyone sees everything, and the answer can b
 });
 await test("only upcoming, unfinished matches inside the window, never more than a week", async () => {
   await get({ days: "99" }, "tok-vip");
-  assert.match(predictionsQuery, /status=eq\.pending/); assert.match(predictionsQuery, /kickoff=gte\./); assert.match(predictionsQuery, /limit=600/);
+  assert.match(predictionsQuery, /status=eq\.pending/); assert.match(predictionsQuery, /kickoff=gte\./); assert.match(predictionsQuery, /limit=1000&offset=0/);
   const lt = Date.parse(predictionsQuery.match(/kickoff=lt\.([^&]+)/)[1]); assert.ok(lt - Date.now() <= 7 * 86400000 + 5000 && lt - Date.now() > 6 * 86400000, "99 days is cut to 7");
   await get({ days: "nonsense" }, "tok-vip");
   const lt2 = Date.parse(predictionsQuery.match(/kickoff=lt\.([^&]+)/)[1]); assert.ok(Math.abs(lt2 - Date.now() - 3 * 86400000) < 5000, "a default of 3 days");

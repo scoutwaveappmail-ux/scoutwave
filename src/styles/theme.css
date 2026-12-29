@@ -1650,6 +1650,7 @@ html[data-fx] .sk{background:linear-gradient(90deg,rgba(255,255,255,.12),var(--f
 .pred-why{display:grid;gap:6px;font-size:14px;line-height:1.45}
 .pred-why ul{margin:0;padding-left:18px;color:var(--text-muted)}
 .pred-disclaimer{margin:0;font-size:12px;line-height:1.4;color:var(--text-muted)}
+.pred-note{margin:0;font-size:14px;line-height:1.45}
 .pred-row .pred-bar{height:48px;margin-top:10px}
 .pred-accuracy{margin:0 16px 12px;padding:14px 16px;display:grid;gap:10px}
 .pred-accuracy .pred-stats{grid-template-columns:repeat(3,1fr)}
@@ -2706,16 +2707,28 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 
 /* Premium plans */
 .premium-screen .plan-period{margin-bottom:12px}
-.premium-screen .plan-list{display:grid;gap:12px}
-.premium-screen .plan-tier{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0;padding:18px 16px;text-align:left;border:1.5px solid transparent;border-radius:20px;background:var(--surface);color:var(--text);transition:transform .15s var(--ease),border-color .15s}
-.premium-screen .plan-tier:is(:hover,:focus-visible){border-color:var(--accent)}
-.premium-screen .plan-tier:active{transform:scale(.98)}
-.premium-screen .plan-info{display:grid;gap:4px;min-width:0}
-.premium-screen .plan-tier .plan-name{font-size:14px;font-weight:600;color:var(--text-muted)}
-.premium-screen .plan-tier .plan-price{display:flex;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:6px;text-align:left}
-.premium-screen .plan-tier .plan-price strong{font-size:26px;letter-spacing:-.02em}
-.premium-screen .plan-tier .plan-save{color:var(--accent-text);font-size:12px;font-weight:700}
-.plan-choose{flex:0 0 auto;padding:10px 18px;border-radius:999px;background:var(--accent);color:var(--on-accent,#fff);font-size:14px;font-weight:700}
+.premium-screen .plan-list{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:min(82%,340px);gap:12px;margin:0;padding:12px 24px 24px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+.premium-screen .plan-list::-webkit-scrollbar{display:none}
+.premium-screen .plan-tier{scroll-snap-align:center;display:flex;flex-direction:column;gap:8px;min-width:0;padding:22px 20px 20px;border:2px solid var(--accent);border-radius:24px;background:var(--surface);color:var(--text);box-shadow:0 8px 22px rgba(0,0,0,.12)}
+.premium-screen .plan-tier.tier-pro{background:linear-gradient(145deg,var(--accent),var(--accent-strong));color:var(--on-accent,#fff);box-shadow:0 12px 28px var(--accent-glow)}
+.premium-screen .plan-tier.tier-plus{border-color:#ffc53d;background:#1b1a20;color:#fff;box-shadow:0 12px 28px rgba(0,0,0,.3)}
+.premium-screen .plan-tier .plan-name{font-size:19px;font-weight:700;letter-spacing:-.01em}
+.premium-screen .tier-plus .plan-name{color:#ffc53d}
+.premium-screen .plan-tier .plan-price{display:flex;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:8px;text-align:left}
+.premium-screen .plan-tier .plan-price strong{font-size:38px;line-height:1.1;letter-spacing:-.03em}
+.premium-screen .plan-tier small{color:inherit;font-size:14px}
+.premium-screen .plan-tier .plan-save{font-weight:700}
+.premium-screen .plan-features{flex:1;display:grid;align-content:start;gap:10px;margin:10px 0;padding:14px 0 0;list-style:none;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent)}
+.premium-screen .plan-features li{display:flex;gap:10px;font-size:15px}
+.premium-screen .plan-features li::before{content:"\2713";font-weight:700}
+.premium-screen .plan-choose:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.premium-screen .plan-choose{margin-top:8px;padding:13px;border-radius:14px;background:var(--accent);color:var(--on-accent,#fff);font-size:16px;font-weight:700;text-align:center}
+.premium-screen .tier-pro .plan-choose{background:#fff;color:#8f0000}
+.premium-screen .tier-plus .plan-choose{background:#ffc53d;color:#1b1a20}
+.plan-dots{display:flex;justify-content:center;margin:-10px 0 14px}
+.plan-dots button{width:32px;height:32px;display:grid;place-items:center}
+.plan-dots button::before{content:"";width:8px;height:8px;border-radius:999px;background:var(--fill-strong)}
+.plan-dots button.active::before{width:22px;background:var(--accent)}
 .plan-heading{margin:24px 16px 10px;font-size:18px}
 
 /* Calendar */

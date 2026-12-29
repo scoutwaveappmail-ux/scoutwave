@@ -1,6 +1,5 @@
 // Admin API for the dashboard at /mingt-t. One endpoint, POST only, JSON in and
 // out: { action, ...params }. Everything except "login" needs a valid token.
-import { listSources, addSource, removeSource, collectSource } from "./_sources.js";
 import { readQuotas, noteQuota, footballLeft } from "./_quota.js";
 import crypto from "node:crypto";
 import { allowedAdminEmails, adminEmails,
@@ -87,7 +86,7 @@ async function overview() {
       { id: "news", label: "News API", ok: flag("NEWS_ACCESS"), detail: flag("NEWS_ACCESS") ? "NEWS_ACCESS is set" : "NEWS_ACCESS is not set" },
       { id: "storage", label: "Database (Supabase)", ok: supabaseOk, detail: !supabaseConfigured() ? "SUPABASE_SERVICE_ROLE_KEY is not set" : supabaseOk ? "Reachable" : "Could not read app_config (did you run supabase/migrations/001_admin.sql?)" },
       { id: "accounts", label: "Account Premium & coins table", ok: accountsTable === true, detail: accountsTable === true ? "Ready" : "Run supabase/migrations/002_entitlements.sql (needed for Premium and coins on accounts)" },
-      { id: "predtrack", label: "Server-side prediction tracking", ok: predictionsTable === true && flag("CRON_SECRET"), detail: predictionsTable !== true ? "Run supabase/migrations/004_predictions.sql" : !flag("CRON_SECRET") ? "CRON_SECRET is not set (the scheduled jobs can't run)" : `Ready · AI notes ${flag("DEEPSEEK_API_KEY") && Number(env("PREDICT_EXPLAIN_MAX")) > 0 ? "on" : "off"} · bookmaker odds ${env("PREDICT_ODDS") === "1" ? "on" : "off"}` },
+      { id: "predtrack", label: "Server-side prediction tracking", ok: predictionsTable === true && flag("CRON_SECRET"), detail: predictionsTable !== true ? "Run supabase/migrations/004_predictions.sql" : !flag("CRON_SECRET") ? "CRON_SECRET is not set (the scheduled jobs can't run)" : `Ready · AI notes ${flag("DEEPSEEK_API_KEY") ? "on" : "off"} · bookmaker odds ${env("PREDICT_ODDS") === "1" ? "on" : "off"}` },
       { id: "adminsec", label: "Admin sign-in protection", ok: adminSecReady === true, detail: adminSecReady !== true ? "Run supabase/migrations/006_admin_security.sql (session controls are reduced until then)" : `Listed admin emails only, ${Math.round(idleMs() / 60000)}-minute idle sessions` },
       { id: "seo", label: "Search engine setup", ok: seoOk, detail: seoOk ? `SITE_URL set${env("GOOGLE_SITE_VERIFICATION") ? "" : " · add GOOGLE_SITE_VERIFICATION to claim the site in Search Console"} · full check on the SEO page` : "Set SITE_URL to your https address so canonical links and sitemaps never use a preview address" },
       { id: "site", label: "Public site URL", ok: flag("SITE_URL"), detail: flag("SITE_URL") ? env("SITE_URL") : "SITE_URL not set (the request host is used for canonical links)" },
@@ -356,10 +355,6 @@ const ACTIONS = {
   errors_overview: async () => errorsOverview(),
   predictions_overview: async () => adminReport(),
   predictions_list: async (body) => listPredictions(body),
-  sources_list: async () => listSources(),
-  sources_add: async (body, ctx) => { const out = await addSource(body.url); await audit(ctx.actor, "sources.add", out, ctx.ip); return out; },
-  sources_remove: async (body, ctx) => { const out = await removeSource(body.id); await audit(ctx.actor, "sources.remove", { id: body.id }, ctx.ip); return out; },
-  sources_collect: async (body, ctx) => { const out = await collectSource(body.id); await audit(ctx.actor, "sources.collect", { id: body.id, ...out }, ctx.ip); return out; },
   predictions_run: async (body, ctx) => {
     if (!["predict", "grade"].includes(body.task)) throw new HttpError(400, "Unknown job.");
     const result = body.task === "predict" ? await runPredict() : await runGrade();

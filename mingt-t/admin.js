@@ -1291,7 +1291,6 @@ async function viewPredictions(main) {
       group("Comparisons", "Against other model versions and the bookmakers.", ...(r.modelCompare || []).map((m) => modelCard(r.model, m)), versus("the bookmaker market", r.versus?.market)),
       latestGraded,
     ]],
-    ["sources", "Sources", [sourcesCard()]],
   ];
   const panels = SECTIONS.map(([, , items]) => el("div", { class: "stack" }, items));
   const show = (id) => {
@@ -1309,44 +1308,6 @@ async function viewPredictions(main) {
 }
 
 // The matches the server has predicted: what we said, and (once played) how it turned out.
-function sourcesCard() {
-  const list = el("div", { class: "source-list" });
-  const input = el("input", { type: "url", placeholder: "https://example.com/team-news", "aria-label": "Page address" });
-  const addBtn = el("button", { class: "btn primary", type: "button", text: "Add source" });
-  // Runs one action with the button spinning, then redraws the list.
-  const run = async (button, action, params) => {
-    button.disabled = true; button.classList.add("loading");
-    try { const out = await api(action, params); if (out.error) toast(out.error, true); if (action === "sources_add") input.value = ""; await load(); }
-    catch (err) { toast(err.message, true); }
-    button.disabled = false; button.classList.remove("loading");
-  };
-  addBtn.addEventListener("click", () => run(addBtn, "sources_add", { url: input.value }));
-  async function load() {
-    try {
-      const { sources } = await api("sources_list");
-      list.replaceChildren(...(sources.length ? sources.map((s) => {
-        const read = el("button", { class: "btn small", type: "button", text: "Collect now" });
-        const remove = el("button", { class: "btn small", type: "button", text: "Remove" });
-        read.addEventListener("click", () => run(read, "sources_collect", { id: s.id }));
-        remove.addEventListener("click", () => run(remove, "sources_remove", { id: s.id }));
-        return el("div", { class: "source" }, [
-          el("strong", { text: s.url }),
-          el("small", { class: "block muted", text: s.collected_at ? `Read ${when(s.collected_at)}` : "Not read yet" }),
-          s.error ? el("div", { class: "error", text: s.error }) : null,
-          s.facts?.length ? el("ul", {}, s.facts.map((f) => el("li", { text: f }))) : null,
-          el("div", { class: "row" }, [read, remove]),
-        ].filter(Boolean));
-      }) : [el("div", { class: "empty", text: "No sources yet. Add a page above." })]));
-    } catch (err) { list.replaceChildren(el("div", { class: "error", role: "alert", text: err.message })); }
-  }
-  load();
-  return el("div", { class: "card" }, [
-    el("h2", { text: "AI sources" }),
-    el("p", { class: "sub", text: "Pages the AI reads for football facts. Only the page you add is read, and what it finds never changes the probabilities." }),
-    el("div", { class: "filters" }, [input, addBtn]), list,
-  ]);
-}
-
 function predictedMatchesCard() {
   const st = { status: "upcoming", q: "", page: 1, day: null };
   const FILTERS = [["upcoming", "Upcoming"], ["pending", "Waiting"], ["graded", "Graded"], ["all", "All"]];

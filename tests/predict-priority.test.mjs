@@ -33,6 +33,10 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.host.endsWith("supabase.co")) {
     const t = u.pathname.split("/").pop(), b = init.body ? JSON.parse(init.body) : null;
     if (t === "bump_usage") return json(null, 204);
+    if (t === "api_cache" && db.cache) {
+      if (method === "POST") { for (const r of b) db.cache.set(r.key, r); return json(null, 201); }
+      const hit = db.cache.get(decodeURIComponent(u.search.match(/key=eq\.([^&]+)/)[1])); return json(hit ? [hit] : []);
+    }
     if (t === "predictions") { if (method === "POST") { for (const r of b) if (!db.predictions.find((x) => x.fixture_id === r.fixture_id && x.model === r.model)) db.predictions.push(r); return json(null, 201); } return json([]); }
     return json({}, 404);
   }
@@ -74,5 +78,16 @@ await test("the day's limit is never reached: the run stops at the floor even wh
   assert.ok(remaining >= 31, "never below the floor: " + remaining);
   assert.equal(s.stoppedForQuota, true, JSON.stringify(s)); assert.equal(s.apiErrors, undefined, "kept free, not a failure");
   assert.ok(s.predicted > 0 && s.predicted < 30);
+});
+await test("saved match answers are still used after the run's request budget is spent", async () => {
+  process.env.PREDICT_SOURCE = "match"; clearMemo();
+  const list = [fx(201, 39, 0), fx(202, 39, 1), fx(203, 39, 2)];
+  reset({ used: 0, limit: 7500, fixtures: list }, null); db.cache = new Map();
+  await runPredict({ now: NOW }); // saves all three answers
+  db.predictions.length = 0; clearMemo(); calls = [];
+  status = { used: 100 - 31 - 2, limit: 100, fixtures: list }; // nothing to spare for new match requests
+  const s = await runPredict({ now: NOW });
+  assert.equal(calls.filter((c) => c.startsWith("predictions")).length, 0, calls.join(" "));
+  assert.equal(s.predicted, 3, JSON.stringify(s));
 });
 console.log("\n" + passed + " tests passed");

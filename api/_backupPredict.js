@@ -32,6 +32,7 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
   const history = Math.max(1, setting("PREDICT_BACKUP_HISTORY_DAYS", 60));
   const minGames = Math.max(1, setting("PREDICT_BACKUP_MIN_GAMES", 3));
 
+  const taken = []; // matches recorded from an earlier provider in this run
   for (const id of providerOrder(await providerSettings()).filter((i) => SECONDARY[i])) {
     const upcoming = [];
     for (const i of [0, 1]) {
@@ -40,9 +41,11 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
       }
     }
     if (!upcoming.length) continue; // try the next provider
-    out.source = id;
+    if (out.source && Date.now() > deadline - 8000) break; // no time for another one this run
+    out.source ||= id;
     out.historyDays = history;
-    out.fixtures = upcoming.length;
+    out.fixtures += upcoming.length;
+    let daysRead = 0;
 
     // Past results. A finished day never changes, so it is saved and bought only once; a few new days per run.
     const results = new Map(); // league id -> matches
@@ -59,13 +62,15 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
           .map((fx) => ({ league: fx.league?.id, at: Date.parse(fx.fixture.date), home: { id: fx.teams.home.id, name: fx.teams.home.name }, away: { id: fx.teams.away.id, name: fx.teams.away.name }, h: fx.score.fulltime.home, a: fx.score.fulltime.away }));
         if (i > 1) await storedPut(key, found, 90 * 1440);
       }
-      out.daysRead++;
+      daysRead++;
       for (const m of found) results.set(m.league, [...(results.get(m.league) || []), m]);
     }
 
+    out.daysRead = out.source === id ? daysRead : Math.min(out.daysRead, daysRead);
+
     // Skip matches already recorded, under this id or (same teams and time) under another provider's.
     const stored = (await sb(`/rest/v1/predictions?kickoff=gte.${q.iso(now)}&kickoff=lt.${q.iso(now + 3 * DAY)}&select=fixture_id,kickoff,home_name,away_name&limit=2000`)) || [];
-    const asList = stored.map((r) => ({ fixture: { id: r.fixture_id, date: r.kickoff }, teams: { home: { name: r.home_name }, away: { name: r.away_name } } }));
+    const asList = stored.map((r) => ({ fixture: { id: r.fixture_id, date: r.kickoff }, teams: { home: { name: r.home_name }, away: { name: r.away_name } } })).concat(taken);
     const rows = [];
     for (const fx of upcoming) {
       const home = fx.teams.home, away = fx.teams.away;
@@ -74,6 +79,7 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
       const table = tableFromResults(results.get(fx.league.id) || []);
       const games = (t) => table.find((r) => r.team.id === t)?.all.played || 0;
       if (games(home.id) < minGames || games(away.id) < minGames) { out.thin++; continue; }
+      taken.push(fx);
       const formOf = (t) => (table.find((r) => r.team.id === t)?.form || "").split("");
       const form = { home: formOf(home.id), away: formOf(away.id) };
       for (const { model, predict, needsMatches } of ALL_MODELS) {
@@ -92,10 +98,10 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
     }
     try {
       if (rows.length) await sb("/rest/v1/predictions?on_conflict=fixture_id,model", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: rows });
-      out.predicted = rows.filter((r) => r.model === MODEL_VERSION).length;
-      out.shadow = rows.length - out.predicted;
+      const primary = rows.filter((r) => r.model === MODEL_VERSION).length;
+      out.predicted += primary;
+      out.shadow += rows.length - primary;
     } catch (e) { out.writeError = String(e?.message || e).slice(0, 160); }
-    break;
   }
   return out;
 }

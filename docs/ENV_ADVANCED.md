@@ -60,11 +60,10 @@ SITE_URL=https://myscoutwave.com
 # Optional: 1 = also fetch bookmaker odds to compare against (costs extra football API requests)
 # PREDICT_ODDS=
 # PREDICT_ODDS_BOOKMAKER=
-# Optional: DeepSeek writes a short plain-language note for the N most confident matches each run. It never changes a probability.
+# Optional: DeepSeek writes a short plain-language note for the 10 most confident matches each run. It never changes a probability.
 # DEEPSEEK_MODEL: empty = deepseek-v4-pro (advanced). Use deepseek-flash for a cheaper, faster option.
 # DEEPSEEK_API_KEY=
 # DEEPSEEK_MODEL=
-# PREDICT_EXPLAIN_MAX=
 # Optional: matches that must be graded before the app shows an accuracy figure (default 200)
 # PREDICT_MIN_PUBLISH=
 # --- Push notifications: see docs/NOTIFICATIONS.md. Generate the keys with:  node scripts/generate-vapid.mjs

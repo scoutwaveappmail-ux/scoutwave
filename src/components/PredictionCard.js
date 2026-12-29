@@ -40,6 +40,7 @@ export function PredictionCard(prediction, fx) {
     ]),
     h("div", { className: "pred-pick" }, [text("span", {}, "Most likely"), text("strong", {}, pickLabel(prediction, fx) + (prediction.pick === "draw" ? "" : " lean") + " (" + prediction.probs[prediction.pick] + "%)")]),
     bar(prediction.probs, fx),
+    prediction.note ? text("p", { className: "pred-note" }, prediction.note) : null,
     safeLine(prediction, fx),
     marksOf(prediction, fx).length ? h("div", { className: "pred-marks", "aria-label": "How the prediction did" }, markChips(marksOf(prediction, fx))) : null,
     h("div", { className: "pred-stats" }, [

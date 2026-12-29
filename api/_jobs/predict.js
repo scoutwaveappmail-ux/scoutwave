@@ -42,16 +42,19 @@ export async function runPredict({ now = Date.now() } = {}) {
   try { main = await predictFromApiFootball({ now }); }
   catch (e) { if (e?.status !== 503) throw e; failure = e; } // no API-Football key
   // Fall back to the other providers unless this run recorded something or nothing was left to record.
-  if (main?.fixtures && (main.predicted || main.shadow || main.already >= main.fixtures)) return explainNothing(main);
-  const backup = await predictFromBackups({ now, deadline, storedGet, storedPut, match: matchBackup });
+  // The other providers always run too: they list matches API-Football misses or could not predict.
+  const recorded = !!(main?.fixtures && (main.predicted || main.shadow || main.already >= main.fixtures));
+  // A backup failure must not turn a run that already saved matches into a failed one.
+  const backup = await predictFromBackups({ now, deadline, storedGet, storedPut, match: matchBackup }).catch((e) => { if (!recorded) throw e; return { source: null }; });
   if (!backup.source) { if (failure) throw failure; return explainNothing(main); }
+  if (recorded) return { ...main, predicted: main.predicted + backup.predicted, shadow: main.shadow + backup.shadow, backup: { ...backup, extra: true } };
   return explainNothing({ ...(main || { job: "predict", model: MODEL_VERSION }), skipped: undefined, fixtures: backup.fixtures, predicted: backup.predicted, shadow: backup.shadow, backup });
 }
 
 // Is there anything left for a later run to do? Anything unread, refused or unsaved means "not done".
 export function runComplete(s) {
   if (!s || s.skipped) return false;
-  const b = s.backup;
+  const b = s.backup?.extra ? null : s.backup; // gap filling doesn't decide whether the main run is done
   if (b) return b.fixtures > 0 && !b.writeError && !(b.thin && b.daysRead < b.historyDays);
   return s.fixtures > 0 && s.daysReached >= Math.min(2, s.days) && !s.uncovered && !s.writeErrors && !s.leaguesSkipped && !s.apiErrors && !s.stoppedForQuota;
 }
@@ -151,7 +154,11 @@ async function predictFromApiFootball({ now }) {
     const rows = await sb(`/rest/v1/predictions?model=eq.${q.word(model)}&fixture_id=in.(${q.ints(chunk)})&select=fixture_id`);
     for (const r of rows || []) have.get(model).add(Number(r.fixture_id));
   });
-  const lacking = (fx) => ALL_MODELS.filter((m) => !have.get(m.model).has(fx.fixture.id) && (ratingsOn || !m.needsMatches));
+  // A match a backup provider already recorded has that provider's id: recognise it by teams and kick-off time.
+  const others = (await sb(`/rest/v1/predictions?inputs->>source=not.is.null&kickoff=gte.${q.iso(now)}&kickoff=lt.${q.iso(now + days * DAY)}&select=fixture_id,kickoff,home_name,away_name&limit=1000`)) || [];
+  const asList = others.map((r) => ({ fixture: { id: r.fixture_id, date: r.kickoff }, teams: { home: { name: r.home_name }, away: { name: r.away_name } } }));
+  const elsewhere = new Set(asList.length ? fixtures.filter((f) => matchBackup({ home_name: f.teams.home.name, away_name: f.teams.away.name, kickoff: f.fixture.date }, asList.filter((o) => Number(o.fixture.id) !== f.fixture.id))).map((f) => f.fixture.id) : []);
+  const lacking = (fx) => elsewhere.has(fx.fixture.id) ? [] : ALL_MODELS.filter((m) => !have.get(m.model).has(fx.fixture.id) && (ratingsOn || !m.needsMatches));
   const todo = fixtures.filter((f) => lacking(f).length);
   summary.already = fixtures.length - todo.length;
 
@@ -281,9 +288,11 @@ async function predictFromApiFootball({ now }) {
         await saveRows(rows, benchmarks, covers);
       };
       for (const fx of mine) {
-        if (budget.spent >= budget.calls || overTime(3000)) { stop = true; break; }
-        if (budget.minuteLeft === 0 && !overTime(10000)) await sleep(rateWait); // this minute's allowance is used: wait it out rather than be refused
+        if (overTime(3000)) { stop = true; break; }
+        const canBuy = budget.spent < budget.calls; // without budget, only saved copies (free) are used
+        if (canBuy && budget.minuteLeft === 0 && !overTime(10000)) await sleep(rateWait); // this minute's allowance is used: wait it out rather than be refused
         let data = await football(budget, "predictions", { fixture: fx.fixture.id }, "cron", { cacheMinutes: 360 });
+        if (!data && !canBuy) continue;
         if (!data && budget.lastError?.kind === "rate" && !overTime(10000)) { await sleep(rateWait); data = await football(budget, "predictions", { fixture: fx.fixture.id }, "cron", { cacheMinutes: 360 }); }
         if (!data) {
           // Two refusals in a row for the same plan reason: stop, don't burn the rest of the allowance.
@@ -315,7 +324,7 @@ async function predictFromApiFootball({ now }) {
 
   // Optional plain-language notes, most confident matches first, capped. They are added to rows already saved,
   // and skipped when the run is close to its time limit.
-  const maxNotes = Math.max(0, Math.floor(num("PREDICT_EXPLAIN_MAX", 0)));
+  const maxNotes = 10; // DeepSeek notes per run, set here rather than in the hosting settings
   if (maxNotes && env("DEEPSEEK_API_KEY")) {
     const rank = { high: 0, medium: 1, low: 2 };
     const chosen = saved.filter((r) => r.model === MODEL_VERSION).sort((a, b) => rank[a.prediction.confidence] - rank[b.prediction.confidence]).slice(0, maxNotes);

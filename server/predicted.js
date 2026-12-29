@@ -32,9 +32,15 @@ export default async function handler(req, res) {
     const mayView = await entitlementCheck(req, enforce);
     const now = Date.now();
     const past = String(req.query?.past || "") === "1"; // also matches from the last two days, started or graded
-    let path = `/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&kickoff=gte.${q.iso(past ? now - 2 * 86400000 : now + START_BUFFER_MS)}&kickoff=lt.${q.iso(now + days * 86400000)}&status=eq.pending&select=fixture_id,model,made_at,kickoff,league_id,league_name,home_id,home_name,away_id,away_name,prediction,note,matrix&order=kickoff.asc&limit=600`;
+    let path = `/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&kickoff=gte.${q.iso(past ? now - 2 * 86400000 : now + START_BUFFER_MS)}&kickoff=lt.${q.iso(now + days * 86400000)}&status=eq.pending&select=fixture_id,model,made_at,kickoff,league_id,league_name,home_id,home_name,away_id,away_name,prediction,note,matrix&order=kickoff.asc,fixture_id.asc,model.asc`;
     if (past) path = path.replace("status=eq.pending", "status=in.(pending,graded)");
-    const found = (await sb(path)) || [];
+    // Each match has a row per model, so one page is not enough for a busy week.
+    const found = [];
+    for (let offset = 0; offset < 10000; offset += 1000) {
+      const page = (await sb(`${path}&limit=1000&offset=${offset}`)) || [];
+      found.push(...page);
+      if (page.length < 1000) break;
+    }
     const rows = firstRows(found);
     const order = new Map([...rows].sort((a, b) => (b.prediction?.pickProb ?? 0) - (a.prediction?.pickProb ?? 0)).map((r, i) => [Number(r.fixture_id), i]));
     const matches = rows.sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff)).map((r) => {

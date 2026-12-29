@@ -3,7 +3,9 @@ import { PLANS, naira, YEARLY_DISCOUNT } from "../plans.js";
 import { PageHeader } from "./PageHeader.js";
 import { VerifiedBadge } from "../utils/ui.js";
 
-const BENEFITS=["Match winner predictions","Full odds comparison","Tracked accuracy by market","Exclusive Water theme","Verified badge on your profile"];
+// Every plan unlocks the same features; only the badge colour differs (Pro Plus is red).
+const FEATURES=["Every match prediction","Slip Generator","Full odds comparison","Tracked accuracy by market","Water theme"];
+const featuresOf=p=>[...FEATURES,p.id==="plus"?"Red verified badge":"Blue verified badge"];
 export function PremiumScreen({isVip,live,onSubscribe,onOpenThemes,onBack}){
  if(isVip)return h("main",{className:"screen premium-screen"},[
   PageHeader({title:"Premium",onBack}),
@@ -26,15 +28,17 @@ export function PremiumScreen({isVip,live,onSubscribe,onOpenThemes,onBack}){
   ])
  ]);
  let period="month";
- const list=h("section",{className:"plan-list","aria-live":"polite"});
- const paint=()=>list.replaceChildren(...PLANS.map(p=>h("button",{type:"button",className:"plan-card plan-row plan-tier",onClick:()=>onSubscribe(p.id+({week:":1w",month:":1m",year:":1y"})[period])},[
-  h("span",{className:"plan-info"},[
-   text("span",{className:"plan-name"},p.name),
-   h("span",{className:"plan-price"},[text("strong",{},naira(p[period])),text("small",{},"per "+period)]),
-   period==="year"?text("small",{className:"plan-save"},"Save "+naira(YEARLY_DISCOUNT)+" \u00b7 "+naira(Math.round(p.year/12))+"/mo"):null
-  ]),
-  text("span",{className:"plan-choose"},"Choose")
- ])));
+ const list=h("section",{className:"plan-list","aria-label":"Plans, swipe to compare"});
+ const dots=PLANS.map((p,i)=>h("button",{type:"button","aria-label":"Show "+p.name,className:i?"":"active",onClick:()=>{const c=list.children[i];list.scrollTo({left:c.offsetLeft-(list.clientWidth-c.offsetWidth)/2,behavior:"smooth"});}}));
+ // The dot follows whichever card is nearest the middle.
+ list.addEventListener("scroll",()=>{const mid=list.scrollLeft+list.clientWidth/2;const gaps=[...list.children].map(c=>Math.abs(c.offsetLeft+c.offsetWidth/2-mid));const at=gaps.indexOf(Math.min(...gaps));dots.forEach((d,i)=>d.className=i===at?"active":"");},{passive:true});
+ const paint=()=>{const left=list.scrollLeft;list.replaceChildren(...PLANS.map(p=>h("article",{className:"plan-tier tier-"+p.id},[
+  text("h2",{className:"plan-name"},p.name),
+  h("div",{className:"plan-price"},[text("strong",{},naira(p[period])),text("small",{},"per "+period)]),
+  period==="year"?text("small",{className:"plan-save"},"Save "+naira(YEARLY_DISCOUNT)+", about "+naira(Math.round(p.year/12))+" a month"):null,
+  h("ul",{className:"plan-features"},featuresOf(p).map(f=>text("li",{},f))),
+  h("button",{type:"button",className:"plan-choose",onClick:()=>onSubscribe(p.id+({week:":1w",month:":1m",year:":1y"})[period])},[document.createTextNode("Choose "+p.name.replace("Scoutwave ",""))])
+ ])));list.scrollLeft=left;};
  const tabs=["week","month","year"].map(id=>h("button",{type:"button",role:"radio","aria-checked":String(id===period),className:id===period?"active":"",onClick:()=>{period=id;tabs.forEach((b,i)=>{const on=["week","month","year"][i]===id;b.className=on?"active":"";b.setAttribute("aria-checked",String(on));});paint();}},({week:"Weekly",month:"Monthly",year:"Yearly"})[id]));
  paint();
  return h("main",{className:"screen premium-screen"},[
@@ -46,11 +50,7 @@ export function PremiumScreen({isVip,live,onSubscribe,onOpenThemes,onBack}){
   ]),
   h("div",{className:"seg plan-period",role:"radiogroup","aria-label":"Billing period"},tabs),
   list,
-  h("h2",{className:"plan-heading"},[document.createTextNode("What you get")]),
-  h("section",{className:"benefit-list card"},BENEFITS.map((item,i)=>h("div",{className:"benefit-row"},[
-   text("strong",{},item),
-   h("i",{"data-lucide":"check"})
-  ]))),
+  h("div",{className:"plan-dots"},dots),
   text("p",{className:"prototype-note"},live?"Secure checkout by Paystack. Premium is added to your account as soon as the payment clears.":"Sign in to buy Premium.")
  ]);
 }
