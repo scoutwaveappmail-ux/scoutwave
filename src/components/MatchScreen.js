@@ -269,7 +269,7 @@ function loadTab(tab, fixture) {
     if (!isFeatureOn("predictions")) return Promise.resolve(emptyNode("Predictions are coming soon."));
     if (!["NS", "1H", "HT", "2H"].includes(fixture.fixture?.status?.short)) return Promise.resolve(emptyNode("Predictions are shown before kick-off."));
     return predictFixture(fixture, { form: formOf(fixture) }).then((prediction) =>
-      !prediction ? emptyNode("No prediction has been recorded for this match yet.") : prediction.locked ? PredictionLockedCard(prediction, fixture) : PredictionCard(prediction, fixture)
+      !prediction ? emptyNode("No prediction has been recorded for this match yet.") : prediction.locked ? PredictionLockedCard(prediction, fixture) : PredictionCard(prediction, fixture, formOf(fixture))
     );
   }
   return Promise.resolve(renderSummary(fixture));

@@ -2158,6 +2158,29 @@ img{image-rendering:auto}
 .pred-accuracy .pred-stat:first-child{background:var(--accent-wash)}
 .vip-list{gap:12px}
 .vip-card{border-radius:20px;box-shadow:0 1px 2px rgba(16,24,40,.05),0 0 0 .5px var(--separator)}
+/* Match prediction, grouped into sections */
+.pred-section{display:grid;gap:12px;padding-top:16px;border-top:.5px solid var(--separator)}
+.pred-section h3{margin:0;font-size:17px;font-weight:800}
+.pred-section h4{margin:4px 0 -4px;font-size:13px;font-weight:600;color:var(--text-muted)}
+.pred-hint{margin:0;font-size:12px;line-height:1.4;color:var(--text-muted)}
+.pred-sides{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:700}
+.pred-sides span:last-child{text-align:right}
+.pred-vs{display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;align-items:baseline;font-variant-numeric:tabular-nums}
+.pred-vs span{text-align:center;font-size:13px;color:var(--text-muted)}
+.pred-split{grid-column:1/-1;display:flex;gap:3px;height:6px;border-radius:3px;overflow:hidden;background:var(--fill)}
+.pred-split i{flex-basis:0}
+.pred-line{display:grid;grid-template-columns:1fr auto;gap:4px 8px;font-size:14px;font-variant-numeric:tabular-nums}
+.pred-track{grid-column:1/-1;height:6px;border-radius:3px;overflow:hidden;background:var(--fill)}
+.pred-track i{display:block;height:100%;background:var(--accent)}
+.pred-form{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px}
+.pred-form div{display:flex;gap:4px}
+.pred-form b{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;font-size:11px;color:#fff;background:#7c7c82}
+.pred-form .pred-form-w{background:#1a7f37}
+.pred-form .pred-form-l{background:#c62828}
+.pred-tiles{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.pred-tiles-5 .pred-stat{justify-items:center;padding:8px 2px}
+.pred-tiles-5 .pred-stat strong{font-size:15px}
+.prediction-card-v2 ul.pred-why{display:block;margin:0;padding-left:18px;color:var(--text-muted)}
 .pred-row{gap:14px;padding:16px 16px 18px}
 .pred-row .pred-conf{padding:4px 11px}
 .pred-matchup{padding:6px 0 2px}
@@ -2944,3 +2967,4 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
   .cal-handle{display:none}
   .cal-body{padding-top:18px}
 }
+

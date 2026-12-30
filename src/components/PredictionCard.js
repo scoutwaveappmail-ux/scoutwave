@@ -38,17 +38,69 @@ const eyeLine = (eye, fx) => {
     ...eye.checks.map((c) => text("span", { className: "pred-fact" }, c.label + ": " + name(c.leans)))]);
 };
 
-const detailBlock = (d, fx) => {
-  if (!d) return null;
-  const home = fx.teams?.home?.name, away = fx.teams?.away?.name;
-  return h("div", { className: "pred-stats" }, [
-    stat("Over 0.5 / 1.5 / 3.5", `${d.over05}% / ${d.over15}% / ${d.over35}%`),
-    stat("Goals 0 / 1 / 2 / 3 / 4+", d.exactGoals.join(" / ") + " %"),
-    stat("Clean sheet", `${home} ${d.cleanSheet.home}%, ${away} ${d.cleanSheet.away}%`),
-    d.firstGoal ? stat("First goal", `${home} ${d.firstGoal.home}%, ${away} ${d.firstGoal.away}%, none ${d.firstGoal.none}%`) : null,
-    d.halfGoal ? stat("A goal in 1st / 2nd half (estimate)", `${d.halfGoal.first}% / ${d.halfGoal.second}%`) : null,
+const section = (title, children, hint) => {
+  const kids = children.filter(Boolean);
+  return kids.length ? h("div", { className: "pred-section" }, [text("h3", {}, title), ...kids, hint ? text("p", { className: "pred-hint" }, hint) : null]) : null;
+};
+
+// One two-sided line: home value, what it measures, away value, and a bar split in the same proportion.
+const versus = (label, home, away, unit = "") => {
+  if (!Number.isFinite(home) || !Number.isFinite(away)) return null;
+  const none = home + away === 0; // nothing to split: leave the track empty
+  return h("div", { className: "pred-vs" }, [
+    text("strong", {}, home + unit), text("span", {}, label), text("strong", {}, away + unit),
+    h("div", { className: "pred-split", "aria-hidden": "true" }, none ? [] : [h("i", { className: "pred-home", style: { flexGrow: String(home) } }), h("i", { className: "pred-away", style: { flexGrow: String(away) } })]),
   ]);
 };
+
+// One yes/no chance, such as over 2.5 goals.
+const meter = (label, pct) => (Number.isFinite(pct) ? h("div", { className: "pred-line" }, [
+  text("span", {}, label), text("strong", {}, pct + "%"),
+  h("div", { className: "pred-track", "aria-hidden": "true" }, [h("i", { style: { width: pct + "%" } })]),
+]) : null);
+
+const formRow = (name, letters) => h("div", { className: "pred-form" }, [
+  text("span", {}, name),
+  h("div", {}, letters.slice(-5).map((l) => text("b", { className: "pred-form-" + String(l).toLowerCase() }, l))),
+]);
+
+function compareSection(prediction, fx, form) {
+  const d = prediction.drivers || {}, x = prediction.detail, xg = prediction.xg;
+  const num = (v) => (v == null || v === "" ? NaN : Number(v));
+  return section("Team comparison", [
+    h("div", { className: "pred-sides" }, [text("span", {}, fx.teams?.home?.name || "Home"), text("span", {}, fx.teams?.away?.name || "Away")]),
+    versus("Expected goals", Number(xg.home.toFixed(1)), Number(xg.away.toFixed(1))),
+    versus("Goals scored per game", num(d.homeScoring), num(d.awayScoring)),
+    versus("Goals conceded per game", num(d.homeConceding), num(d.awayConceding)),
+    x ? versus("Clean sheet chance", x.cleanSheet.home, x.cleanSheet.away, "%") : null,
+    x?.firstGoal ? versus("Scores first", x.firstGoal.home, x.firstGoal.away, "%") : null,
+    form?.home?.length ? formRow(fx.teams?.home?.name || "Home", form.home) : null,
+    form?.away?.length ? formRow(fx.teams?.away?.name || "Away", form.away) : null,
+  ], "Per-game figures are the home side at home and the away side away.");
+}
+
+function goalsSection(prediction) {
+  const x = prediction.detail;
+  return section("Goals", [
+    meter("Over 0.5 goals", x?.over05),
+    meter("Over 1.5 goals", x?.over15),
+    meter("Over 2.5 goals", prediction.over25),
+    meter("Over 3.5 goals", x?.over35),
+    meter("Both teams score", prediction.btts),
+    x ? text("h4", {}, "Total goals in the match") : null,
+    x ? h("div", { className: "pred-tiles pred-tiles-5" }, x.exactGoals.map((v, i) => stat(i === 4 ? "4+" : String(i), v + "%"))) : null,
+  ]);
+}
+
+function timingSection(prediction) {
+  const x = prediction.detail;
+  if (!x?.halfGoal) return null;
+  return section("When goals may come", [
+    meter("A goal in the 1st half", x.halfGoal.first),
+    meter("A goal in the 2nd half", x.halfGoal.second),
+    ...(x.goalTiming || []).map((t) => meter("Minutes " + t.minutes, t.goal)),
+  ], "Estimates. They assume a typical spread of goals through a match, not these teams\u2019 own timing.");
+}
 
 const liveBlock = (prediction, fx) => {
   const status = fx.fixture?.status;
@@ -63,7 +115,7 @@ const liveBlock = (prediction, fx) => {
 };
 
 // The full prediction for one match (match page).
-export function PredictionCard(prediction, fx) {
+export function PredictionCard(prediction, fx, form) {
   const { likelyScore, xg } = prediction;
   const d = prediction.drivers;
   return h("section", { className: "prediction-card-v2 card" }, [
@@ -78,20 +130,20 @@ export function PredictionCard(prediction, fx) {
     safeLine(prediction, fx),
     eyeLine(prediction.thirdEye, fx),
     marksOf(prediction, fx).length ? h("div", { className: "pred-marks", "aria-label": "How the prediction did" }, markChips(marksOf(prediction, fx))) : null,
-    h("div", { className: "pred-stats" }, [
-      stat("Predicted score", likelyScore.home + " \u2013 " + likelyScore.away + (prediction.likelyScoreProb != null ? " (" + Math.round(prediction.likelyScoreProb) + "% chance)" : "")),
-      stat("Expected goals", xg.home.toFixed(1) + " \u2013 " + xg.away.toFixed(1)),
-      stat("Over 2.5 goals", prediction.over25 + "%"),
-      stat("Both teams score", prediction.btts + "%"),
+    h("div", { className: "pred-tiles" }, [
+      stat("Predicted score", likelyScore.home + " \u2013 " + likelyScore.away),
+      prediction.likelyScoreProb != null ? stat("Chance of that score", Math.round(prediction.likelyScoreProb) + "%") : null,
     ]),
-    detailBlock(prediction.detail, fx),
-    h("div", { className: "pred-why" }, [
-      text("strong", {}, "Why"),
-      h("ul", {}, [
-        text("li", {}, `${fx.teams?.home?.name} score ${d.homeScoring} goals per home game; ${fx.teams?.away?.name} concede ${d.awayConceding} away.`),
+    compareSection(prediction, fx, form),
+    goalsSection(prediction),
+    timingSection(prediction),
+    section("Why", [
+      h("ul", { className: "pred-why" }, [
+        text("li", {}, `${fx.teams?.home?.name} score ${d.homeScoring} per home game; ${fx.teams?.away?.name} concede ${d.awayConceding} away.`),
         text("li", {}, `${fx.teams?.away?.name} score ${d.awayScoring} per away game; ${fx.teams?.home?.name} concede ${d.homeConceding} at home.`),
         text("li", {}, `League average: ${prediction.basis.leagueAvgHome} home goals and ${prediction.basis.leagueAvgAway} away goals per game.` + (prediction.basis.formUsed ? " Recent form is included." : "")),
-      ]),
+        prediction.basis.gamesHome != null && prediction.basis.gamesAway != null ? text("li", {}, `Sample: ${prediction.basis.gamesHome} home and ${prediction.basis.gamesAway} away games.`) : null,
+      ].filter(Boolean)),
     ]),
     text("p", { className: "pred-disclaimer" }, "A statistical estimate from this season's results, not a guarantee and not betting advice."),
   ]);
