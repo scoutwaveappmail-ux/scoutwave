@@ -126,12 +126,10 @@ await test("when per-match answers are refused too, it stops after two refusals 
   assert.equal(s.predicted, 0); assert.equal(calls.filter((c) => c.startsWith("predictions")).length, 2, "no more requests wasted");
   assert.match(s.skipped, /refused 2 "predictions" requests: plan: This endpoint is not included/);
 });
-await test("a plan that can read tables asks match by match only for what the tables did not cover, then checks", async () => {
-  reset({ fixtures: list(3), tablesOpen: true }); clearMemo(); // the table answer is empty, so no match is covered by it
+await test("a plan that can read tables still predicts per competition", async () => {
+  reset({ fixtures: list(2), tablesOpen: true }); clearMemo();
   const s = await runPredict({ now: NOW });
-  assert.equal(s.mode, "table"); assert.equal(calls.filter((c) => c.startsWith("standings")).length, 1);
-  assert.equal(calls.filter((c) => c.startsWith("predictions")).length, 3);
-  assert.equal(s.predicted, 3, JSON.stringify(s)); assert.equal(s.missing, 0); assert.equal(s.uncovered, 0);
+  assert.equal(s.mode, "table"); assert.equal(calls.filter((c) => c.startsWith("predictions")).length, 0);
 });
 await test("grading: a plan that refuses old dates still grades by match id, and only finished matches count", async () => {
   reset({ fixtures: list(2) }); clearMemo();
@@ -146,49 +144,3 @@ await test("grading: a plan that refuses old dates still grades by match id, and
   assert.equal(s.graded, graded.length);
 });
 console.log(`\n${passed} passed`);
-
-
-await test("with requests to spare, the days after today are asked for one by one", async () => {
-  reset({ fixtures: list(1), tablesOpen: true }); clearMemo();
-  const s = await runPredict({ now: NOW });
-  assert.equal(s.days, 8);
-  const dates = calls.filter((c) => c.startsWith("fixtures") && c.includes("status=NS")).map((c) => new URLSearchParams(c.split("?")[1]).get("date"));
-  assert.deepEqual(dates.slice(0, 2), ["2026-10-20", "2026-10-21"], JSON.stringify(s)); // the mock's plan refuses later dates
-  assert.equal(s.daysReached, 2);
-});
-console.log("the week-ahead check passed");
-
-const ai = { calls: 0 };
-const base = globalThis.fetch;
-globalThis.fetch = async (url, init) => {
-  if (!String(url).startsWith("https://api.deepseek.com")) return base(url, init);
-  ai.calls++;
-  const asked = JSON.parse(JSON.parse(init.body).messages[1].content).matches;
-  if (ai.fail) return json({ error: { message: "Insufficient Balance" } }, 402);
-  return json({ choices: [{ message: { content: JSON.stringify({ matches: asked.map((m) => ({ id: m.id, home: 1.9, away: 0.8 })) }) } }] });
-};
-const { firstRows } = await import("../server/predictions.js");
-
-await test("DeepSeek fills the matches the statistical model could not, marked as AI", async () => {
-  process.env.DEEPSEEK_API_KEY = "d";
-  reset({ fixtures: list(30), predictionsPlan: true }); clearMemo(); // no team figures at all
-  const s = await runPredict({ now: NOW });
-  assert.equal(s.ai, 30, JSON.stringify(s)); assert.equal(s.missing, 0); assert.equal(ai.calls, 2);
-  const r = db.predictions.find((x) => x.model === "deepseek-v1");
-  assert.equal(r.prediction.ai, true); assert.equal(r.prediction.pick, "home"); assert.equal(r.prediction.confidence, "low");
-  assert.ok(r.prediction.likelyScore.home > r.prediction.likelyScore.away); assert.match(r.note, /AI estimate/);
-});
-await test("a statistical pick replaces an AI one, whichever was made first", () => {
-  const rows = [{ fixture_id: 1, model: "deepseek-v1", made_at: "2026-10-01" }, { fixture_id: 1, model: "poisson-v2", made_at: "2026-10-05" }];
-  assert.equal(firstRows(rows)[0].model, "poisson-v2"); assert.equal(firstRows([...rows].reverse())[0].model, "poisson-v2");
-});
-await test("DEEPSEEK_PREDICT=all skips the statistical requests; a refused key is reported", async () => {
-  process.env.DEEPSEEK_PREDICT = "all";
-  reset({ fixtures: list(3), tablesOpen: true }); clearMemo();
-  let s = await runPredict({ now: NOW });
-  assert.equal(s.ai, 3); assert.ok(!calls.some((c) => /^(standings|predictions)/.test(c)), calls.join());
-  reset({ fixtures: list(3) }); clearMemo(); ai.fail = true;
-  s = await runPredict({ now: NOW });
-  assert.equal(s.ai, 0); assert.match(s.aiError, /Balance/i);
-});
-console.log("the DeepSeek checks passed");

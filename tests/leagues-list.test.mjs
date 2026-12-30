@@ -82,10 +82,10 @@ await test("the kept list expires, so a long-open app refreshes it", async () =>
   await loadAllLeagues({ fetcher, now: () => t }); assert.equal(calls, 1);
   t += 2 * 3_600_000; await loadAllLeagues({ fetcher, now: () => t }); assert.equal(calls, 2);
 });
-await test("a failure or an empty answer is never kept: the next try asks again", async () => {
+await test("a fallback after a failure or an empty answer is never kept: the next try asks again", async () => {
   let calls = 0;
-  await assert.rejects(loadAllLeagues({ fetcher: async () => { calls++; throw new Error("down"); } }), /down/);
-  await assert.rejects(loadAllLeagues({ fetcher: async () => { calls++; return []; } }), /No leagues/);
+  assert.ok((await loadAllLeagues({ fetcher: async () => { calls++; throw new Error("down"); } })).length, "a fallback list, not an error");
+  assert.ok((await loadAllLeagues({ fetcher: async () => { calls++; return []; } })).length);
   assert.equal((await loadAllLeagues({ fetcher: async () => { calls++; return RAW; } })).length, 8);
   assert.equal(calls, 3);
 });

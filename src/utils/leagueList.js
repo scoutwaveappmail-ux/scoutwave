@@ -2,6 +2,7 @@
 // way, trimmed to what the list needs, then searched, filtered and grouped on the device (no request per keystroke).
 // Loaded only with the Leagues screen, so it never adds to the startup code.
 import { footballRaw } from "../api/footballApi.js";
+import { LEAGUE_CATALOGUE } from "../data/leagueCatalogue.js";
 
 export const POPULAR_LEAGUE_IDS = [39, 140, 135, 78, 61, 2];
 const HOUR = 3_600_000;
@@ -67,7 +68,18 @@ export function popularFrom(list) {
 
 let memo = null; // { at, list }
 let pending = null;
-// Every league with a current season. Shared between callers, kept for FRESH_MS, never cached when it fails.
+// The last full list this device received, for when it can't be fetched.
+const SAVED_KEY = "scoutwave.leagues.v1";
+function savedList() {
+  try {
+    const list = JSON.parse(localStorage.getItem(SAVED_KEY));
+    return Array.isArray(list) && list.length && list.every((e) => e?.league?.id && e.country && typeof e.key === "string") ? list : null;
+  } catch { return null; }
+}
+const save = (list) => { try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); } catch { /* full or blocked */ } };
+
+// Every league with a current season. Shared between callers and kept for FRESH_MS. If it can't be fetched, the
+// saved list (or the built-in one) is returned without an error; that is not kept, so the next visit asks again.
 export function loadAllLeagues({ fetcher = footballRaw, now = Date.now } = {}) {
   if (memo && now() - memo.at < FRESH_MS) return Promise.resolve(memo.list);
   if (pending) return pending;
@@ -76,8 +88,10 @@ export function loadAllLeagues({ fetcher = footballRaw, now = Date.now } = {}) {
       const list = slimLeagues(rows);
       if (!list.length) throw new Error("No leagues returned");
       memo = { at: now(), list };
+      save(list);
       return list;
     })
+    .catch(() => savedList() || slimLeagues(LEAGUE_CATALOGUE))
     .finally(() => { pending = null; });
   return pending;
 }

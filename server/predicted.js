@@ -3,7 +3,7 @@
 // call to the football data service at all. Who may see a pick is decided exactly as in /api/predictions: a person with
 // Premium (or who unlocked that match) gets the prediction; everyone else gets the match and a teaser, never the pick.
 import { HttpError, readConfig, sb } from "../api/_admin.js";
-import { servedNames } from "../api/_models.js";
+import { ALL_NAMES } from "../api/_models.js";
 import { q } from "../api/_query.js";
 import { entitlementCheck, firstRows, shownPrediction } from "./predictions.js";
 
@@ -32,7 +32,7 @@ export default async function handler(req, res) {
     const mayView = await entitlementCheck(req, enforce);
     const now = Date.now();
     const past = String(req.query?.past || "") === "1"; // also matches from the last two days, started or graded
-    let path = `/rest/v1/predictions?model=in.(${q.words(servedNames())})&kickoff=gte.${q.iso(past ? now - 2 * 86400000 : now + START_BUFFER_MS)}&kickoff=lt.${q.iso(now + days * 86400000)}&status=eq.pending&select=fixture_id,model,made_at,kickoff,league_id,league_name,home_id,home_name,away_id,away_name,prediction,note,matrix&order=kickoff.asc,fixture_id.asc,model.asc`;
+    let path = `/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&kickoff=gte.${q.iso(past ? now - 2 * 86400000 : now + START_BUFFER_MS)}&kickoff=lt.${q.iso(now + days * 86400000)}&status=eq.pending&select=fixture_id,model,made_at,kickoff,league_id,league_name,home_id,home_name,away_id,away_name,prediction,note,matrix&order=kickoff.asc,fixture_id.asc,model.asc`;
     if (past) path = path.replace("status=eq.pending", "status=in.(pending,graded)");
     // Each match has a row per model, so one page is not enough for a busy week.
     const found = [];

@@ -25,7 +25,10 @@ const quickly = (promise) => Promise.race([promise.catch(() => null), new Promis
 
 export async function saveAnswer(endpoint, params, body) {
   if (!usable(endpoint) || !body || (Array.isArray(body) && !body.length)) return;
-  if (JSON.stringify(body).length > 300_000) return;
+  // The full league list is far over the size limit with every season's details, so only what the app reads is kept.
+  const full = endpoint === "leagues" && String(new URLSearchParams(params)) === "current=true" && Array.isArray(body);
+  if (full) body = body.map((r) => ({ league: r.league, country: r.country }));
+  if (JSON.stringify(body).length > (full ? 600_000 : 300_000)) return;
   await quickly(sb("/rest/v1/api_cache?on_conflict=key", {
     method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
     body: [{ key: keyOf(endpoint, params), data: body, fetched_at: new Date().toISOString() }],

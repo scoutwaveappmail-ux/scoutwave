@@ -27,7 +27,7 @@ ${TOP_LEAGUES.map(([id, name]) => `- [${name}](${o}/league/${slugOf(id, name)})`
 ## Notes
 - Scores and tables come from a licensed football data provider and are updated as matches happen.
 - News pages carry the publisher's summary only; follow the link on each page for the full story.
-- Predictions are AI estimates, not betting advice.
+- Predictions are statistical estimates, not betting advice.
 `;
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
   res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=86400");

@@ -114,6 +114,7 @@ function noteRefusal(why) {
 async function ask(apiKey, endpoint, params, settled) {
   const response = await fetch(API_BASE + "/" + endpoint + (params.toString() ? "?" + params : ""), {
     headers: { "x-apisports-key": apiKey, Accept: "application/json" },
+    signal: AbortSignal.timeout(4500), // a hanging provider must leave time for the other sources
   });
 
   const data = await response.json().catch(() => null);
@@ -330,6 +331,8 @@ export default async function handler(req, res) {
   } catch (error) {
     console.error("Football API proxy error:", error);
     await recordServiceError("football", "network", endpoint, String(error?.message || error), null);
+    const rescue = await otherFor(req, others);
+    if (rescue) return sendOther(res, rescue);
     if (await sendSaved(req, res)) return;
     return res.status(502).json({
       error: "Football data is unavailable right now.",

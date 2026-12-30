@@ -21,11 +21,11 @@ function whenNear(el, run) {
 // getMarket: which market the list is sorted by. row.paintPrediction() redraws the strip after it changes.
 export function showPrediction(row, fx, label, main = row.children[0], getMarket = () => "1x2") { // main: the button the strip goes into
   if (!isFeatureOn("predictions")) return; // switched off: the row asks for nothing
-  let strip = null;
-  // the prediction code loads on first use, so the list itself starts without it
-  const load = () => {
+  whenNear(row, () => {
+    // the prediction code loads on first use, so the list itself starts without it
     Promise.all([import("../predictions/engine.js"), import("./PredictionStrip.js")]).then(async ([engine, ui]) => {
       const prediction = await engine.predictFixture(fx);
+      let strip = null;
       const paint = () => {
         const market = getMarket(), next = ui.PredictionStrip(prediction, fx, market);
         if (!next) return;
@@ -33,15 +33,10 @@ export function showPrediction(row, fx, label, main = row.children[0], getMarket
         strip = next;
         main.setAttribute("aria-label", label + ". " + ui.predictionSummary(prediction, fx, market));
       };
-      if (strip) return; // an earlier check already drew it
       paint();
       if (!strip) return;
-      delete row.recheckPrediction;
       row.paintPrediction = () => { paint(); };
     }).catch(() => {}); // a missing prediction is never an error on the list
-  };
-  // An upcoming match with no pick yet is checked again later (HomeScreen calls this).
-  if (fx.fixture?.status?.short === "NS") row.recheckPrediction = load;
-  whenNear(row, load);
+  });
 }
 

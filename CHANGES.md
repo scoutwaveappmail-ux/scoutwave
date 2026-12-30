@@ -1,16 +1,3 @@
-# Changes: DeepSeek predictions
-- With `DEEPSEEK_API_KEY` set, DeepSeek now predicts every listed match the statistical model has no pick for. `DEEPSEEK_PREDICT=all` makes it predict instead of the statistical model; `off` turns it off. Model: `DEEPSEEK_PREDICT_MODEL` (default `deepseek-flash`).
-- DeepSeek gives expected goals only; all markets and the likely score come from the same score grid as before.
-- AI picks show an "AI" tag, are low confidence, are left out of the public accuracy figure and are compared in Admin > Predictions. A statistical pick made later (before kick-off) replaces them.
-
-# Changes: predict a week ahead
-- Predictions now cover today and the next 7 days by default (was today and 2). The next three days are finished first. A `PREDICT_DAYS` set in Vercel still wins, and a free football data plan still only allows today and tomorrow.
-
-# Changes: check and recheck predictions
-- The prediction job now asks match by match for anything the league tables did not cover, then checks the database for listed matches still without a pick (`missing`, `tooFewGames` in the run result).
-- Teams with too few games are remembered for 12 hours so they are not paid for every hour.
-- The app asks again every 5 minutes for upcoming matches that have no pick, and they appear without reloading.
-
 # Changes: market sort on Games
 - A second swipeable row under the status chips: 1X2, Over/Under 2.5, Half time, HT/FT, BTTS, Double chance, Handicap, Corners, Cards. It stays under the day strip while scrolling.
 - The likely score ("Pred") shows in every market. Tapping a market redraws only the prediction lines, so the list and ads stay put.

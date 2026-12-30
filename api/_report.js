@@ -5,9 +5,7 @@ import { env, sb } from "./_admin.js";
 import { MODEL_VERSION } from "../src/predictions/model.js";
 import { summarizeGrades, calibration, gradeBenchmark } from "../src/predictions/metrics.js";
 import { q } from "./_query.js";
-import { SHADOW_NAMES, AI_MODEL, deepseekOnly } from "./_models.js";
-// The record shown is the one of whatever is predicting now.
-const shownModel = () => (deepseekOnly() ? AI_MODEL : MODEL_VERSION);
+import { SHADOW_NAMES } from "./_models.js";
 
 const PAGE = 1000;
 
@@ -24,11 +22,11 @@ async function all(path, max = 6000) {
 
 export const minToPublish = () => Math.max(1, Math.floor(Number(env("PREDICT_MIN_PUBLISH")) || 200));
 
-export async function gradedRows(model = shownModel()) {
+export async function gradedRows(model = MODEL_VERSION) {
   return all(`/rest/v1/predictions?model=eq.${q.word(model)}&status=eq.graded&select=fixture_id,kickoff,league_name,home_name,away_name,probs,matrix,grade,home_goals,away_goals&order=kickoff.desc`);
 }
 
-export async function counts(model = shownModel()) {
+export async function counts(model = MODEL_VERSION) {
   const rows = await all(`/rest/v1/predictions?model=eq.${q.word(model)}&select=status`, 20000);
   const by = { pending: 0, graded: 0, void: 0 };
   for (const r of rows) by[r.status] = (by[r.status] || 0) + 1;
@@ -42,7 +40,7 @@ const share = (xs) => (xs.length ? Math.round((xs.filter(Boolean).length / xs.le
 export async function publicAccuracy() {
   const rows = await gradedRows();
   const need = minToPublish();
-  const base = { model: shownModel(), sample: rows.length, needed: need, ready: rows.length >= need };
+  const base = { model: MODEL_VERSION, sample: rows.length, needed: need, ready: rows.length >= need };
   return base.ready ? { ...base, ...summarizeGrades(rows.map((r) => r.grade)) } : base;
 }
 
@@ -83,7 +81,7 @@ export async function adminReport() {
 
   // The current model against the older versions kept running beside it, on the matches BOTH predicted.
   const modelCompare = [];
-  for (const other of SHADOW_NAMES.filter((n) => n !== shownModel())) {
+  for (const other of SHADOW_NAMES) {
     const theirRows = await gradedRows(other);
     const theirs = new Map(theirRows.map((r) => [Number(r.fixture_id), r]));
     const both = rows.filter((r) => theirs.has(Number(r.fixture_id)));
@@ -95,7 +93,7 @@ export async function adminReport() {
   }
 
   return {
-    model: shownModel(), counts: count, headline, calibration: calib, versus, modelCompare,
+    model: MODEL_VERSION, counts: count, headline, calibration: calib, versus, modelCompare,
     publishNeeds: minToPublish(), publishReady: rows.length >= minToPublish(),
     recent: rows.slice(0, 15).map((r) => ({ fixtureId: r.fixture_id, kickoff: r.kickoff, league: r.league_name, home: r.home_name, away: r.away_name, score: `${r.home_goals}-${r.away_goals}`, pick: r.grade?.pick, pickCorrect: r.grade?.pickCorrect, topScoreRank: r.grade?.scoreRank, exact: r.grade?.exact, overCorrect: r.grade?.overCorrect, bttsCorrect: r.grade?.bttsCorrect, safeHit: r.grade?.safe?.hit })),
   };
@@ -120,7 +118,7 @@ export async function importForebet(text, { now = Date.now() } = {}) {
     const [date, home, away, ph, pd, pa, ...scores] = f;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "") || !home || !away) { result.problems.push(`Line ${i + 1}: expected date,home,away,...`); continue; }
     const day = Date.parse(date + "T00:00:00Z");
-    const found = await sb(`/rest/v1/predictions?model=eq.${q.word(shownModel())}&kickoff=gte.${q.iso(day - 86400000)}&kickoff=lt.${q.iso(day + 2 * 86400000)}&select=fixture_id,kickoff,home_name,away_name&limit=500`);
+    const found = await sb(`/rest/v1/predictions?model=eq.${q.word(MODEL_VERSION)}&kickoff=gte.${q.iso(day - 86400000)}&kickoff=lt.${q.iso(day + 2 * 86400000)}&select=fixture_id,kickoff,home_name,away_name&limit=500`);
     const hit = (found || []).filter((r) => sameTeam(r.home_name, home) && sameTeam(r.away_name, away));
     if (hit.length !== 1) { result.problems.push(`Line ${i + 1}: ${hit.length ? "more than one match" : "no tracked match"} for ${home} v ${away} around ${date}`); continue; }
     const pct = [ph, pd, pa].map((v) => (v === "" || v === undefined ? NaN : Number(v)));
