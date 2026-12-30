@@ -315,7 +315,7 @@ body{font-variant-numeric:tabular-nums}
 .ios-home-loading{padding:36px 16px;text-align:center}
 
 /* --------------------------------------- Tabs: segmented + scrolling pills */
-.detail-tabs{display:flex;gap:6px;margin:0;padding:10px 16px;overflow-x:auto;scrollbar-width:none;background:var(--bg);position:sticky;top:calc(44px + var(--safe-top));z-index:20}
+.detail-tabs{display:flex;gap:6px;margin:0;padding:10px 16px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;background:var(--bg);position:sticky;top:calc(44px + var(--safe-top));z-index:20}
 .detail-tabs::-webkit-scrollbar{display:none}
 .detail-tab{flex:0 0 auto;padding:7px 14px;border-radius:999px;background:var(--fill);color:var(--text-dim);font-size:14px;font-weight:600;transition:background .2s var(--ease),color .2s}
 .detail-tab.active{background:var(--text);color:var(--on-primary)}
@@ -1579,7 +1579,8 @@ html[data-fx="bubbles"] .bottom-nav::before,[data-fx-scope="bubbles"] .fx-previe
 :root[data-fx="bubbles"][data-theme="light"]{--surface:rgba(255,255,255,.62);--bg:#f6e9ff;--material:rgba(255,255,255,.7)}
 :root[data-fx="bubbles"][data-theme="dark"]{--accent-text:#dc9bff;--accent-strong:#dc9bff;--fx-page:linear-gradient(180deg,#14061e 0%,#0d0414 55%,#07020c 100%);--surface:rgba(42,18,60,.56);--bg:#10051a;--material:rgba(42,18,60,.72)}
 
-:root[data-fx],:root[data-fx] body{background:var(--fx-page);background-attachment:fixed}
+:root[data-fx],:root[data-fx] body{background:var(--fx-page)}
+html[data-fx] #fx-backdrop{background:var(--fx-page)}
 html[data-fx] #root{position:relative;z-index:1}
 
 /* Drifting colour + ambient particles behind the content */
@@ -1587,7 +1588,7 @@ html[data-fx] #root{position:relative;z-index:1}
 #fx-backdrop{z-index:0}
 #fx-overlay{z-index:60}
 html[data-fx] #fx-backdrop,html[data-fx] #fx-overlay{display:block}
-.fx-orb{position:absolute;width:80vmax;height:80vmax;border-radius:50%;filter:blur(64px);opacity:.8;will-change:transform}
+.fx-orb{position:absolute;width:80vmax;height:80vmax;border-radius:50%;opacity:.8;will-change:transform}
 :root[data-theme="dark"] .fx-orb{opacity:1}
 .fx-orb:nth-child(1){left:-30vmax;top:-25vmax;background:radial-gradient(circle,var(--fx-orb-a),transparent 66%);animation:orb-a 24s ease-in-out infinite alternate}
 .fx-orb:nth-child(2){right:-35vmax;bottom:-30vmax;background:radial-gradient(circle,var(--fx-orb-b),transparent 66%);animation:orb-b 30s ease-in-out infinite alternate}
@@ -1601,7 +1602,6 @@ html[data-fx] #fx-backdrop,html[data-fx] #fx-overlay{display:block}
 
 /* Glass surfaces */
 html[data-fx] :is(.card,.ios-league-section,.profile-group,.settings-list,.selection-list,.faq-list,.contact-list,.form-card,.fixture-card,.vip-card,.coin-pack,.plan-card,.news-list,.stat-tile,.lineup-head,.entity-list,.club-tile,.standings-table,.search-results-group,.form-group,.entity-info-item,.match-events,.news-skeleton,.profile-hero,.profile-login){
-  -webkit-backdrop-filter:blur(14px) saturate(150%);backdrop-filter:blur(14px) saturate(150%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 22px rgba(0,0,0,.07);
   border:1px solid rgba(255,255,255,.28);
 }
@@ -1827,6 +1827,8 @@ a.announce-text{text-decoration:underline;text-underline-offset:2px}
 .match-page .detail-tabs{gap:0;padding:0 6px;border-bottom:.5px solid var(--separator)}
 .match-page .detail-tab{flex:1 0 auto;min-height:36px;padding:8px 10px;border-radius:0;background:none;color:var(--text-muted);box-shadow:none;border-bottom:2px solid transparent}
 .match-page .detail-tab.active{background:none;color:var(--accent-text);border-bottom-color:var(--accent);box-shadow:none}
+/* Match tabs: no blur to repaint while swiping. */
+html[data-fx] .match-page .detail-tabs{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg)}
 
 .match-page .mo{gap:8px}
 .match-page .mo-card,.match-page .match-summary-card{gap:8px;padding:10px 12px;border-radius:14px}

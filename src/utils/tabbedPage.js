@@ -71,7 +71,10 @@ export function createTabbedPage({ title, onBack, tabs, defaultTab, hero = null,
       btn.classList.toggle("active", isActive);
       btn.setAttribute("aria-selected", String(isActive));
       // A long tab row scrolls sideways: keep the chosen tab in view.
-      if (isActive && tabBar.scrollWidth > tabBar.clientWidth) requestAnimationFrame(() => btn.scrollIntoView?.({ inline: "center", block: "nearest" }));
+      if (isActive && tabBar.scrollWidth > tabBar.clientWidth) requestAnimationFrame(() => tabBar.scrollTo?.({
+        left: btn.offsetLeft - (tabBar.clientWidth - btn.offsetWidth) / 2,
+        behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      }));
     });
     if (notify && onTabChange) onTabChange(tabId);
     renderActive();
