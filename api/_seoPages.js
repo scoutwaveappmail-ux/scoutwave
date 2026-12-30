@@ -11,7 +11,7 @@ import { jsonLdTeam, jsonLdPerson, jsonLdVenue, jsonLdItemList, isKnownPath, bre
 import { siteOrigin, esc, footballData, slugOf, currentSeasonYear, TOP_LEAGUES } from "./_site.js";
 import { env, sb, supabaseConfigured } from "./_admin.js";
 import { q } from "./_query.js";
-import { ALL_NAMES } from "./_models.js";
+import { servedNames } from "./_models.js";
 import { firstRows } from "../server/predictions.js";
 import { cleanArticle, latestArticles } from "../server/news.js";
 import { parseArticleId, isProviderId, articlePath } from "../src/newsArticle.js";
@@ -83,7 +83,7 @@ async function storedPredictions(ids) {
   const list = [...new Set(ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 400);
   if (!list.length || !supabaseConfigured()) return out;
   try {
-    const rows = (await sb(`/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&fixture_id=in.(${q.ints(list)})&select=fixture_id,model,made_at,prediction`)) || [];
+    const rows = (await sb(`/rest/v1/predictions?model=in.(${q.words(servedNames())})&fixture_id=in.(${q.ints(list)})&select=fixture_id,model,made_at,prediction`)) || [];
     for (const r of firstRows(rows)) { // the same row the app shows
       const id = Number(r.fixture_id);
       const p = alignScore(r.prediction || {});
@@ -136,7 +136,7 @@ async function predictedFixtures(day) {
   if (!supabaseConfigured()) return null;
   try {
     const from = Date.parse(day + "T00:00:00Z");
-    const found = (await sb(`/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&kickoff=gte.${q.iso(from)}&kickoff=lt.${q.iso(from + 86400000)}&select=fixture_id,made_at,kickoff,league_id,league_name,home_id,home_name,away_id,away_name&order=kickoff.asc&limit=400`)) || [];
+    const found = (await sb(`/rest/v1/predictions?model=in.(${q.words(servedNames())})&kickoff=gte.${q.iso(from)}&kickoff=lt.${q.iso(from + 86400000)}&select=fixture_id,made_at,kickoff,league_id,league_name,home_id,home_name,away_id,away_name&order=kickoff.asc&limit=400`)) || [];
     const first = new Map();
     for (const r of found) { const id = Number(r.fixture_id), have = first.get(id); if (!have || new Date(r.made_at) < new Date(have.made_at)) first.set(id, r); }
     const crest = (kind, id) => `https://media.api-sports.io/football/${kind}/${id}.png`;

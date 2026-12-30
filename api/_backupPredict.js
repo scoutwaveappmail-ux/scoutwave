@@ -2,7 +2,9 @@
 // tables, so a table is built from their recent finished matches. Picks made this way are marked low confidence.
 import { env, sb } from "./_admin.js";
 import { providerSettings, providerOrder, SECONDARY } from "./_providers.js";
-import { ALL_MODELS } from "./_models.js";
+import { statsFromRows } from "./_jobs/aiStats.js";
+import { predictWithAI, aiMode } from "./_jobs/aiPredict.js";
+import { ALL_MODELS, AI_MODEL, deepseekOnly } from "./_models.js";
 import { MODEL_VERSION } from "../src/predictions/model.js";
 import { q } from "./_query.js";
 
@@ -32,12 +34,16 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
   const history = Math.max(1, setting("PREDICT_BACKUP_HISTORY_DAYS", 60));
   const minGames = Math.max(1, setting("PREDICT_BACKUP_MIN_GAMES", 3));
 
+  const only = deepseekOnly();
+  const stats = new Map();
+  if (only && aiMode() === "off") return out;
   const taken = []; // matches recorded from an earlier provider in this run
   for (const id of providerOrder(await providerSettings()).filter((i) => SECONDARY[i])) {
     const upcoming = [];
-    const ahead = Math.max(1, Math.min(14, Math.floor(setting("PREDICT_DAYS", 3)))); // today counts as day one
+    const ahead = Math.max(1, Math.min(14, Math.floor(setting("PREDICT_DAYS", only ? 3 : 8))));
+    const first = only ? 1 : 0; // today counts as day one
     for (let i = 0; i < ahead; i++) {
-      for (const fx of (await list(id, day(now + i * DAY))) || []) {
+      for (const fx of (await list(id, day(now + (i + first) * DAY))) || []) {
         if (fx.fixture?.status?.short === "NS" && Date.parse(fx.fixture.date) >= now + 10 * 60000 && fx.league?.id && fx.teams?.home?.id && fx.teams?.away?.id) upcoming.push(fx);
       }
     }
@@ -70,7 +76,7 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
     out.daysRead = out.source === id ? daysRead : Math.min(out.daysRead, daysRead);
 
     // Skip matches already recorded, under this id or (same teams and time) under another provider's.
-    const stored = (await sb(`/rest/v1/predictions?kickoff=gte.${q.iso(now)}&kickoff=lt.${q.iso(now + ahead * DAY)}&model=eq.${q.word(MODEL_VERSION)}&select=fixture_id,kickoff,home_name,away_name&limit=2000`)) || [];
+    const stored = (await sb(`/rest/v1/predictions?kickoff=gte.${q.iso(now)}&kickoff=lt.${q.iso(now + (ahead + first) * DAY)}&model=eq.${q.word(only ? AI_MODEL : MODEL_VERSION)}&select=fixture_id,kickoff,home_name,away_name&limit=2000`)) || [];
     const asList = stored.map((r) => ({ fixture: { id: r.fixture_id, date: r.kickoff }, teams: { home: { name: r.home_name }, away: { name: r.away_name } } })).concat(taken);
     const rows = [];
     for (const fx of upcoming) {
@@ -78,6 +84,11 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
       const row = { home_name: home.name, away_name: away.name, kickoff: fx.fixture.date };
       if (asList.some((s) => Number(s.fixture.id) === fx.fixture.id) || match(row, asList)) { out.already++; continue; }
       const table = tableFromResults(results.get(fx.league.id) || []);
+      if (only) {
+        const found = statsFromRows(table, home.id, away.id, now);
+        if (found) stats.set(fx.fixture.id, found);
+        taken.push(fx); rows.push(fx); continue;
+      }
       const games = (t) => table.find((r) => r.team.id === t)?.all.played || 0;
       if (games(home.id) < minGames || games(away.id) < minGames) { out.thin++; continue; }
       taken.push(fx);
@@ -96,6 +107,12 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
           prediction: shown, matrix, probs: exact, inputs: { source: id, basis: prediction.basis }, note: "Based on recent results only.",
         });
       }
+    }
+    if (only) {
+      const got = await predictWithAI(rows, { now, deadline, stats });
+      out.predicted += got.saved.length;
+      if (got.error) out.writeError = got.error;
+      continue;
     }
     try {
       if (rows.length) await sb("/rest/v1/predictions?on_conflict=fixture_id,model", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: rows });

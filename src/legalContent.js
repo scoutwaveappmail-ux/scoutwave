@@ -28,9 +28,9 @@ export const ABOUT_SECTIONS = [
     "Switch between light and dark, or pick your club's colours or an animated theme.",
   ] },
   { h: "How our predictions work", p: [
-    "Scoutwave predictions come from our own statistical model, not from a third-party tipster. The model starts with league tables, using the goals each team scores and concedes at home and away to estimate the strength of its attack and defence. When a team has played only a few games, those estimates are blended toward the league average so a small sample cannot mislead.",
-    "Recent form can move the expected goals a little, but only by a small, capped amount. A scoreline model then turns expected goals into probabilities for a home win, draw or away win, for over or under 2.5 goals, for both teams to score, and for the most likely score.",
-    "A probability is not a promise. A 60 percent chance means the other outcomes still happen four times in ten. We label our confidence honestly, and we mark a prediction as low confidence when there is little data or the match is close to a coin flip.",
+    "Scoutwave predictions are AI estimates made with DeepSeek. Where available, the AI is given team records, form and injury news, but not confirmed lineups, so treat every pick with caution.",
+    "The AI estimates the goals each side is expected to score. A scoreline model then turns those into probabilities for a home win, draw or away win, for over or under 2.5 goals, for both teams to score, and for the most likely score.",
+    "A probability is not a promise. A 60 percent chance means the other outcomes still happen four times in ten. We label our confidence honestly. AI predictions are marked as low confidence.",
   ] },
   { h: "Honest accuracy", p: [
     "Every prediction is recorded before kick-off and is never changed afterwards, so there is no hindsight. When the match finishes it is graded on the 90-minute result, and the app shows tracked accuracy by market. We only publish an accuracy figure once enough matches have been graded for it to mean something. If the model has a bad month, you will see that too.",
@@ -121,7 +121,7 @@ export const TERMS_SECTIONS = [
     "Give accurate details and keep your password private. You are responsible for what happens under your account, so tell us promptly if you think it has been used without your permission. One person should use one account, and accounts may not be sold or transferred.",
   ] },
   { h: "4. Predictions and football data are information only", p: [
-    "Predictions, probabilities, statistics, odds and other content in Scoutwave are provided for information and entertainment. They are estimates produced by a statistical model and third-party data, not guarantees, and they are not betting, financial or professional advice. Past accuracy does not promise future results, and data can be delayed, incomplete or wrong.",
+    "Predictions, probabilities, statistics, odds and other content in Scoutwave are provided for information and entertainment. They are estimates produced by an AI model and third-party data, not guarantees, and they are not betting, financial or professional advice. Past accuracy does not promise future results, and data can be delayed, incomplete or wrong.",
     "Scoutwave is not a bookmaker and does not accept bets. Odds are shown only for comparison. Gambling is regulated differently around the world, and you are responsible for following the law where you live. If gambling is causing you or someone you know harm, please contact a local support service.",
   ] },
   { h: "5. Premium", p: [

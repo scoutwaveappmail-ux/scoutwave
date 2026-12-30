@@ -2,7 +2,9 @@
 import { thirdEye, lowerConfidence } from "../../src/predictions/thirdEye.js";
 import { env, sb } from "../_admin.js";
 import { tableFor, MODEL_VERSION } from "../../src/predictions/model.js";
-import { ALL_MODELS } from "../_models.js";
+import { ALL_MODELS, AI_MODEL, deepseekOnly } from "../_models.js";
+import { aiMode, predictWithAI } from "./aiPredict.js";
+import { gatherStats } from "./aiStats.js";
 import { matchesFrom } from "../../src/predictions/ratings.js";
 import { q } from "../_query.js";
 import { leaguePriority } from "../../src/predictions/tiers.js";
@@ -18,7 +20,7 @@ const num = (name, fallback) => { const v = Number(env(name)); return Number.isF
 const utcDate = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 // ---------------------------------------------------------------------------
-// Job 1: predict the next PREDICT_DAYS days (default 3) of fixtures
+// Job 1: predict the next PREDICT_DAYS days of fixtures, counting today (default 8: today and the 7 days after it)
 //
 // Where the football API requests go, in this order of importance:
 //   1. The list of not-started matches per day, nearest day first. (Days further out are remembered for
@@ -64,10 +66,14 @@ export function runComplete(s) {
 // until then (or if a run failed) the next hour tries again. New fixtures are picked up after the pause.
 export async function runScheduledPredict({ now = Date.now(), run = runPredict } = {}) {
   const tomorrow = utcDate(now + DAY), key = `flag:predict-done:${tomorrow}`;
-  const pause = num("PREDICT_RECHECK_MINUTES", 360);
-  if (await storedGet(key, pause)) return { job: "predict", skipped: `predictions up to ${tomorrow} are already done` };
+  // DeepSeek covers three days at a time, so once a run is complete the next one waits three days (less two hours
+  // of slack, so the daily schedule does not slip to a fourth day).
+  const only = deepseekOnly();
+  const pause = only ? 3 * 1440 - 120 : num("PREDICT_RECHECK_MINUTES", 360);
+  const cycle = only ? "flag:predict-cycle" : key;
+  if (await storedGet(cycle, pause)) return { job: "predict", skipped: `${only ? "the current 3-day predictions" : `predictions up to ${tomorrow}`} are already done` };
   const summary = await run({ now });
-  if (runComplete(summary)) await storedPut(key, { at: new Date(now).toISOString() }, pause);
+  if (runComplete(summary)) await storedPut(cycle, { at: new Date(now).toISOString() }, pause);
   return summary;
 }
 
@@ -99,11 +105,17 @@ async function predictFromApiFootball({ now }) {
   // A free football data plan cannot read the current season's league tables, and only sees today and tomorrow.
   // The plan name comes with the free status check, so such a plan is never sent a request it can only refuse.
   const freePlan = /free/i.test(budget.plan || "") && source !== "table";
-  const asked = Math.max(1, Math.min(14, Math.floor(num("PREDICT_DAYS", 3))));
-  const days = freePlan ? Math.min(asked, 2) : asked;
+  const asked = Math.max(1, Math.min(14, Math.floor(num("PREDICT_DAYS", deepseekOnly() ? 3 : 8))));
+  const first = deepseekOnly() ? 1 : 0; // 1 = start from tomorrow
+  const days = freePlan ? Math.min(asked, 2 - first) : asked;
   const summary = { job: "predict", model: MODEL_VERSION, days, budget: budget.calls, reserve: budget.reserve, quotaLeft: budget.quotaLeft, dailyLimit: budget.dailyLimit, keptFree: budget.keptFree, plan: budget.plan || null, fixtures: 0, predicted: 0, shadow: 0, noTable: 0, already: 0, uncovered: 0, odds: 0, notes: 0, leaguesSkipped: 0, writeErrors: 0, callsUsed: 0 };
 
   const BLOCKED = "flag:tables-blocked"; // remembered for 12 hours, then tables are tried again (the plan may have changed)
+  const ai = aiMode();
+  const only = deepseekOnly();
+  const models = only ? [{ model: AI_MODEL }] : ALL_MODELS;
+  const primaryModel = only ? AI_MODEL : MODEL_VERSION;
+  if (only && ai === "off") summary.aiError = "DEEPSEEK_API_KEY is not set";
   let mode = source === "match" ? "match" : "table";
   if (source === "auto" && (freePlan || (await storedGet(BLOCKED, 720)))) mode = "match";
   // The ratings comparison model needs a whole season of results: not available per match, so it is only
@@ -112,10 +124,11 @@ async function predictFromApiFootball({ now }) {
 
   const wanted = new Set(env("PREDICT_LEAGUES").split(",").map((s) => Number(s.trim())).filter(Boolean));
   const fixtures = [];
-  const listAllowance = Math.max(1, Math.min(days, Math.ceil(budget.calls * 0.4)));
+  // Days past the third are only bought when requests are plentiful (a tenth of the run), so a small allowance goes on picks.
+  const listAllowance = Math.max(1, Math.min(days, Math.ceil(budget.calls * 0.4), Math.max(3, Math.floor(budget.calls * 0.1))));
   const listCache = Math.max(0, num("PREDICT_LIST_CACHE_MINUTES", 720));
   for (let i = 0; i < days; i++) {
-    const date = utcDate(now + i * DAY);
+    const date = utcDate(now + (i + first) * DAY);
     const allowed = budget.spent < listAllowance; // past its share, a day list can still come from a saved copy (free) but is not bought
     const data = await football(allowed ? budget : { calls: 0, spent: 0 }, "fixtures", { date, timezone: "UTC", status: "NS" }, "cron", i >= 2 ? { cacheMinutes: listCache } : {});
     if (!data && allowed && budget.lastError?.kind === "plan") { summary.daysNote = `Only ${i} day${i === 1 ? "" : "s"} ahead can be read with this football data plan`; delete budget.errorLog?.fixtures; break; } // later dates would be refused too; handled, so not reported as a failure
@@ -130,7 +143,7 @@ async function predictFromApiFootball({ now }) {
     }
   }
   summary.fixtures = fixtures.length;
-  if (freePlan && asked > days) summary.daysNote = "Free football data plan: today and tomorrow";
+  if (freePlan && asked > days) summary.daysNote = first ? "Free football data plan: tomorrow only" : "Free football data plan: today and tomorrow";
   const finish = () => {
     summary.callsUsed = budget.spent;
     if (budget.stoppedForQuota) summary.stoppedForQuota = true;
@@ -148,18 +161,18 @@ async function predictFromApiFootball({ now }) {
 
   // Skip what is already recorded, model by model (a fixture may have the old model's row but not the new one's).
   const ids = fixtures.map((f) => f.fixture.id);
-  const have = new Map(ALL_MODELS.map((m) => [m.model, new Set()]));
+  const have = new Map(models.map((m) => [m.model, new Set()]));
   const lookups = [];
-  for (const { model } of ALL_MODELS) for (let i = 0; i < ids.length; i += 150) lookups.push([model, ids.slice(i, i + 150)]);
+  for (const { model } of models) for (let i = 0; i < ids.length; i += 150) lookups.push([model, ids.slice(i, i + 150)]);
   await inBatches(lookups, 6, async ([model, chunk]) => {
     const rows = await sb(`/rest/v1/predictions?model=eq.${q.word(model)}&fixture_id=in.(${q.ints(chunk)})&select=fixture_id`);
     for (const r of rows || []) have.get(model).add(Number(r.fixture_id));
   });
   // A match a backup provider already recorded has that provider's id: recognise it by teams and kick-off time.
-  const others = (await sb(`/rest/v1/predictions?inputs->>source=not.is.null&kickoff=gte.${q.iso(now)}&kickoff=lt.${q.iso(now + days * DAY)}&select=fixture_id,kickoff,home_name,away_name&limit=1000`)) || [];
+  const others = (await sb(`/rest/v1/predictions?inputs->>source=not.is.null&${only ? `model=eq.${q.word(AI_MODEL)}&` : ""}kickoff=gte.${q.iso(now)}&kickoff=lt.${q.iso(now + (days + first) * DAY)}&select=fixture_id,kickoff,home_name,away_name&limit=1000`)) || [];
   const asList = others.map((r) => ({ fixture: { id: r.fixture_id, date: r.kickoff }, teams: { home: { name: r.home_name }, away: { name: r.away_name } } }));
   const elsewhere = new Set(asList.length ? fixtures.filter((f) => matchBackup({ home_name: f.teams.home.name, away_name: f.teams.away.name, kickoff: f.fixture.date }, asList.filter((o) => Number(o.fixture.id) !== f.fixture.id))).map((f) => f.fixture.id) : []);
-  const lacking = (fx) => elsewhere.has(fx.fixture.id) ? [] : ALL_MODELS.filter((m) => !have.get(m.model).has(fx.fixture.id) && (ratingsOn || !m.needsMatches));
+  const lacking = (fx) => elsewhere.has(fx.fixture.id) ? [] : models.filter((m) => !have.get(m.model).has(fx.fixture.id) && (ratingsOn || !m.needsMatches));
   const todo = fixtures.filter((f) => lacking(f).length);
   summary.already = fixtures.length - todo.length;
 
@@ -317,10 +330,10 @@ async function predictFromApiFootball({ now }) {
       }
       await flush();
     }
-    summary.matchesRead = done;
+    summary.matchesRead = (summary.matchesRead || 0) + done;
     summary.uncovered += Math.max(0, pool.length - done);
   };
-  if (mode === "table") {
+  if (mode === "table" && !only && ai !== "all") {
     // Ask the first competition alone: if the plan cannot read tables, only one request is spent finding out.
     const [probe, ...rest] = ordered;
     let outcome = probe ? await doLeague(probe) : "saved";
@@ -331,19 +344,49 @@ async function predictFromApiFootball({ now }) {
     if (outcome === "denied" && source === "auto") { delete budget.errorLog?.standings; mode = "match"; ratingsOn = false; await storedPut(BLOCKED, { at: new Date(now).toISOString() }, 720); }
   }
   summary.mode = mode;
-  const unrecorded = (fx) => !elsewhere.has(fx.fixture.id) && !have.get(MODEL_VERSION).has(fx.fixture.id);
-  if (mode === "match") await doMatches(todo.filter((fx) => lacking(fx).length && !noFigures.has(fx.fixture.id)));
+  // Match by match, the next three days are finished (top competitions first) before anything further ahead,
+  // so a short allowance never goes on next week while tomorrow is still waiting.
+  const nearestFirst = async (pool) => {
+    const soon = (fx) => new Date(fx.fixture.date).getTime() < now + 3 * DAY;
+    const near = pool.filter(soon), later = pool.filter((fx) => !soon(fx));
+    if (near.length) await doMatches(near);
+    if (later.length) await doMatches(later);
+  };
+  const unrecorded = (fx) => !elsewhere.has(fx.fixture.id) && !have.get(primaryModel).has(fx.fixture.id);
+  if (only || ai === "all") { /* DeepSeek below does the picking */ }
+  else if (mode === "match") await nearestFirst(todo.filter((fx) => lacking(fx).length && !noFigures.has(fx.fixture.id)));
   else if (source === "auto") {
     // Second pass: whatever the league tables did not cover (cups, a missing or unreadable table) is asked for match by match.
     const left = todo.filter((fx) => unrecorded(fx) && !noFigures.has(fx.fixture.id));
-    if (left.length) { ratingsOn = false; await doMatches(left); }
+    if (left.length) { ratingsOn = false; await nearestFirst(left); }
+  }
+
+  // DeepSeek: every match still without a pick ("gaps"), or every match ("all").
+  const shownModels = only ? [AI_MODEL] : [MODEL_VERSION, AI_MODEL];
+  if (ai !== "off") {
+    try {
+      const done = new Set();
+      for (let i = 0; i < ids.length; i += 150) {
+        const rows = await sb(`/rest/v1/predictions?model=eq.${q.word(AI_MODEL)}&fixture_id=in.(${q.ints(ids.slice(i, i + 150))})&select=fixture_id`);
+        for (const r of rows || []) done.add(Number(r.fixture_id));
+      }
+      const pool = fixtures.filter((fx) => !done.has(fx.fixture.id) && unrecorded(fx));
+      if (pool.length) {
+        const { stats, ready } = only ? await gatherStats(pool, { budget, overTime, now }) : { stats: new Map(), ready: pool };
+        summary.withStats = ready.filter((fx) => stats.has(fx.fixture.id)).length;
+        const got = await predictWithAI(ready, { now, stats, deadline: started + Math.max(timeLimit, 52000) });
+        summary.ai = got.saved.length;
+        summary.predicted += got.saved.length;
+        if (got.error) summary.aiError = got.error;
+      }
+    } catch (e) { summary.aiError = String(e?.message || e).slice(0, 160); }
   }
 
   // Check again against the database itself: which listed matches still have no prediction?
   try {
     const found = new Set();
     for (let i = 0; i < ids.length; i += 150) {
-      const rows = await sb(`/rest/v1/predictions?model=eq.${q.word(MODEL_VERSION)}&fixture_id=in.(${q.ints(ids.slice(i, i + 150))})&select=fixture_id`);
+      const rows = await sb(`/rest/v1/predictions?model=in.(${q.words(!only && ai === "off" ? [MODEL_VERSION] : shownModels)})&fixture_id=in.(${q.ints(ids.slice(i, i + 150))})&select=fixture_id`);
       for (const r of rows || []) found.add(Number(r.fixture_id));
     }
     const missing = fixtures.filter((fx) => !found.has(fx.fixture.id) && !elsewhere.has(fx.fixture.id));

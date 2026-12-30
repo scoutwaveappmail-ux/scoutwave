@@ -93,7 +93,7 @@ export function PredictionCard(prediction, fx) {
         text("li", {}, `League average: ${prediction.basis.leagueAvgHome} home goals and ${prediction.basis.leagueAvgAway} away goals per game.` + (prediction.basis.formUsed ? " Recent form is included." : "")),
       ]),
     ]),
-    text("p", { className: "pred-disclaimer" }, "A statistical estimate from this season's results, not a guarantee and not betting advice."),
+    text("p", { className: "pred-disclaimer" }, "An AI estimate, not a guarantee and not betting advice."),
   ]);
 }
 

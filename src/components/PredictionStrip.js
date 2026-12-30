@@ -51,6 +51,7 @@ function marketSummary(prediction, fx, market) {
 
 const chip = (label, prob, picked, verdict) => h("span", { className: "ps-chip" + (picked ? " is-pick" : "") + verdict }, [text("b", {}, label), text("span", {}, prob + "%")]);
 const scoreTag = (score) => (score && Number.isFinite(score.home) ? h("span", { className: "ps-score", title: "Likely score" }, [text("small", {}, "Pred"), text("span", {}, score.home + "\u2013" + score.away)]) : null);
+const aiTag = (prediction) => (prediction.ai ? text("span", { className: "ps-ai", title: "AI estimate" }, "AI") : null);
 const resultIcon = (hit) => (hit === null ? null : h("span", { className: "ps-result " + (hit ? "hit" : "miss") }, [h("i", { "data-lucide": hit ? "circle-check" : "x", style: { width: "15px", height: "15px" } })]));
 
 // Any market other than 1X2: its chips, then the likely score, which every market keeps.
@@ -62,6 +63,7 @@ function marketStrip(prediction, fx, market) {
   return h("div", { className: "pred-strip", "aria-hidden": "true" }, [
     view?.line ? text("span", { className: "ps-line", title: "Goals added to the home score" }, (view.line > 0 ? "+" : "\u2212") + Math.abs(view.line)) : null,
     ...chips,
+    aiTag(prediction),
     scoreTag(prediction.likelyScore),
     resultIcon(hit),
   ]);
@@ -88,6 +90,7 @@ export function PredictionStrip(prediction, fx, market = "1x2") {
       const verdict = picked && actual ? (actual === key ? " hit" : " miss") : "";
       return h("span", { className: "ps-chip" + (picked ? " is-pick" : "") + verdict }, [text("b", {}, label), text("span", {}, probs[key] + "%")]);
     }),
+    aiTag(prediction),
     score && Number.isFinite(score.home) ? h("span", { className: "ps-score", title: "Likely score" }, [text("small", {}, "Pred"), text("span", {}, score.home + "\u2013" + score.away)]) : null,
     actual ? h("span", { className: "ps-result " + (actual === prediction.pick ? "hit" : "miss") }, [h("i", { "data-lucide": actual === prediction.pick ? "circle-check" : "x", style: { width: "15px", height: "15px" } })]) : null,
     ...markChips(marksOf(prediction, fx).slice(1)),
