@@ -35,7 +35,8 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
   const taken = []; // matches recorded from an earlier provider in this run
   for (const id of providerOrder(await providerSettings()).filter((i) => SECONDARY[i])) {
     const upcoming = [];
-    for (const i of [0, 1]) {
+    const ahead = Math.max(1, Math.min(14, Math.floor(setting("PREDICT_DAYS", 3)))); // today counts as day one
+    for (let i = 0; i < ahead; i++) {
       for (const fx of (await list(id, day(now + i * DAY))) || []) {
         if (fx.fixture?.status?.short === "NS" && Date.parse(fx.fixture.date) >= now + 10 * 60000 && fx.league?.id && fx.teams?.home?.id && fx.teams?.away?.id) upcoming.push(fx);
       }
@@ -69,7 +70,7 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
     out.daysRead = out.source === id ? daysRead : Math.min(out.daysRead, daysRead);
 
     // Skip matches already recorded, under this id or (same teams and time) under another provider's.
-    const stored = (await sb(`/rest/v1/predictions?kickoff=gte.${q.iso(now)}&kickoff=lt.${q.iso(now + 3 * DAY)}&select=fixture_id,kickoff,home_name,away_name&limit=2000`)) || [];
+    const stored = (await sb(`/rest/v1/predictions?kickoff=gte.${q.iso(now)}&kickoff=lt.${q.iso(now + ahead * DAY)}&model=eq.${q.word(MODEL_VERSION)}&select=fixture_id,kickoff,home_name,away_name&limit=2000`)) || [];
     const asList = stored.map((r) => ({ fixture: { id: r.fixture_id, date: r.kickoff }, teams: { home: { name: r.home_name }, away: { name: r.away_name } } })).concat(taken);
     const rows = [];
     for (const fx of upcoming) {

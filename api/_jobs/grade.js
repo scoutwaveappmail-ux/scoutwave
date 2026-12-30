@@ -42,15 +42,17 @@ async function gradeFromBackups(byDate, done, save, summary) {
       const open = rows.filter((r) => !done.has(Number(r.fixture_id)));
       if (!open.length || Date.now() > deadline) break;
       let list;
-      try { list = (await SECONDARY[id]("fixtures", new URLSearchParams({ date }), { allowEmpty: false }))?.body; } catch { continue; }
+      try { list = (await SECONDARY[id]("fixtures", new URLSearchParams({ date }), { allowEmpty: false }))?.body; } catch { list = null; }
+      if (!list) { (summary.noList ||= []).push(`${id} ${date}`); continue; } // shown in the admin message
       // "FT" only: after extra time or penalties these services don't give the 90-minute score.
       const finished = (list || []).filter((fx) => fx.fixture?.status?.short === "FT");
-      for (const row of open) {
+      // Ten at a time: one by one, a few hundred rows can outlast the function's 60 seconds.
+      await inBatches(open, 10, async (row) => {
         const ft = matchBackup(row, finished)?.score?.fulltime;
-        if (!Number.isFinite(ft?.home) || !Number.isFinite(ft?.away)) continue;
+        if (!Number.isFinite(ft?.home) || !Number.isFinite(ft?.away)) return;
         await save(row, ft.home, ft.away);
         summary.fromBackup = (summary.fromBackup || 0) + 1;
-      }
+      });
     }
   }
 }
@@ -60,7 +62,7 @@ async function gradeFromBackups(byDate, done, save, summary) {
 // ---------------------------------------------------------------------------
 export async function runGrade({ now = Date.now() } = {}) {
   const summary = { job: "grade", pending: 0, graded: 0, voided: 0, callsUsed: 0 };
-  const pending = await sb(`/rest/v1/predictions?status=eq.pending&kickoff=lt.${q.iso(now - 2 * 3600000)}&select=fixture_id,model,kickoff,home_name,away_name,probs,matrix&order=kickoff.asc&limit=600`);
+  const pending = await sb(`/rest/v1/predictions?status=eq.pending&kickoff=lt.${q.iso(now - 2 * 3600000)}&select=fixture_id,model,kickoff,home_name,away_name,probs,matrix&order=kickoff.desc&limit=600`);
   summary.pending = pending?.length || 0;
   summary.matches = new Set((pending || []).map((r) => Number(r.fixture_id))).size; // one row per model, several rows per match
   summary.gradedMatches = 0;
@@ -86,14 +88,16 @@ export async function runGrade({ now = Date.now() } = {}) {
     done.add(Number(row.fixture_id));
   };
 
-  for (const [date, all] of [...byDate.entries()].sort()) {
+  for (const [date, all] of [...byDate.entries()].sort().reverse()) {
     const rows = all.filter((r) => Number(r.fixture_id) < BACKUP_IDS); // API-Football only knows its own ids
     if (budget.noKey || !rows.length) continue;
-    const byId = /free/i.test(budget.plan || "");
-    const data = byId ? null : await football(budget, "fixtures", { date, timezone: "UTC", status: FINISHED });
+    // A free plan refuses the id lookup, and only reads dates from yesterday on: older ones are left to the backups.
+    const free = /free/i.test(budget.plan || "");
+    if (free && date < utcDate(now - DAY)) continue;
+    const data = await football(budget, "fixtures", { date, timezone: "UTC", status: FINISHED });
     let finished, answered = null; // answered: ids really looked up (null = the whole day)
     if (data) finished = new Map((data.response || []).map((fx) => [fx.fixture?.id, fx]));
-    else if (byId || budget.lastError?.kind === "plan") {
+    else if (!free && budget.lastError?.kind === "plan") {
       // This plan cannot list that date (old dates are often outside it): ask for the matches by id instead, 20 per request.
       finished = new Map();
       answered = new Set();
@@ -129,6 +133,6 @@ export async function runGrade({ now = Date.now() } = {}) {
     summary.voided++;
   }
   summary.callsUsed = budget.spent;
-  if (!summary.graded && (budget.statusError || budget.lastError)) summary.reason = [budget.statusError && `API-Football status check: ${budget.statusError}`, budget.lastError?.text].filter(Boolean).join("; ");
+  if (!summary.graded && (budget.statusError || budget.lastError || summary.noList)) summary.reason = [budget.statusError && `API-Football status check: ${budget.statusError}`, budget.lastError?.text, summary.noList && `no match list from: ${summary.noList.join(", ")}`].filter(Boolean).join("; ");
   return summary;
 }

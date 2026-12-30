@@ -1,7 +1,7 @@
 // Scheduled jobs (see supabase/cron.sql). The database calls this with
 //   Authorization: Bearer <CRON_SECRET>
 // so set CRON_SECRET in the Vercel environment variables. Nobody else can run it.
-//   /api/cron?task=predict   record predictions for the next 7 days (PREDICT_DAYS)
+//   /api/cron?task=predict   record predictions for the next 3 days (PREDICT_DAYS)
 //   /api/cron?task=grade     grade matches that have finished
 //   /api/cron?task=all       grade, then predict
 import { HttpError, safeEqual, env } from "./_admin.js";

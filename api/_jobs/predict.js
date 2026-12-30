@@ -17,7 +17,7 @@ const num = (name, fallback) => { const v = Number(env(name)); return Number.isF
 const utcDate = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 // ---------------------------------------------------------------------------
-// Job 1: predict the next PREDICT_DAYS days (default 7) of fixtures
+// Job 1: predict the next PREDICT_DAYS days (default 3) of fixtures
 //
 // Where the football API requests go, in this order of importance:
 //   1. The list of not-started matches per day, nearest day first. (Days further out are remembered for
@@ -98,7 +98,7 @@ async function predictFromApiFootball({ now }) {
   // A free football data plan cannot read the current season's league tables, and only sees today and tomorrow.
   // The plan name comes with the free status check, so such a plan is never sent a request it can only refuse.
   const freePlan = /free/i.test(budget.plan || "") && source !== "table";
-  const asked = Math.max(1, Math.min(14, Math.floor(num("PREDICT_DAYS", 7))));
+  const asked = Math.max(1, Math.min(14, Math.floor(num("PREDICT_DAYS", 3))));
   const days = freePlan ? Math.min(asked, 2) : asked;
   const summary = { job: "predict", model: MODEL_VERSION, days, budget: budget.calls, reserve: budget.reserve, quotaLeft: budget.quotaLeft, dailyLimit: budget.dailyLimit, keptFree: budget.keptFree, plan: budget.plan || null, fixtures: 0, predicted: 0, shadow: 0, noTable: 0, already: 0, uncovered: 0, odds: 0, notes: 0, leaguesSkipped: 0, writeErrors: 0, callsUsed: 0 };
 

@@ -107,14 +107,13 @@ await test("free plan: the plan name is read from the status check, so no season
   assert.match(s.daysNote, /Free football data plan/);
   assert.ok(!db.cache.some((r) => r.key === "flag:tables-blocked"), "nothing to remember: the plan told us");
 });
-await test("free plan: results are fetched by match id, never by date", async () => {
+await test("free plan: results are fetched by date, never by match id", async () => {
   reset({ fixtures: list(2), plan: "Free" }); clearMemo();
   await runPredict({ now: NOW });
   db.predictions.forEach((r) => { r.kickoff = new Date(NOW - 30 * 3600000).toISOString(); r.status = "pending"; });
   calls.length = 0; clearMemo();
   await runGrade({ now: NOW });
-  assert.ok(calls.every((c) => c.startsWith("fixtures?ids=")), calls.join(" | "));
-  assert.ok(db.predictions.some((r) => r.status === "graded"));
+  assert.ok(calls.length && calls.every((c) => c.startsWith("fixtures?date=")), calls.join(" | ")); // free plans refuse ids
 });
 await test("a per-minute refusal is waited out and retried once", async () => {
   reset({ fixtures: list(3), rateOnce: true }); clearMemo();

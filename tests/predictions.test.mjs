@@ -243,18 +243,18 @@ await test("predict job: refuses to run without quota", async () => {
   const s = await runPredict({ now: NOW });
   assert.ok(s.skipped); globalThis.fetch = keep;
 });
-await test("budget: spends what is left minus one, looks seven days ahead, and a low quota still predicts", async () => {
+await test("budget: spends what is left minus one, looks three days ahead, and a low quota still predicts", async () => {
   const { clearMemo } = await import("../api/_predict.js");
   const keep = globalThis.fetch, savedRows = db.predictions.slice(), savedBench = db.prediction_benchmarks.slice();
   const withQuota = (used) => { globalThis.fetch = async (url, init) => String(url).endsWith("/status") ? json({ response: { requests: { current: used, limit_day: 100 } } }) : keep(url, init); };
   try {
-    // 19 requests left -> at most 18 may be spent, and the seven day lists are all asked for
+    // 19 requests left -> at most 18 may be spent, and the three day lists are all asked for
     db.predictions.length = 0; db.prediction_benchmarks.length = 0; clearMemo();
     withQuota(81); const from = calls.football.length;
     const s = await runPredict({ now: NOW });
     const used = calls.football.slice(from);
     assert.equal(s.budget, 18); assert.equal(s.reserve, 1); assert.ok(used.length <= 18 && s.callsUsed === used.length, JSON.stringify(s));
-    assert.equal(used.filter((c) => c.startsWith("fixtures") && c.includes("status=NS")).length, 7, "seven day lists");
+    assert.equal(used.filter((c) => c.startsWith("fixtures") && c.includes("status=NS")).length, 3, "three day lists");
     assert.ok(s.predicted >= 1, "the quota is low, not empty: predictions are still made");
 
     // 3 requests left -> 2 may be spent: one day list and one table, enough for the current model
