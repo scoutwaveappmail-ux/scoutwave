@@ -1,4 +1,4 @@
--- Scheduled jobs (replaces the "crons" block that was in vercel.json).
+-- NOT NEEDED while vercel.json has a "crons" block: running both would start every job twice.
 -- The jobs call the backend on Vercel (https://myscoutwave.com/api/cron). Change the address if your domain differs.
 -- 1. First store the same value as the CRON_SECRET environment variable in Vercel, once, in the SQL editor:
 --      select vault.create_secret('PASTE_YOUR_CRON_SECRET_HERE', 'cron_secret');

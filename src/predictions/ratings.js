@@ -7,6 +7,7 @@
 // Ridge pull toward the average (RIDGE expected goals) keeps thin records sane. The scoreline grid,
 // draw calibration and outputs are shared with poisson-v2 (model.js).
 // Constants are sensible, not fitted: the side-by-side comparison in Admin > Predictions decides.
+import { scoreForPick } from "./metrics.js";
 import { scoreMatrix, summarize, drawBoostFor } from "./model.js";
 
 export const MODEL_VERSION = "ratings-v3";
@@ -74,7 +75,8 @@ export function predictFromMatches({ homeId, awayId, matches, now = Date.now(), 
   return {
     model: MODEL_VERSION,
     probs: { home: probs.home, draw: probs.draw, away: probs.away }, pick: top[0], pickProb: top[1], confidence,
-    xg: { home: r2(lh), away: r2(la) }, likelyScore: { home: probs.scores[0].home, away: probs.scores[0].away },
+    xg: { home: r2(lh), away: r2(la) }, likelyScore: (({ home, away }) => ({ home, away }))(scoreForPick(top[0], all)),
+    likelyScoreProb: Math.round(scoreForPick(top[0], all).p * 1000) / 10,
     topScores: probs.scores.map((s) => ({ home: s.home, away: s.away, p: Math.round(s.p * 1000) / 10 })),
     over25: probs.over25, under25: 100 - probs.over25, btts: probs.btts,
     top5: all.slice(0, 5).map((s) => ({ home: s.home, away: s.away, p: Math.round(s.p * 1000) / 10 })),

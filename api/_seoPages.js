@@ -5,6 +5,7 @@
 //   { notFound: true }                         a real 404 (the thing does not exist),
 //   { redirect: "/club/42-right-name" }        a 301 to the one correct address,
 //   null                                       "no data right now": the generic page is served and cached briefly.
+import { alignScore } from "../src/predictions/metrics.js";
 import { metaForPath, metaForFixture, metaForLeague, jsonLdSite, jsonLdFixture, normalizePath, SITE_NAME } from "../src/seoCore.js";
 import { jsonLdTeam, jsonLdPerson, jsonLdVenue, jsonLdItemList, isKnownPath, breadcrumbs, isDaySlug, dayInWindow, prettyDay, shiftDay, metaForDay, metaForLeaguePredictions } from "../src/seoEntities.js";
 import { siteOrigin, esc, footballData, slugOf, currentSeasonYear, TOP_LEAGUES } from "./_site.js";
@@ -85,7 +86,7 @@ async function storedPredictions(ids) {
     const rows = (await sb(`/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&fixture_id=in.(${q.ints(list)})&select=fixture_id,model,made_at,prediction`)) || [];
     for (const r of firstRows(rows)) { // the same row the app shows
       const id = Number(r.fixture_id);
-      const p = r.prediction || {};
+      const p = alignScore(r.prediction || {});
       out.set(id, { confidence: p.confidence || null, pick: p.pick || null, pickProb: p.pickProb ?? null, safe: p.safe || null, probs: p.probs || null, likelyScore: p.likelyScore || null, over25: p.over25 ?? null });
     }
   } catch { /* predictions are an extra: the page is served without them */ }
@@ -118,7 +119,7 @@ function predictionTable(fixtures, predictions) {
   }).join("");
   return `<table><thead><tr><th>Match</th><th>Kick-off</th><th>1</th><th>X</th><th>2</th><th>Pick</th><th>Score</th><th>Goals</th><th>Safer pick</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
-const LEGEND = "<p>1 is a home win, X a draw and 2 an away win. The percentages are the model's chances; Score is its likeliest result.</p>";
+const LEGEND = "<p>1 is a home win, X a draw and 2 an away win. The percentages are the model's chances; Score is the likeliest score for that pick.</p>";
 function predictionText(fx, stored) {
   if (!stored) return "";
   const home = fx.teams?.home?.name || "Home", away = fx.teams?.away?.name || "Away";

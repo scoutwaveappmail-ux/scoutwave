@@ -23,7 +23,7 @@ test("1X2, exact score, over 2.5 and BTTS all come from one normalised grid", ()
   near(sum((i, j) => i === j), p.exact.draw);
   near(sum((i, j) => i + j > 2), p.exact.over25);
   near(sum((i, j) => i && j), p.exact.btts);
-  assert.equal(p.matrix[p.likelyScore.home][p.likelyScore.away], Math.max(...p.matrix.flat()));
+  assert.equal(p.matrix[p.likelyScore.home][p.likelyScore.away], Math.max(...p.matrix.flatMap((row, i) => row.filter((_, j) => (i > j ? "home" : i < j ? "away" : "draw") === p.pick))));
 });
 
 test("swapping home and away changes the forecast the right way", () => {

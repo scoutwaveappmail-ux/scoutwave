@@ -4,6 +4,7 @@
 // Everything here is read through the same service-role helper as the rest of the admin API. Each part of the
 // insights report is fetched on its own and may come back null (for example when an optional table has not been
 // created yet): one missing table never blanks the whole page.
+import { alignScore } from "../src/predictions/metrics.js";
 import { sb, HttpError } from "./_admin.js";
 import { effective } from "./_account.js";
 import { q } from "./_query.js";
@@ -189,7 +190,7 @@ export async function listPredictions({ status = "upcoming", q: text = "", page 
     matches: list.slice(0, per).map((r) => ({
       id: r.fixture_id, league: r.league_name, home: r.home_name, away: r.away_name, kickoff: r.kickoff, status: r.status, madeAt: r.made_at,
       pick: r.prediction?.pick ?? null, probs: r.prediction?.probs ?? null, confidence: r.prediction?.confidence ?? null,
-      xg: r.prediction?.xg ?? null, score: r.prediction?.likelyScore ?? null, over25: r.prediction?.over25 ?? null, btts: r.prediction?.btts ?? null,
+      xg: r.prediction?.xg ?? null, score: alignScore(r.prediction)?.likelyScore ?? null, over25: r.prediction?.over25 ?? null, btts: r.prediction?.btts ?? null,
       result: r.home_goals != null && r.away_goals != null ? `${r.home_goals}-${r.away_goals}` : null,
       correct: r.status === "graded" ? !!r.grade?.pickCorrect : null, note: r.note || null,
     })),

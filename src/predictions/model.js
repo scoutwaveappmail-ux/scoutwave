@@ -22,7 +22,7 @@
 // The server records poisson-v1 beside this model on the same matches so the two can be compared
 // honestly (Admin > Predictions); keep a change only if it wins there.
 // A statistical estimate, not a guarantee, and not betting advice.
-import { safePickFromMatrix } from "./metrics.js";
+import { safePickFromMatrix, scoreForPick } from "./metrics.js";
 export const MODEL_VERSION = "poisson-v2";
 
 const MAX_GOALS = 15;            // 8 left out about 4% of a team's goal probability at the highest expected goals
@@ -285,7 +285,8 @@ export function predictFromTable({ homeId, awayId, rows, form = {} }) {
     probs: { home: probs.home, draw: probs.draw, away: probs.away },
     pick, pickProb, confidence,
     xg: { home: r2(xg.home), away: r2(xg.away) },
-    likelyScore: { home: probs.scores[0].home, away: probs.scores[0].away },
+    likelyScore: (({ home, away }) => ({ home, away }))(scoreForPick(pick, all)),
+    likelyScoreProb: Math.round(scoreForPick(pick, all).p * 1000) / 10,
     topScores: probs.scores.map((s) => ({ home: s.home, away: s.away, p: Math.round(s.p * 1000) / 10 })),
     over25: probs.over25, under25: 100 - probs.over25, btts: probs.btts,
     top5: all.slice(0, 5).map((s) => ({ home: s.home, away: s.away, p: Math.round(s.p * 1000) / 10 })),

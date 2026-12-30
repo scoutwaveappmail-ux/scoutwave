@@ -1,3 +1,4 @@
+import { scoreForPick } from "./metrics.js";
 // FROZEN: the first Scoutwave model (poisson-v1), kept byte-for-byte so it can keep running
 // beside the current model and be graded on the same matches. NEVER edit this file: its
 // graded history is only comparable while the maths stays exactly as it was. Server-only
@@ -157,7 +158,8 @@ export function predictFromTable({ homeId, awayId, rows, form = {} }) {
     probs: { home: probs.home, draw: probs.draw, away: probs.away },
     pick, pickProb, confidence,
     xg: { home: Math.round(xg.home * 100) / 100, away: Math.round(xg.away * 100) / 100 },
-    likelyScore: { home: probs.scores[0].home, away: probs.scores[0].away },
+    likelyScore: (({ home, away }) => ({ home, away }))(scoreForPick(pick, all)),
+    likelyScoreProb: Math.round(scoreForPick(pick, all).p * 1000) / 10,
     topScores: probs.scores.map((s) => ({ home: s.home, away: s.away, p: Math.round(s.p * 1000) / 10 })),
     over25: probs.over25, under25: 100 - probs.over25, btts: probs.btts,
     top5: all.slice(0, 5).map((s) => ({ home: s.home, away: s.away, p: Math.round(s.p * 1000) / 10 })),

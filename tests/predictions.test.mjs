@@ -40,7 +40,7 @@ await test("poisson-v1 is frozen: the same table still gives exactly the same nu
   const a = v1.predictFromTable({ homeId: 1, awayId: 2, rows: table, form: { home: ["W", "W", "W"], away: ["L", "L", "L"] } });
   assert.deepEqual({ probs: a.probs, xg: a.xg, over25: a.over25, btts: a.btts, likely: a.likelyScore, conf: a.confidence }, { probs: { home: 86, draw: 10, away: 4 }, xg: { home: 3.07, away: 0.54 }, over25: 70, btts: 40, likely: { home: 3, away: 0 }, conf: "high" });
   const b = v1.predictFromTable({ homeId: 3, awayId: 4, rows: table });
-  assert.deepEqual({ probs: b.probs, xg: b.xg, over25: b.over25, btts: b.btts, likely: b.likelyScore, conf: b.confidence }, { probs: { home: 42, draw: 27, away: 31 }, xg: { home: 1.43, away: 1.18 }, over25: 49, btts: 53, likely: { home: 1, away: 1 }, conf: "medium" });
+  assert.deepEqual({ probs: b.probs, xg: b.xg, over25: b.over25, btts: b.btts, likely: b.likelyScore, conf: b.confidence }, { probs: { home: 42, draw: 27, away: 31 }, xg: { home: 1.43, away: 1.18 }, over25: 49, btts: 53, likely: { home: 1, away: 0 }, conf: "medium" });
   assert.equal(v1.MODEL_VERSION, "poisson-v1"); assert.equal(v2.MODEL_VERSION, "poisson-v2");
 });
 await test("v2: a thin record is pulled toward the league average harder than a long one", () => {

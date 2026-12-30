@@ -44,7 +44,7 @@ export function PredictionCard(prediction, fx) {
     safeLine(prediction, fx),
     marksOf(prediction, fx).length ? h("div", { className: "pred-marks", "aria-label": "How the prediction did" }, markChips(marksOf(prediction, fx))) : null,
     h("div", { className: "pred-stats" }, [
-      stat("Likeliest exact score", likelyScore.home + " \u2013 " + likelyScore.away + (prediction.topScores?.[0] ? " (" + Math.round(prediction.topScores[0].p) + "% chance)" : "")),
+      stat("Predicted score", likelyScore.home + " \u2013 " + likelyScore.away + (prediction.likelyScoreProb != null ? " (" + Math.round(prediction.likelyScoreProb) + "% chance)" : "")),
       stat("Expected goals", xg.home.toFixed(1) + " \u2013 " + xg.away.toFixed(1)),
       stat("Over 2.5 goals", prediction.over25 + "%"),
       stat("Both teams score", prediction.btts + "%"),

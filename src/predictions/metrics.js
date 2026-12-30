@@ -13,6 +13,26 @@ export const logLoss1x2 = (probs, outcome) => -Math.log(clampP(probs[outcome] ??
 export const binaryBrier = (p, hit) => (p - (hit ? 1 : 0)) ** 2;
 export const binaryLogLoss = (p, hit) => -Math.log(clampP(hit ? p : 1 - p));
 
+// The predicted score must agree with the pick (home pick: home scores more). The single likeliest score overall is
+// often 1-1 even when one side is the clear pick, so take the likeliest score among those that match the pick.
+export function scoreForPick(pick, scores) {
+  let best = null;
+  for (const s of scores) if (outcomeOf(s.home, s.away) === pick && (!best || s.p > best.p)) best = s;
+  return best;
+}
+export const gridScores = (matrix) => (Array.isArray(matrix) ? matrix.flatMap((row, i) => row.map((p, j) => ({ home: i, away: j, p }))) : []);
+
+// Repairs a stored prediction whose score contradicts its pick. Uses only what was recorded before kick-off.
+export function alignScore(prediction, matrix) {
+  const { pick, likelyScore: s } = prediction || {};
+  if (!pick || !s || outcomeOf(s.home, s.away) === pick) return prediction;
+  const grid = gridScores(matrix).map((x) => ({ ...x, p: Math.round(x.p * 1000) / 10 }));
+  const found = scoreForPick(pick, grid.length ? grid : [...(prediction.top5 || []), ...(prediction.topScores || [])]);
+  // No grid and no listed score fits: the smallest score that does.
+  const score = found || (pick === "home" ? { home: 1, away: 0 } : pick === "away" ? { home: 0, away: 1 } : { home: 1, away: 1 });
+  return { ...prediction, likelyScore: { home: score.home, away: score.away }, likelyScoreProb: found?.p ?? null };
+}
+
 // The "safer pick": of four markets that are often very likely (home or draw, away or draw, over 1.5 goals, under 3.5
 // goals) the likeliest one, kept only when the model puts it at 80% or more. Not every match has one. matrix[i][j] =
 // P(home scores i, away scores j). Worked out from the stored score grid, so past predictions can be graded on it.
