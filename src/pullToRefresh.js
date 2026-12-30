@@ -22,6 +22,7 @@ const GAP = 8; // breathing room between the dial and the content edge
 let onRefresh = null; // set by App.js: null on screens that opt out
 let root = null, icon = null;
 let startX = 0, axisLocked = false; // a gesture is a pull or a sideways swipe, never both
+let onRow = false;
 let startY = 0, pulling = false, refreshing = false;
 let topAtStart = false; // the finger went down while the page was scrolled to the very top
 let safeTop = 0; // notch / status-bar inset, so the dial clears it
@@ -50,6 +51,17 @@ function insideOwnScroller(target) {
     if (el.matches?.('[role="dialog"], [aria-modal="true"], #share-sheet-root')) return true;
     const overflowY = getComputedStyle(el).overflowY;
     if ((overflowY === "auto" || overflowY === "scroll") && el.scrollHeight > el.clientHeight && el.scrollTop > 0) return true;
+  }
+  return false;
+}
+
+// True when the touch began on a row that swipes sideways (match tabs, chips,
+// date strip). Cancelling its first touchmove would freeze the row for the
+// whole gesture, so such a touch must show its direction first.
+function insideSideScroller(target) {
+  for (let el = target instanceof Element ? target : target?.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+    const overflowX = getComputedStyle(el).overflowX;
+    if ((overflowX === "auto" || overflowX === "scroll") && el.scrollWidth > el.clientWidth) return true;
   }
   return false;
 }
@@ -123,6 +135,7 @@ function onTouchStart(event) {
   topAtStart = false;
   if (event.touches.length !== 1 || pageScrollTop() > 0 || insideOwnScroller(event.target)) return;
   topAtStart = true;
+  onRow = insideSideScroller(event.target);
   startY = event.touches[0].clientY;
   startX = event.touches[0].clientX;
   axisLocked = false;
@@ -137,6 +150,10 @@ function onTouchMove(event) {
   if (!topAtStart || event.touches.length !== 1) return;
   const delta = event.touches[0].clientY - startY;
   const sideways = Math.abs(event.touches[0].clientX - startX);
+
+  // A finger rarely moves dead straight: on a swipeable row, wait until it has
+  // gone far enough to tell sideways from down.
+  if (onRow && !axisLocked && Math.max(Math.abs(delta), sideways) < 8) return;
 
   // A sideways swipe (days, tabs, chips) is left to the browser. Once clearly a pull, drifting sideways is fine.
   if (!axisLocked && sideways > 6 && sideways > Math.abs(delta)) {

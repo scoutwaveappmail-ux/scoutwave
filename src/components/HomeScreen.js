@@ -104,17 +104,31 @@ export function HomeScreen(props) {
         observeFixtures(rows, { only: store.getState().favorites.match || [] });
         // A redraw of the whole list stutters and can jump, so it is kept for a match added, removed or changing
         // status. Goals and minutes are written into the rows already on screen.
-        if (shape(rows) !== shape(lastRows)) return void showRows(rows);
+        // Rebuilding the list would reload every ad in it (extra ad views and a blank flash). So in the unfiltered
+        // list, a match that only changed status has just its own row replaced.
+        const ids = (list) => list.map((fx) => fx.fixture?.id).sort().join(",");
+        const changed = shape(rows) !== shape(lastRows);
+        if (changed && (ids(rows) !== ids(lastRows) || statusFilter !== "all" || matchFilter !== "all")) return void showRows(rows);
+        const before = new Map(lastRows.map((fx) => [fx.fixture?.id, fx.fixture?.status?.short]));
         const fresh = new Map(rows.map((fx) => [fx.fixture?.id, fx]));
         // The same objects are kept and updated, so rows still waiting to be drawn get the new numbers too.
         for (const fx of lastRows) {
           Object.assign(fx, fresh.get(fx.fixture?.id));
           const row = content.querySelector(`[data-fixture="${Number(fx.fixture?.id)}"]`);
           if (!row) continue;
+          if (before.get(fx.fixture?.id) !== fx.fixture?.status?.short) {
+            row.replaceWith(MatchRow(fx, {
+              isFavorite: (store.getState().favorites.match || []).includes(fx.fixture?.id),
+              onOpen: props.onOpenMatch,
+              onToggleFavorite: props.onToggleFavorite,
+            }));
+            continue;
+          }
           row.querySelectorAll(".ios-score").forEach((node, i) => { node.textContent = (i ? fx.goals?.away : fx.goals?.home) ?? "\u2013"; });
           const minute = isLive(fx.fixture?.status?.short) && row.querySelector(".ios-live-status span:last-child");
           if (minute) minute.textContent = statusLabel(fx);
         }
+        if (changed) import("../predictions/tracker.js").then((m) => m.gradeFixtures(lastRows)).catch(() => {});
       } catch {
         // Keep showing the last good list; the next tick retries.
       }

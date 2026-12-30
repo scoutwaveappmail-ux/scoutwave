@@ -21,6 +21,8 @@
   var s = document.createElement("script");
   s.setAttribute("data-cfasync", "false");
   s.async = true;
+  // Blocked or unreachable ad script: tell the app, so it can close the empty box.
+  s.onerror = function () { window.parent.postMessage("scoutwave-ad-failed", "*"); };
   s.src = "https://czernik.org/22/" + key;
   document.body.appendChild(s);
 })();

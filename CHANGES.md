@@ -1,3 +1,11 @@
+# Changes: logos
+- A logo from media.api-sports.io that fails to load is retried through /api/image-proxy.
+
+# Changes: ads
+- Live status updates in the All list no longer rebuild the list, so ads are not reloaded.
+- A blocked ad script now removes its empty box.
+- The ad frame may also be shown on www.myscoutwave.com.
+
 # Changes: match tabs
 - Match page tabs are now Summary, Predictions, Odds, Stats, Line-up, Standings, H2H, in Scoutwave's red underline style.
 - Events stay on Summary; player ratings moved under Line-up; head to head has its own tab.

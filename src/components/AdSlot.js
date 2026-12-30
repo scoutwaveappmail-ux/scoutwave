@@ -14,6 +14,13 @@ const SANDBOX = "allow-scripts allow-same-origin allow-popups allow-popups-to-es
 
 export const adsAllowed = () => isFeatureOn("ads") && window.location.origin !== AD_ORIGIN && !store.getState().isVip;
 
+// An ad frame that could not load its ad asks for its space to be removed. Only our own ad origin is believed.
+window.addEventListener?.("message", (event) => {
+  if (event.origin !== AD_ORIGIN || event.data !== "scoutwave-ad-failed") return;
+  const failed = [...document.querySelectorAll("iframe.ad-frame")].find((node) => node.contentWindow === event.source);
+  failed?.closest(".ad-slot, .ad-rail")?.remove();
+});
+
 function frame(unit) {
   return h("iframe", {
     className: "ad-frame",

@@ -68,7 +68,15 @@ export function h(tag, props = {}, children = []) {
   // A failed or address-less image gets "img-failed" (hidden by CSS) instead of a broken icon and alt text.
   if (tag === "img") {
     const fail = () => { el.classList?.add("img-failed"); el.setAttribute("alt", ""); };
-    el.addEventListener("error", fail, { once: true });
+    // A crest the phone can't get straight from the football image host is asked for again through our own
+    // domain (api/image-proxy.js). Only a second failure hides it.
+    const src = el.getAttribute("src") || "";
+    if (src.startsWith("https://media.api-sports.io/")) {
+      el.addEventListener("error", () => {
+        el.addEventListener("error", fail, { once: true });
+        el.setAttribute("src", "/api/image-proxy?url=" + encodeURIComponent(src));
+      }, { once: true });
+    } else el.addEventListener("error", fail, { once: true });
     if (!el.getAttribute("src")) fail();
   }
 
