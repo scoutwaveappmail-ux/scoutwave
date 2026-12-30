@@ -1,3 +1,8 @@
+# Changes: check and recheck predictions
+- The prediction job now asks match by match for anything the league tables did not cover, then checks the database for listed matches still without a pick (`missing`, `tooFewGames` in the run result).
+- Teams with too few games are remembered for 12 hours so they are not paid for every hour.
+- The app asks again every 5 minutes for upcoming matches that have no pick, and they appear without reloading.
+
 # Changes: market sort on Games
 - A second swipeable row under the status chips: 1X2, Over/Under 2.5, Half time, HT/FT, BTTS, Double chance, Handicap, Corners, Cards. It stays under the day strip while scrolling.
 - The likely score ("Pred") shows in every market. Tapping a market redraws only the prediction lines, so the list and ads stay put.

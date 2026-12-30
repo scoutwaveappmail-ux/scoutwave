@@ -178,6 +178,10 @@ async function predictFromApiFootball({ now }) {
   const ordered = [...leagues.values()].sort((a, b) => leaguePriority(a, boost) - leaguePriority(b, boost) || b.score - a.score || b.fixtures.length - a.fixtures.length);
   const wantOdds = env("PREDICT_ODDS") === "1";
   const saved = [];                     // rows that really reached the database, for the notes
+  // Matches whose teams have too few games for a pick. Remembered for 12 hours so hourly runs don't pay to ask again.
+  const NO_FIGURES = "flag:no-figures";
+  const noFigures = new Set((await storedGet(NO_FIGURES, 720))?.ids || []);
+  const rejected = new Set();
   let waitingForTable = ordered.length; // competitions that have not had their table yet
   // A request beyond the tables is only spent if every competition still waiting for its table can still get one.
   const spare = () => budget.calls - budget.spent > waitingForTable;
@@ -196,7 +200,7 @@ async function predictFromApiFootball({ now }) {
       if (needsMatches && !matches) continue; // no season results this run: try again next run
       const prediction = predict({ homeId, awayId, rows: table, form, matches, now });
       // No current forecast means no comparison rows either: the app would show one of them as the pick.
-      if (!prediction) { if (primary) { summary.noTable++; break; } continue; }
+      if (!prediction) { if (primary) { summary.noTable++; rejected.add(fx.fixture.id); break; } continue; }
       const { matrix, exact, ...shown } = prediction;
       shown.fixtureId = fx.fixture.id;
       const eye = primary ? thirdEye({ pick: shown.pick, homeId, awayId, rows: table, form, matches, now }) : null;
@@ -228,6 +232,7 @@ async function predictFromApiFootball({ now }) {
         summary.odds += benchmarks.length;
       }
       saved.push(...rows);
+      for (const r of rows) have.get(r.model)?.add(r.fixture_id);
       const primaryRows = rows.filter((r) => r.model === MODEL_VERSION).length;
       summary.predicted += primaryRows; summary.shadow += rows.length - primaryRows;
       return true;
@@ -307,7 +312,7 @@ async function predictFromApiFootball({ now }) {
         }
         refused = 0; empty = 0;
         for (const r of rowsFromPredictions(data.response?.[0])) teams.set(r.team.id, r);
-        done++; waiting.push(fx);
+        done++; waiting.push(fx); rejected.delete(fx.fixture.id);
         if (waiting.length >= 30) await flush();
       }
       await flush();
@@ -326,7 +331,29 @@ async function predictFromApiFootball({ now }) {
     if (outcome === "denied" && source === "auto") { delete budget.errorLog?.standings; mode = "match"; ratingsOn = false; await storedPut(BLOCKED, { at: new Date(now).toISOString() }, 720); }
   }
   summary.mode = mode;
-  if (mode === "match") await doMatches(todo.filter((fx) => lacking(fx).length && !doneLeagues.has(`${fx.league.id}:${fx.league.season}`)));
+  const unrecorded = (fx) => !elsewhere.has(fx.fixture.id) && !have.get(MODEL_VERSION).has(fx.fixture.id);
+  if (mode === "match") await doMatches(todo.filter((fx) => lacking(fx).length && !noFigures.has(fx.fixture.id)));
+  else if (source === "auto") {
+    // Second pass: whatever the league tables did not cover (cups, a missing or unreadable table) is asked for match by match.
+    const left = todo.filter((fx) => unrecorded(fx) && !noFigures.has(fx.fixture.id));
+    if (left.length) { ratingsOn = false; await doMatches(left); }
+  }
+
+  // Check again against the database itself: which listed matches still have no prediction?
+  try {
+    const found = new Set();
+    for (let i = 0; i < ids.length; i += 150) {
+      const rows = await sb(`/rest/v1/predictions?model=eq.${q.word(MODEL_VERSION)}&fixture_id=in.(${q.ints(ids.slice(i, i + 150))})&select=fixture_id`);
+      for (const r of rows || []) found.add(Number(r.fixture_id));
+    }
+    const missing = fixtures.filter((fx) => !found.has(fx.fixture.id) && !elsewhere.has(fx.fixture.id));
+    for (const fx of missing) if (rejected.has(fx.fixture.id)) noFigures.add(fx.fixture.id);
+    summary.missing = missing.length;
+    summary.tooFewGames = missing.filter((fx) => noFigures.has(fx.fixture.id)).length;
+    summary.uncovered = summary.missing - summary.tooFewGames;
+    if (!summary.uncovered) summary.leaguesSkipped = 0; // the second pass made up for them
+    if (rejected.size) await storedPut(NO_FIGURES, { ids: [...noFigures].slice(-2000) }, 720);
+  } catch { /* the check is extra: the figures counted while saving stand */ }
 
   // Optional plain-language notes, most confident matches first, capped. They are added to rows already saved,
   // and skipped when the run is close to its time limit.

@@ -126,10 +126,12 @@ await test("when per-match answers are refused too, it stops after two refusals 
   assert.equal(s.predicted, 0); assert.equal(calls.filter((c) => c.startsWith("predictions")).length, 2, "no more requests wasted");
   assert.match(s.skipped, /refused 2 "predictions" requests: plan: This endpoint is not included/);
 });
-await test("a plan that can read tables still predicts per competition", async () => {
-  reset({ fixtures: list(2), tablesOpen: true }); clearMemo();
+await test("a plan that can read tables asks match by match only for what the tables did not cover, then checks", async () => {
+  reset({ fixtures: list(3), tablesOpen: true }); clearMemo(); // the table answer is empty, so no match is covered by it
   const s = await runPredict({ now: NOW });
-  assert.equal(s.mode, "table"); assert.equal(calls.filter((c) => c.startsWith("predictions")).length, 0);
+  assert.equal(s.mode, "table"); assert.equal(calls.filter((c) => c.startsWith("standings")).length, 1);
+  assert.equal(calls.filter((c) => c.startsWith("predictions")).length, 3);
+  assert.equal(s.predicted, 3, JSON.stringify(s)); assert.equal(s.missing, 0); assert.equal(s.uncovered, 0);
 });
 await test("grading: a plan that refuses old dates still grades by match id, and only finished matches count", async () => {
   reset({ fixtures: list(2) }); clearMemo();
@@ -144,3 +146,4 @@ await test("grading: a plan that refuses old dates still grades by match id, and
   assert.equal(s.graded, graded.length);
 });
 console.log(`\n${passed} passed`);
+

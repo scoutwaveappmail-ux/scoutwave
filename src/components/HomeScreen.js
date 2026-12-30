@@ -158,6 +158,12 @@ export function HomeScreen(props) {
     }, pollMs(60_000));
   }
 
+  // Matches still without a pick are checked again every 5 minutes, in case the server has recorded one since.
+  const recheck = window.setInterval(() => {
+    if (!root.isConnected) return void window.clearInterval(recheck);
+    if (!document.hidden) content.querySelectorAll("[data-fixture]").forEach((row) => row.recheckPrediction?.());
+  }, 5 * 60_000 + 1000);
+
   let drawn = 0;
   function showRows(rows) {
     lastRows = rows;
