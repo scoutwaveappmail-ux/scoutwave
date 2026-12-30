@@ -1,0 +1,86 @@
+diff -ru /tmp/orig/scripts/backtest.mjs ./scripts/backtest.mjs
+--- /tmp/orig/scripts/backtest.mjs	2026-12-30 10:08:03.660573664 +0000
++++ ./scripts/backtest.mjs	2026-12-30 10:08:03.685520842 +0000
+@@ -7,7 +7,7 @@
+ const file = JSON.parse(readFileSync(process.argv[2], "utf8"));
+ const matches = matchesFrom(file.response || file);
+ const lines = [], bins = Array.from({ length: 10 }, () => ({ n: 0, p: 0, hit: 0 }));
+-let n = 0, brier = 0, loss = 0;
++let n = 0, brier = 0, loss = 0, exact = 0, top3 = 0;
+ for (const { match: m, features } of buildFeatures(matches)) {
+   const before = matches.filter((x) => x.date + 3 * 3600000 <= m.date);
+   const p = predictFromMatches({ homeId: m.home, awayId: m.away, matches: before, now: m.date });
+@@ -15,6 +15,8 @@
+   const result = outcomeOf(m.hg, m.ag), { home, draw, away } = p.exact;
+   const probs = { home, draw, away };
+   brier += brier1x2({ home, draw, away }, result); loss += logLoss1x2({ home, draw, away }, result); n++;
++  exact += p.likelyScore.home === m.hg && p.likelyScore.away === m.ag ? 1 : 0;
++  top3 += p.topScores.some((s) => s.home === m.hg && s.away === m.ag) ? 1 : 0;
+   const top = Math.max(home, draw, away), bin = bins[Math.min(9, Math.floor(top * 10))];
+   bin.n++; bin.p += top; bin.hit += probs[result] === top ? 1 : 0;
+   const row = { date: new Date(m.date).toISOString(), home: m.home, away: m.away, ...features, pHome: home, pDraw: draw, pAway: away, result };
+@@ -24,4 +26,4 @@
+ if (!n) throw new Error("Not enough finished matches to back-test (needs more than 20).");
+ const ece = bins.reduce((s, b) => s + Math.abs(b.hit - b.p), 0) / n;
+ writeFileSync("features.csv", lines.join("\n") + "\n");
+-console.log({ matches: n, logLoss: +(loss / n).toFixed(4), brier: +(brier / n).toFixed(4), calibrationError: +ece.toFixed(4) });
++console.log({ matches: n, logLoss: +(loss / n).toFixed(4), brier: +(brier / n).toFixed(4), calibrationError: +ece.toFixed(4), exactScore: +(exact / n).toFixed(4), top3Score: +(top3 / n).toFixed(4) });
+diff -ru /tmp/orig/src/predictions/features.js ./src/predictions/features.js
+--- /tmp/orig/src/predictions/features.js	2026-12-30 10:08:03.659443018 +0000
++++ ./src/predictions/features.js	2026-12-30 10:08:03.684917710 +0000
+@@ -6,7 +6,9 @@
+ export function buildFeatures(matches) {
+   const sorted = [...matches].sort((a, b) => a.date - b.date);
+   const teams = new Map();
+-  const team = (id) => teams.get(id) || teams.set(id, { elo: ELO_START, last: [], played: null }).get(id);
++  const meetings = new Map(); // pair of team ids -> their earlier matches
++  const pair = (x, y) => [x, y].sort().join(":");
++  const team = (id) => teams.get(id) || teams.set(id, { elo: ELO_START, last: [], home: [], away: [], played: null }).get(id);
+   const expected = (h, a) => 1 / (1 + 10 ** ((a.elo - h.elo - ELO_HOME) / 400));
+   const mean = (list, f) => (list.length ? list.reduce((s, x) => s + f(x), 0) / list.length : null);
+ 
+@@ -16,6 +18,9 @@
+     const margin = Math.log2(Math.max(1, Math.abs(m.hg - m.ag)) + 1); // bigger wins move ratings more
+     const move = ELO_K * margin * (result - expected(h, a));
+     h.elo += move; a.elo -= move;
++    meetings.set(pair(m.home, m.away), [...(meetings.get(pair(m.home, m.away)) || []), m].slice(-5));
++    h.home = [...h.home, { pts: m.hg > m.ag ? 3 : m.hg === m.ag ? 1 : 0 }].slice(-5);
++    a.away = [...a.away, { pts: m.ag > m.hg ? 3 : m.hg === m.ag ? 1 : 0 }].slice(-5);
+     for (const [t, gf, ga] of [[h, m.hg, m.ag], [a, m.ag, m.hg]]) {
+       t.last = [...t.last, { gf, ga, pts: gf > ga ? 3 : gf === ga ? 1 : 0 }].slice(-5);
+       t.played = m.date;
+@@ -28,15 +33,21 @@
+     while (done < sorted.length && sorted[done].date + FINISHED_AFTER <= m.date) learn(sorted[done++]);
+     const side = (id) => {
+       const t = team(id);
+-      return { elo: t.elo, points: mean(t.last, (x) => x.pts), gf: mean(t.last, (x) => x.gf), ga: mean(t.last, (x) => x.ga), rest: t.played === null ? null : (m.date - t.played) / DAY };
++      return { elo: t.elo, points: mean(t.last, (x) => x.pts), gf: mean(t.last, (x) => x.gf), ga: mean(t.last, (x) => x.ga), rest: t.played === null ? null : (m.date - t.played) / DAY,
++        blank: mean(t.last, (x) => (x.gf === 0 ? 1 : 0)), clean: mean(t.last, (x) => (x.ga === 0 ? 1 : 0)) };
+     };
+     const h = side(m.home), a = side(m.away);
++    const met = meetings.get(pair(m.home, m.away)) || [];
++    const goalsOf = (x, id) => (x.home === id ? x.hg : x.ag);
+     return {
+       match: m,
+       features: {
+         eloHome: h.elo, eloAway: a.elo, eloExpected: expected(h, a),
+         formHome: h.points, formAway: a.points, scoredHome: h.gf, scoredAway: a.gf,
+         concededHome: h.ga, concededAway: a.ga, restHome: h.rest, restAway: a.rest,
++        venueFormHome: mean(team(m.home).home, (x) => x.pts), venueFormAway: mean(team(m.away).away, (x) => x.pts),
++        blankHome: h.blank, blankAway: a.blank, cleanHome: h.clean, cleanAway: a.clean,
++        h2hGames: met.length, h2hGoalDiff: mean(met, (x) => goalsOf(x, m.home) - goalsOf(x, m.away)),
+       },
+     };
+   });
+diff -ru /tmp/orig/sw.js ./sw.js
+--- /tmp/orig/sw.js	2026-12-30 10:08:03.659744013 +0000
++++ ./sw.js	2026-12-30 10:09:09.938507425 +0000
+@@ -8,7 +8,7 @@
+ //   - images / fonts: cache first.
+ //   - API and auth traffic is never cached here (the app caches API data itself).
+ // CACHE is stamped by scripts/build-shell.mjs from the files' contents, so every change drops the old cache.
+-const CACHE = "scoutwave-shell-611488016d";
++const CACHE = "scoutwave-shell-2c7ed40679";
+ const NAV_TIMEOUT_MS = 2500;
+ const CODE_TIMEOUT_MS = 5000;
+ const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png"];

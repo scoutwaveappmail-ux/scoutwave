@@ -160,3 +160,64 @@ export function gradeBenchmark(bench, h, a) {
   }
   return out;
 }
+
+// Extra figures for the match card. Goal counts, clean sheets and first scorer come from the score grid.
+// First scorer assumes both sides' scoring rates keep the same ratio all match. The half split is an
+// assumption (about 45% of goals before half time), not something fitted to Scoutwave's data.
+const FIRST_HALF_SHARE = 0.45;
+// Assumed share of goals per 15 minutes (first three add up to FIRST_HALF_SHARE). Not fitted.
+const INTERVALS = [["0-15", 0.13], ["16-30", 0.15], ["31-45", 0.17], ["46-60", 0.17], ["61-75", 0.18], ["76-90", 0.20]];
+// Percent chance of 0, 1 and 2+ goals for a Poisson mean.
+function goalSpread(mean) {
+  const none = Math.round(Math.exp(-mean) * 100), one = Math.round(mean * Math.exp(-mean) * 100);
+  return [none, one, 100 - none - one];
+}
+export function detailFromMatrix(matrix, xg) {
+  if (!Array.isArray(matrix) || !matrix.length) return null;
+  const goals = [0, 0, 0, 0, 0]; // 0, 1, 2, 3, 4+
+  let total = 0, csHome = 0, csAway = 0;
+  matrix.forEach((row, i) => row.forEach((p, j) => {
+    total += p;
+    goals[Math.min(4, i + j)] += p;
+    if (j === 0) csHome += p;
+    if (i === 0) csAway += p;
+  }));
+  if (!(total > 0.9)) return null;
+  const pct = (v) => Math.round(v * 100);
+  const exactGoals = goals.map((v) => pct(v / total));
+  const none = goals[0] / total;
+  const lh = Number(xg?.home), la = Number(xg?.away);
+  const rates = lh > 0 && la > 0;
+  const half = (share) => pct(1 - Math.exp(-(lh + la) * share)); // chance of at least one goal
+  return {
+    exactGoals,
+    over05: pct(1 - none), over15: pct((goals[2] + goals[3] + goals[4]) / total), over35: pct(goals[4] / total),
+    cleanSheet: { home: pct(csHome / total), away: pct(csAway / total) },
+    firstGoal: rates ? { home: pct((1 - none) * lh / (lh + la)), away: pct((1 - none) * la / (lh + la)), none: pct(none) } : null,
+    goalTiming: rates ? INTERVALS.map(([minutes, share]) => ({ minutes, goal: pct(1 - Math.exp(-(lh + la) * share)) })) : null,
+    halfGoals: rates ? { first: goalSpread((lh + la) * FIRST_HALF_SHARE), second: goalSpread((lh + la) * (1 - FIRST_HALF_SHARE)) } : null,
+    halfGoal: rates ? { first: half(FIRST_HALF_SHARE), second: half(1 - FIRST_HALF_SHARE) } : null,
+  };
+}
+
+// Live chances for the 90-minute result: goals still to come (pre-match expected goals, scaled by the time
+// left) added to the current score. Red cards, injuries and tactics are ignored. Not yet back-tested.
+export function liveFromScore(xg, score, status, minute) {
+  const lh = Number(xg?.home), la = Number(xg?.away), h = Number(score?.home), a = Number(score?.away);
+  const m = status === "HT" ? 45 : Number(minute);
+  if (!["1H", "HT", "2H"].includes(status) || !(lh > 0 && la > 0) || score?.home == null || score?.away == null || !(m >= 0)) return null;
+  const share = status === "2H"
+    ? (1 - FIRST_HALF_SHARE) * Math.max(3, 90 - m) / 45
+    : (1 - FIRST_HALF_SHARE) + FIRST_HALF_SHARE * Math.max(0, 45 - m) / 45;
+  const pmf = (l) => { const out = [Math.exp(-l)]; for (let k = 1; k <= 10; k++) out.push(out[k - 1] * l / k); return out; };
+  const ph = pmf(lh * share), pa = pmf(la * share);
+  let home = 0, draw = 0, away = 0, total = 0, best = { p: -1 };
+  ph.forEach((x, i) => pa.forEach((y, j) => {
+    const p = x * y, fh = h + i, fa = a + j;
+    total += p;
+    if (fh > fa) home += p; else if (fh === fa) draw += p; else away += p;
+    if (p > best.p) best = { p, home: fh, away: fa };
+  }));
+  const pct = (v) => Math.round(v / total * 100);
+  return { home: pct(home), draw: pct(draw), away: pct(away), score: { home: best.home, away: best.away }, scoreProb: pct(best.p), moreGoal: pct(total - ph[0] * pa[0]) };
+}

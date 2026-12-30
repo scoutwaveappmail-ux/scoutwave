@@ -1,4 +1,5 @@
 // Job 1: record predictions.
+import { thirdEye, lowerConfidence } from "../../src/predictions/thirdEye.js";
 import { env, sb } from "../_admin.js";
 import { tableFor, MODEL_VERSION } from "../../src/predictions/model.js";
 import { ALL_MODELS } from "../_models.js";
@@ -198,6 +199,11 @@ async function predictFromApiFootball({ now }) {
       if (!prediction) { if (primary) { summary.noTable++; break; } continue; }
       const { matrix, exact, ...shown } = prediction;
       shown.fixtureId = fx.fixture.id;
+      const eye = primary ? thirdEye({ pick: shown.pick, homeId, awayId, rows: table, form, matches, now }) : null;
+      if (eye) {
+        shown.thirdEye = eye;
+        if (eye.verdict === "caution") shown.confidence = lowerConfidence(shown.confidence);
+      }
       const row = {
         fixture_id: fx.fixture.id, model, made_at: new Date(now).toISOString(), kickoff: new Date(fx.fixture.date).toISOString(),
         league_id: fx.league.id, league_name: String(fx.league.name || "").slice(0, 80), season: fx.league.season,

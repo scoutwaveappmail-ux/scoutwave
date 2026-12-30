@@ -1,3 +1,4 @@
+import { liveFromScore } from "../predictions/metrics.js";
 import { h, text } from "../utils/h.js";
 import { pickLabel } from "../predictions/engine.js";
 import { marksOf, markChips } from "./PredictionStrip.js";
@@ -29,6 +30,38 @@ function safeLine(prediction, fx) {
 
 const stat = (label, value) => h("div", { className: "pred-stat" }, [text("span", {}, label), text("strong", { className: "mono" }, value)]);
 
+const EYE = { backs: "Backs the pick", mixed: "Mixed signals", caution: "Caution: signals point elsewhere" };
+const eyeLine = (eye, fx) => {
+  if (!eye) return null;
+  const name = (k) => (k === "draw" ? "level" : fx.teams?.[k]?.name || k);
+  return h("div", { className: "pred-safe" }, [text("span", { className: "eyebrow" }, "Third Eye"), text("strong", {}, EYE[eye.verdict]),
+    ...eye.checks.map((c) => text("span", { className: "pred-fact" }, c.label + ": " + name(c.leans)))]);
+};
+
+const detailBlock = (d, fx) => {
+  if (!d) return null;
+  const home = fx.teams?.home?.name, away = fx.teams?.away?.name;
+  return h("div", { className: "pred-stats" }, [
+    stat("Over 0.5 / 1.5 / 3.5", `${d.over05}% / ${d.over15}% / ${d.over35}%`),
+    stat("Goals 0 / 1 / 2 / 3 / 4+", d.exactGoals.join(" / ") + " %"),
+    stat("Clean sheet", `${home} ${d.cleanSheet.home}%, ${away} ${d.cleanSheet.away}%`),
+    d.firstGoal ? stat("First goal", `${home} ${d.firstGoal.home}%, ${away} ${d.firstGoal.away}%, none ${d.firstGoal.none}%`) : null,
+    d.halfGoal ? stat("A goal in 1st / 2nd half (estimate)", `${d.halfGoal.first}% / ${d.halfGoal.second}%`) : null,
+  ]);
+};
+
+const liveBlock = (prediction, fx) => {
+  const status = fx.fixture?.status;
+  const l = liveFromScore(prediction.xg, fx.goals, status?.short, status?.elapsed);
+  if (!l) return null;
+  const home = fx.teams?.home?.name, away = fx.teams?.away?.name;
+  return h("div", { className: "pred-stats" }, [
+    stat("Live now (estimate)", `${home} ${l.home}%, draw ${l.draw}%, ${away} ${l.away}%`),
+    stat("Likeliest final score", `${l.score.home} \u2013 ${l.score.away} (${l.scoreProb}% chance)`),
+    stat("Another goal", l.moreGoal + "%"),
+  ]);
+};
+
 // The full prediction for one match (match page).
 export function PredictionCard(prediction, fx) {
   const { likelyScore, xg } = prediction;
@@ -38,10 +71,12 @@ export function PredictionCard(prediction, fx) {
       text("span", { className: "section-kicker" }, "Scoutwave model"),
       text("span", { className: "pred-conf pred-conf-" + prediction.confidence }, CONFIDENCE[prediction.confidence]),
     ]),
+    liveBlock(prediction, fx),
     h("div", { className: "pred-pick" }, [text("span", {}, "Most likely"), text("strong", {}, pickLabel(prediction, fx) + (prediction.pick === "draw" ? "" : " lean") + " (" + prediction.probs[prediction.pick] + "%)")]),
     bar(prediction.probs, fx),
     prediction.note ? text("p", { className: "pred-note" }, prediction.note) : null,
     safeLine(prediction, fx),
+    eyeLine(prediction.thirdEye, fx),
     marksOf(prediction, fx).length ? h("div", { className: "pred-marks", "aria-label": "How the prediction did" }, markChips(marksOf(prediction, fx))) : null,
     h("div", { className: "pred-stats" }, [
       stat("Predicted score", likelyScore.home + " \u2013 " + likelyScore.away + (prediction.likelyScoreProb != null ? " (" + Math.round(prediction.likelyScoreProb) + "% chance)" : "")),
@@ -49,6 +84,7 @@ export function PredictionCard(prediction, fx) {
       stat("Over 2.5 goals", prediction.over25 + "%"),
       stat("Both teams score", prediction.btts + "%"),
     ]),
+    detailBlock(prediction.detail, fx),
     h("div", { className: "pred-why" }, [
       text("strong", {}, "Why"),
       h("ul", {}, [

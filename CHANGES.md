@@ -1,3 +1,8 @@
+# Changes: prediction features
+- Prediction API `detail` adds `goalTiming` (15-minute intervals) and `halfGoals` (0, 1, 2+). The time split is assumed, not fitted.
+- `src/predictions/features.js`: Elo, form, rest days and goal averages, using only matches before kick-off.
+- `node scripts/backtest.mjs fixtures.json`: walk-forward log loss, Brier and calibration error for ratings-v3; writes `features.csv` for model training.
+
 # Changes: false "limit reached"
 - A daily-limit pause is lifted within about a minute once API-Football shows requests left.
 - The app pauses only after a real limit answer, for at most 60 seconds.

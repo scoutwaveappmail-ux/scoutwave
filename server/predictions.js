@@ -14,7 +14,7 @@ import { verifyUser, getRow, effective } from "../api/_account.js";
 import { MODEL_VERSION } from "../src/predictions/model.js";
 import { ALL_NAMES } from "../api/_models.js";
 import { q } from "../api/_query.js";
-import { alignScore, marketsFromMatrix } from "../src/predictions/metrics.js";
+import { alignScore, marketsFromMatrix, detailFromMatrix } from "../src/predictions/metrics.js";
 
 // -> (fixtureId) => boolean
 export async function entitlementCheck(req, enforce) {
@@ -46,7 +46,7 @@ export function firstRows(found) {
 
 // What a person who may see the pick receives. `markets` (exact, from the stored score grid) is added; the grid itself never is.
 export function shownPrediction(r, order) {
-  return { ...alignScore(r.prediction, r.matrix), markets: marketsFromMatrix(r.matrix), model: r.model || MODEL_VERSION, madeAt: r.made_at, note: r.note || null, source: "server", order };
+  return { ...alignScore(r.prediction, r.matrix), markets: marketsFromMatrix(r.matrix), detail: detailFromMatrix(r.matrix, r.prediction?.xg), model: r.model || MODEL_VERSION, madeAt: r.made_at, note: r.note || null, source: "server", order };
 }
 
 export default async function handler(req, res) {
