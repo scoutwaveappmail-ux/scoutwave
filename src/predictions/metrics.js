@@ -63,6 +63,41 @@ export function marketsFromMatrix(matrix) {
 }
 export const safeHit = (market, h, a) => (market === "1x" ? h >= a : market === "x2" ? a >= h : market === "over15" ? h + a >= 2 : h + a <= 3);
 
+// Half time, half time / full time and handicap, in percent, for the Games list markets.
+// Handicap is exact from the score grid: one goal against the favourite. The half markets use the same assumed
+// 45/55 goal split as above (not fitted), then are scaled so each full-time result matches the grid's own chance.
+export function extraMarkets(matrix, xg) {
+  if (!Array.isArray(matrix) || !matrix.length) return null;
+  const sign = (h, a) => (h > a ? "1" : h < a ? "2" : "X");
+  const cells = gridScores(matrix);
+  const total = cells.reduce((s, c) => s + c.p, 0);
+  if (!(total > 0.9)) return null;
+  const full = { 1: 0, X: 0, 2: 0 };
+  for (const c of cells) full[sign(c.home, c.away)] += c.p / total;
+  const line = full[1] >= full[2] ? -1 : 1; // added to the home score
+  const handicap = { 1: 0, X: 0, 2: 0 };
+  for (const c of cells) handicap[sign(c.home + line, c.away)] += c.p / total;
+  const pct = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 100)]));
+  const out = { handicap: { line, ...pct(handicap) } };
+
+  const lh = Number(xg?.home), la = Number(xg?.away);
+  if (!(lh > 0 && la > 0)) return out;
+  const pmf = (l) => { const p = [Math.exp(-l)]; for (let k = 1; k <= 8; k++) p.push((p[k - 1] * l) / k); return p; };
+  const h1 = pmf(lh * FIRST_HALF_SHARE), a1 = pmf(la * FIRST_HALF_SHARE);
+  const h2 = pmf(lh * (1 - FIRST_HALF_SHARE)), a2 = pmf(la * (1 - FIRST_HALF_SHARE));
+  const joint = {}, sums = { 1: 0, X: 0, 2: 0 };
+  h1.forEach((p, i) => a1.forEach((q, j) => h2.forEach((r, k) => a2.forEach((s, l) => {
+    const ft = sign(i + k, j + l), key = sign(i, j) + "/" + ft, v = p * q * r * s;
+    joint[key] = (joint[key] || 0) + v; sums[ft] += v;
+  }))));
+  const ht = { 1: 0, X: 0, 2: 0 };
+  for (const key of Object.keys(joint)) {
+    joint[key] *= full[key[2]] / sums[key[2]];
+    ht[key[0]] += joint[key];
+  }
+  return { ...out, ht: pct(ht), htft: pct(joint) };
+}
+
 // matrix[i][j] = P(home scores i, away scores j). 1-based rank of the real score (null if outside the grid).
 export function scoreRank(matrix, h, a) {
   if (!Array.isArray(matrix) || !matrix[h] || matrix[h][a] === undefined) return null;

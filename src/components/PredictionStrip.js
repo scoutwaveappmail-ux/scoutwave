@@ -5,6 +5,7 @@
 import { h, text } from "../utils/h.js";
 import { isFinished } from "../utils/fixtures.js";
 import { marksFor } from "../predictions/metrics.js";
+import { MARKETS, marketView, marketHit } from "../predictions/markets.js";
 
 const OUTCOMES = [["home", "1"], ["draw", "X"], ["away", "2"]];
 const LEVEL = { high: 3, medium: 2, low: 1 };
@@ -26,8 +27,9 @@ export function marksOf(prediction, fx) {
 export const markChips = (marks) => marks.map((m) => h("span", { className: "ps-mark " + (m.hit ? "hit" : "miss") }, [text("span", {}, (m.hit ? "\u2713 " : "\u2717 ") + m.label)]));
 
 // One sentence for screen readers (the row is a single button, so the strip itself is hidden from them).
-export function predictionSummary(prediction, fx) {
+export function predictionSummary(prediction, fx, market = "1x2") {
   if (!prediction) return "";
+  if (market !== "1x2" && !prediction.locked) return marketSummary(prediction, fx, market);
   if (prediction.locked) return "Premium prediction" + (WORD[prediction.confidence] ? `, ${WORD[prediction.confidence]} confidence` : "");
   const home = fx?.teams?.home?.name || "Home", away = fx?.teams?.away?.name || "Away";
   const who = prediction.pick === "draw" ? "a draw" : prediction.pick === "home" ? home : away;
@@ -36,9 +38,38 @@ export function predictionSummary(prediction, fx) {
   return `Prediction: ${who}${chance != null ? `, ${chance} percent` : ""}${actual ? (actual === prediction.pick ? ", correct" : ", missed") : ""}${marksOf(prediction, fx).slice(1).map((m) => `, ${m.label} ${m.hit ? "correct" : "missed"}`).join("")}`;
 }
 
+const nameOf = (id) => MARKETS.find((m) => m.id === id);
+const verdictOf = (market, view, fx) => (view && isFinished(fx?.fixture?.status?.short) ? marketHit(market, view.pick, fx, view.line) : null);
+
+function marketSummary(prediction, fx, market) {
+  const { label, none } = nameOf(market), view = marketView(prediction, market), s = prediction.likelyScore;
+  const score = Number.isFinite(s?.home) ? `, likely score ${s.home} ${s.away}` : "";
+  if (!view) return (none || `${label} is not ready for this match.`) + score;
+  const best = view.options.find((o) => o.key === view.pick), hit = verdictOf(market, view, fx);
+  return `${label}${view.line ? ` ${view.line > 0 ? "+" : ""}${view.line}` : ""}: ${best.label}, ${best.prob} percent${hit === null ? "" : hit ? ", correct" : ", missed"}${score}`;
+}
+
+const chip = (label, prob, picked, verdict) => h("span", { className: "ps-chip" + (picked ? " is-pick" : "") + verdict }, [text("b", {}, label), text("span", {}, prob + "%")]);
+const scoreTag = (score) => (score && Number.isFinite(score.home) ? h("span", { className: "ps-score", title: "Likely score" }, [text("small", {}, "Pred"), text("span", {}, score.home + "\u2013" + score.away)]) : null);
+const resultIcon = (hit) => (hit === null ? null : h("span", { className: "ps-result " + (hit ? "hit" : "miss") }, [h("i", { "data-lucide": hit ? "circle-check" : "x", style: { width: "15px", height: "15px" } })]));
+
+// Any market other than 1X2: its chips, then the likely score, which every market keeps.
+function marketStrip(prediction, fx, market) {
+  const view = marketView(prediction, market), hit = verdictOf(market, view, fx);
+  const chips = view
+    ? view.options.map((o) => chip(o.label, o.prob, o.key === view.pick, o.key === view.pick && hit !== null ? (hit ? " hit" : " miss") : ""))
+    : [text("span", { className: "ps-none" }, nameOf(market).none ? "No " + nameOf(market).label.toLowerCase() + " pick yet" : "Not ready")];
+  return h("div", { className: "pred-strip", "aria-hidden": "true" }, [
+    view?.line ? text("span", { className: "ps-line", title: "Goals added to the home score" }, (view.line > 0 ? "+" : "\u2212") + Math.abs(view.line)) : null,
+    ...chips,
+    scoreTag(prediction.likelyScore),
+    resultIcon(hit),
+  ]);
+}
+
 const meter = (level) => h("span", { className: "pred-meter pred-conf-" + level, "aria-hidden": "true" }, [1, 2, 3].map((n) => h("i", { className: n <= LEVEL[level] ? "on" : "" })));
 
-export function PredictionStrip(prediction, fx) {
+export function PredictionStrip(prediction, fx, market = "1x2") {
   if (!prediction) return null;
   if (prediction.locked) {
     return h("div", { className: "pred-strip is-locked", "aria-hidden": "true" }, [
@@ -46,6 +77,7 @@ export function PredictionStrip(prediction, fx) {
       LEVEL[prediction.confidence] ? meter(prediction.confidence) : null,
     ]);
   }
+  if (market !== "1x2") return marketStrip(prediction, fx, market);
   const probs = prediction.probs;
   if (!probs || !prediction.pick) return null;
   const actual = isFinished(fx?.fixture?.status?.short) ? outcomeOf(fx) : null;

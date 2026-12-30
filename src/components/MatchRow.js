@@ -12,7 +12,7 @@ function teamRow(team, goal, dim) {
 
 // One fixture row (Home + Favourites). The star updates itself in place: the
 // caller's onToggleFavorite(id) must return the new favourite state.
-export function MatchRow(fx, { isFavorite, onOpen, onToggleFavorite }) {
+export function MatchRow(fx, { isFavorite, onOpen, onToggleFavorite, market }) {
   const fixture = fx.fixture || {};
   const short = fixture.status?.short;
   const live = isLive(short);
@@ -50,6 +50,6 @@ export function MatchRow(fx, { isFavorite, onOpen, onToggleFavorite }) {
     ]),
     star,
   ]);
-  import("./predictionRow.js").then((m) => m.showPrediction(row, fx, label)).catch(() => {});
+  import("./predictionRow.js").then((m) => m.showPrediction(row, fx, label, row.children[0], market)).catch(() => {});
   return row;
 }

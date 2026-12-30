@@ -28,6 +28,7 @@ function leagueSection(group, props) {
         isFavorite: (props.favoriteMatchIds || []).includes(fx.fixture?.id),
         onOpen: props.onOpenMatch,
         onToggleFavorite: props.onToggleFavorite,
+        market: currentMarket,
       }))
     ),
   ]);
@@ -36,6 +37,8 @@ function leagueSection(group, props) {
 // All matches, or only the matches with a stored prediction. Kept here so it survives a redraw or a change of day.
 let matchFilter = "all";
 let statusFilter = "all";
+let marketFilter = "1x2";
+const currentMarket = () => marketFilter;
 const STATUS_VIEWS = [
   ["all", "All", () => true],
   ["live", "Live", (s) => isLive(s)],
@@ -63,6 +66,7 @@ export function HomeScreen(props) {
     ]),
     DateStrip({ selectedOffset: offset, onSelectDay: props.onSelectDay }),
     statusBar(),
+    isFeatureOn("predictions") ? marketBar() : null,
     content,
   ]);
 
@@ -73,12 +77,30 @@ export function HomeScreen(props) {
     const bar = h("div", { className: "status-chips", role: "group", "aria-label": "Filter matches" });
     const redraw = () => { paint(); if (loaded) showRows(lastRows); };
     const chip = (label, pressed, onClick) => text("button", { type: "button", "aria-pressed": String(pressed), onClick }, label);
-    const paint = () => bar.replaceChildren(...[
+    // Chips are updated in place after the first draw, so a swiped row never jumps back when one is tapped.
+    const paint = () => { const next = [
       canPredict ? chip("Predicted", matchFilter === "predicted", () => { matchFilter = matchFilter === "predicted" ? "all" : "predicted"; redraw(); }) : null,
       ...STATUS_VIEWS.map(([id, label]) => chip(label, statusFilter === id, () => { statusFilter = id; redraw(); })),
-    ].filter(Boolean));
+    ].filter(Boolean);
+      if (!bar.children.length) bar.append(...next);
+      else next.forEach((b, i) => bar.children[i].setAttribute("aria-pressed", b.getAttribute("aria-pressed")));
+    };
     paint();
     return bar;
+  }
+
+  // Which prediction each row shows. The bar loads just after the first screen; only the strips are redrawn when it
+  // is used, so the list, its scroll position and its ads stay put.
+  function marketBar() {
+    const holder = h("div", { className: "market-bar" });
+    import("./MarketBar.js").then((m) => m.fillMarketBar(holder, {
+      selected: currentMarket,
+      onSelect: (id) => {
+        marketFilter = id;
+        content.querySelectorAll("[data-fixture]").forEach((row) => row.paintPrediction?.());
+      },
+    })).catch(() => holder.remove());
+    return holder;
   }
 
   // Live scores: while today's list has a match in play, refresh it once a
@@ -121,6 +143,7 @@ export function HomeScreen(props) {
               isFavorite: (store.getState().favorites.match || []).includes(fx.fixture?.id),
               onOpen: props.onOpenMatch,
               onToggleFavorite: props.onToggleFavorite,
+              market: currentMarket,
             }));
             continue;
           }

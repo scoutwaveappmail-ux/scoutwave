@@ -2830,6 +2830,16 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .status-chips{display:flex;gap:6px;overflow-x:auto;padding:4px 16px 8px;scrollbar-width:none}
 .status-chips button{flex:none;min-height:34px;padding:0 14px;border:1px solid transparent;border-radius:999px;background:var(--fill);color:var(--text-muted);font:inherit;font-size:13px;font-weight:600}
 .status-chips button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.status-chips{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+.status-chips::-webkit-scrollbar{display:none}
+.status-chips::after{content:"";flex:0 0 10px} /* room after the last chip: iOS drops a scroller's right padding */
+
+/* Market sort: stays under the day strip while the matches scroll */
+.market-bar{min-height:46px;position:sticky;top:calc(var(--safe-top) + 73px);z-index:24;background:var(--bg);margin-bottom:4px}
+.market-filter{padding-top:4px}
+.market-note{margin:0;padding:0 16px 8px;font-size:12px;line-height:16px;color:var(--text-muted)}
+.ps-line{font-size:11px;font-weight:800;color:var(--text-dim);white-space:nowrap}
+.ps-none{font-size:12px;line-height:22px;font-weight:600;color:var(--text-muted);white-space:nowrap}
 
 /* =====================================================================================================================
    Responsive layout

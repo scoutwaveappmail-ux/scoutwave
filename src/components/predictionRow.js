@@ -18,16 +18,24 @@ function whenNear(el, run) {
 }
 
 // The stored prediction for this match, set into the row once it arrives. Rows without one stay exactly as they were.
-export function showPrediction(row, fx, label, main = row.children[0]) { // main: the button the strip goes into
+// getMarket: which market the list is sorted by. row.paintPrediction() redraws the strip after it changes.
+export function showPrediction(row, fx, label, main = row.children[0], getMarket = () => "1x2") { // main: the button the strip goes into
   if (!isFeatureOn("predictions")) return; // switched off: the row asks for nothing
   whenNear(row, () => {
     // the prediction code loads on first use, so the list itself starts without it
     Promise.all([import("../predictions/engine.js"), import("./PredictionStrip.js")]).then(async ([engine, ui]) => {
       const prediction = await engine.predictFixture(fx);
-      const strip = ui.PredictionStrip(prediction, fx);
+      let strip = null;
+      const paint = () => {
+        const market = getMarket(), next = ui.PredictionStrip(prediction, fx, market);
+        if (!next) return;
+        if (strip) strip.replaceWith(next); else main.append(next);
+        strip = next;
+        main.setAttribute("aria-label", label + ". " + ui.predictionSummary(prediction, fx, market));
+      };
+      paint();
       if (!strip) return;
-      main.append(strip);
-      main.setAttribute("aria-label", label + ". " + ui.predictionSummary(prediction, fx));
+      row.paintPrediction = () => { paint(); };
     }).catch(() => {}); // a missing prediction is never an error on the list
   });
 }

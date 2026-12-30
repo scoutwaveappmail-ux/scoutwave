@@ -1,3 +1,10 @@
+# Changes: market sort on Games
+- A second swipeable row under the status chips: 1X2, Over/Under 2.5, Half time, HT/FT, BTTS, Double chance, Handicap, Corners, Cards. It stays under the day strip while scrolling.
+- The likely score ("Pred") shows in every market. Tapping a market redraws only the prediction lines, so the list and ads stay put.
+- Half time and HT/FT assume 45% of goals come before half time (not fitted). Handicap is one goal against the favourite. HT/FT lists the three likeliest.
+- Corners and Cards say there is no prediction yet: the model has no corner or card data.
+- Filter chips keep their swipe position when tapped.
+
 # Changes: blank ads
 - Ad frame: stand-in storage for the sandbox, and an empty ad space closes after 8 seconds.
 
