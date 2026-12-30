@@ -23,7 +23,6 @@ export function pickUnit(kind, width) {
   return null;
 }
 
-// The frame is served from its own subdomain (same Vercel project), so ad code gets working storage
-// there but can never reach the app's sign-in or page.
-export const AD_ORIGIN = "https://ads.myscoutwave.com";
-export const frameUrl = (unit) => AD_ORIGIN + "/ads/frame.html?k=" + unit.key;
+// The frame is served from the app's own domain. AdSlot.js sandboxes it without allow-same-origin, and the
+// /ads/ header in vercel.json does the same if the page is opened directly, so ad code can't reach the sign-in.
+export const frameUrl = (unit) => "/ads/frame.html?k=" + unit.key;

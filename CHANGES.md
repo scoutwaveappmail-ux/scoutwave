@@ -1,3 +1,9 @@
+# Changes: ads from the main domain
+- Ads load from /ads/frame.html on the app's own domain, sandboxed without same-origin. ads.myscoutwave.com is no longer used.
+
+# Changes: ad error page
+- An ad frame that does not report ready (for example a Vercel 404) now closes its space.
+
 # Changes: logos
 - A logo from media.api-sports.io that fails to load is retried through /api/image-proxy.
 

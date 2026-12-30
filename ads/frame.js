@@ -15,6 +15,8 @@
   var key = new URLSearchParams(location.search).get("k") || "";
   if (!Object.prototype.hasOwnProperty.call(UNITS, key)) return;
   var size = UNITS[key];
+  // Tells the app this really is the ad frame, not a host's error page.
+  window.parent.postMessage("scoutwave-ad-ready", "*");
   document.documentElement.style.cssText = "margin:0;padding:0;background:transparent;overflow:hidden";
   document.body.style.cssText = "margin:0;padding:0;background:transparent;overflow:hidden;display:flex;justify-content:center";
   window.atOptions = { key: key, format: "iframe", height: size[1], width: size[0], params: {} };

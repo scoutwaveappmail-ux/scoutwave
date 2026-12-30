@@ -7,7 +7,7 @@ import path from "node:path";
 let passed = 0; const test = async (name, fn) => { await fn(); passed++; console.log("ok  " + name); };
 const root = path.resolve(import.meta.dirname, "..");
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
-const { AD_UNITS, pickUnit, isAdKey, frameUrl, AD_ORIGIN } = await import("../src/ads.js");
+const { AD_UNITS, pickUnit, isAdKey, frameUrl } = await import("../src/ads.js");
 
 await test("six units, each with a 32-character key and the size Adsterra sells it as", () => {
   const sizes = Object.values(AD_UNITS).map((u) => `${u.w}x${u.h}`).sort();
@@ -24,7 +24,7 @@ await test("the right size is picked for the room there is", () => {
   assert.equal(pickUnit("rect", 400).h, 250);
   assert.equal(pickUnit("rect", 299), null);
   assert.ok(isAdKey(AD_UNITS.rect300.key) && !isAdKey("x") && !isAdKey(undefined));
-  assert.equal(frameUrl(AD_UNITS.rect300), AD_ORIGIN + "/ads/frame.html?k=" + AD_UNITS.rect300.key);
+  assert.equal(frameUrl(AD_UNITS.rect300), "/ads/frame.html?k=" + AD_UNITS.rect300.key);
 });
 await test("the ad frame accepts exactly the app's units, at the same sizes", () => {
   const src = read("ads/frame.js");
@@ -38,7 +38,7 @@ await test("the ad frame accepts exactly the app's units, at the same sizes", ()
 await test("the ad component sandboxes every frame: no top navigation", () => {
   const src = read("src/components/AdSlot.js");
   const sandbox = src.match(/const SANDBOX = "([^"]+)"/)[1].split(" ");
-  assert.deepEqual(sandbox.sort(), ["allow-popups", "allow-popups-to-escape-sandbox", "allow-same-origin", "allow-scripts"]);
+  assert.deepEqual(sandbox.sort(), ["allow-popups", "allow-popups-to-escape-sandbox", "allow-scripts"]);
   assert.ok(!/allow-top-navigation/.test(src));
 });
 await test("only the ad frame is allowed to run third-party script; the app's own policy stays strict", () => {
@@ -47,9 +47,9 @@ await test("only the ad frame is allowed to run third-party script; the app's ow
   const adRule = vercel.headers.find((x) => x.source === "/ads/(.*)");
   assert.ok(adRule, "the ad frame has its own header rule");
   const adCsp = cspOf(adRule);
-  assert.ok(/frame-ancestors https:\/\/myscoutwave\.com/.test(adCsp) && /default-src 'none'/.test(adCsp));
-  assert.ok(!adRule.headers.some((x) => x.key === "X-Frame-Options"), "it would block the cross-subdomain frame");
-  assert.notEqual(AD_ORIGIN, "https://myscoutwave.com");
+  assert.ok(/frame-ancestors 'self' https:\/\/myscoutwave\.com/.test(adCsp) && /default-src 'none'/.test(adCsp));
+  assert.ok(!adRule.headers.some((x) => x.key === "X-Frame-Options"), "it would block the ad frame");
+  assert.ok(/(^|; )sandbox [^;]*allow-scripts/.test(adCsp) && !adCsp.includes("allow-same-origin"), "opened directly, the frame still can't reach the app's storage");
   const appRule = vercel.headers.find((x) => x.source === "/((?!mingt-t|ads/).*)");
   const appCsp = cspOf(appRule);
   assert.ok(!/unsafe-inline|unsafe-eval|czernik|adsterra/.test(appCsp), "ad hosts and unsafe-* never reach the app's page");
