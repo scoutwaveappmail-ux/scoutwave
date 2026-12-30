@@ -1,5 +1,6 @@
 import { h, text } from "../utils/h.js";
 import { OddsTable } from "./OddsTable.js";
+import { standingsTable } from "./LeaguePage.js";
 import { LineupPitch } from "./LineupPitch.js";
 import { SkeletonMatchHero, SkeletonCards } from "./Skeleton.js";
 import {
@@ -29,16 +30,16 @@ import { safeMessage } from "../utils/errors.js";
 import { matchOverview, h2hBar } from "./MatchOverview.js";
 
 const TABS = [
-  ["summary", "Overview"],
-  ["events", "Events"],
-  ["lineups", "Lineups"],
-  ["ratings", "Ratings"],
-  ["stats", "Stats"],
+  ["summary", "Summary"],
+  ["prediction", "Predictions"],
   ["odds", "Odds"],
-  ["prediction", "Prediction"],
+  ["stats", "Stats"],
+  ["lineups", "Line-up"],
+  ["standings", "Standings"],
+  ["h2h", "H2H"],
 ];
 
-const TAB_SKELETON = { summary: "summary", events: "list", lineups: "pitch", ratings: "list", stats: "stats", odds: "list", prediction: "cards" };
+const TAB_SKELETON = { summary: "summary", prediction: "cards", odds: "list", stats: "stats", lineups: "pitch", standings: "table", h2h: "cards" };
 
 export function MatchScreen({ fixtureId, matchTab = "summary", isFavorite, onBack, onToggleFavorite, onTabChange, isClubFavorite = () => false, onToggleClub = null }) {
   const fixturePromise = getFixtureById(fixtureId).then((rows) => rows[0] || null);
@@ -245,20 +246,21 @@ function loadTab(tab, fixture) {
   const eventsData = () => embedded("events") || getFixtureEvents(id);
   const playersData = () => embedded("players") || getFixturePlayers(id);
 
-  // Matches from the backup sources have no ratings (and GOAL and KickoffAPI ones no stats): say so plainly.
-  if (["goal", "kickoff", "highlightly"].includes(fixture.source) && (tab === "ratings" || (tab === "stats" && fixture.source !== "highlightly"))) {
-    return Promise.resolve(emptyNode({ ratings: "Player ratings", stats: "Match stats" }[tab] + " aren't available for this match."));
-  }
-  if (tab === "events") return eventsData().then(renderEvents);
+  // Matches from the backup sources may have no ratings or stats: say so plainly.
+  const noRatings = ["goal", "kickoff", "highlightly"].includes(fixture.source);
+  if (tab === "stats" && noRatings && fixture.source !== "highlightly") return Promise.resolve(emptyNode("Match stats aren't available for this match."));
+  if (tab === "standings") return renderStandings(fixture);
+  if (tab === "h2h") return Promise.resolve(renderH2HTab(fixture));
   if (tab === "lineups") {
     // Events are optional (they only add goal / card / substitution badges).
     // Ratings are optional too: a failure or an empty list just means no pills.
-    return Promise.all([embedded("lineups") || getFixtureLineups(id), eventsData().catch(() => []), playersData().catch(() => [])]).then(([lineups, events, players]) => {
+    return Promise.all([embedded("lineups") || getFixtureLineups(id), eventsData().catch(() => []), noRatings ? [] : playersData().catch(() => [])]).then(([lineups, events, players]) => {
       const view = LineupPitch({ fixture, lineups, events, ratings: ratingMap(players) });
-      return view || emptyNode("Lineups are not available for this match yet.");
+      const node = view || emptyNode("Lineups are not available for this match yet.");
+      // Player ratings sit under the pitch.
+      return players?.length ? h("div", {}, [node, renderRatings(players, fixture)]) : node;
     });
   }
-  if (tab === "ratings") return playersData().then((payload) => renderRatings(payload, fixture));
   if (tab === "stats") return (embedded("statistics") || getFixtureStatistics(id)).then(renderStats);
   if (tab === "odds") return getFixtureOdds(id).catch((error) => { if (fixture.source) return []; throw error; }).then((payload) => OddsTable({ match: { odds: oddsRows(payload) } }));
   // Predictions come from Scoutwave's own model (src/predictions), never from a
@@ -448,14 +450,7 @@ function renderSummary(fx) {
     infoRow("Half-time", score.halftime?.home != null ? score.halftime.home + " \u2013 " + score.halftime.away : null),
   ].filter(Boolean);
 
-  const h2hSlot = h("div", { className: "h2h-loading" }, [SkeletonCards({ count: 1 })]);
   const clips = isFinished(status.short) ? clipsCard(fx) : null;
-  // Shown only once there are past meetings to talk about.
-  const h2hCard = h("div", { className: "card match-summary-card", hidden: true }, [
-    text("span", { className: "section-kicker" }, "Head to head"),
-    h2hSlot,
-    home.id && away.id ? h("button", { type: "button", className: "secondary-button rivalry-link", onClick: () => navigate("/h2h/" + home.id + "-" + away.id) }, "Full head-to-head record") : null,
-  ]);
   const root = h("section", { className: "match-panel real-match-panel" }, [
     matchOverview(fx),
     h("div", { className: "card match-summary-card" }, [
@@ -463,17 +458,42 @@ function renderSummary(fx) {
       detailRows.length ? h("div", { className: "match-info-grid" }, detailRows) : null,
     ]),
     clips,
-    h2hCard,
   ]);
 
-  const h2hPromise = home.id && away.id ? getHeadToHead(home.id, away.id, 5).catch(() => []) : Promise.resolve([]);
-  h2hPromise.then((rows) => {
-    h2hCard.hidden = !rows?.length;
-    h2hSlot.innerHTML = "";
-    h2hSlot.appendChild(renderH2H(rows, home, away));
-  });
-
   return root;
+}
+
+function renderH2HTab(fx) {
+  const home = fx.teams?.home || {};
+  const away = fx.teams?.away || {};
+  if (!home.id || !away.id) return emptyNode("Head to head isn't available for this match.");
+  const slot = h("div", { className: "h2h-loading" }, [SkeletonCards({ count: 1 })]);
+  getHeadToHead(home.id, away.id, 5).catch(() => []).then((rows) => slot.replaceChildren(renderH2H(rows, home, away)));
+  return h("section", { className: "match-panel real-match-panel" }, [
+    h("div", { className: "card match-summary-card" }, [
+      text("span", { className: "section-kicker" }, "Head to head"),
+      slot,
+      h("button", { type: "button", className: "secondary-button rivalry-link", onClick: () => navigate("/h2h/" + home.id + "-" + away.id) }, "Full head-to-head record"),
+    ]),
+  ]);
+}
+
+function renderStandings(fx) {
+  const { id, season } = fx.league || {};
+  const none = () => emptyNode("There's no table for this competition.");
+  if (!id || !season) return Promise.resolve(none());
+  return getStandings(id, season).then((rows) => {
+    const teams = [fx.teams?.home?.id, fx.teams?.away?.id];
+    const groups = (rows[0]?.league?.standings || []).filter((g) => g?.length);
+    // In a group competition show only the group(s) these two clubs are in.
+    const mine = groups.filter((g) => g.some((r) => teams.includes(r.team?.id)));
+    const shown = mine.length ? mine : groups;
+    if (!shown.length) return none();
+    return h("div", { className: "standings-groups" }, shown.flatMap((group) => [
+      groups.length > 1 ? text("div", { className: "section-kicker standings-group-title" }, group[0]?.group || "Group") : null,
+      standingsTable(group),
+    ]));
+  });
 }
 
 // Video highlights: links out to the publisher. The card stays hidden unless some are found.

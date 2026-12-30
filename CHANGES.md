@@ -1,3 +1,7 @@
+# Changes: match tabs
+- Match page tabs are now Summary, Predictions, Odds, Stats, Line-up, Standings, H2H, in Scoutwave's red underline style.
+- Events stay on Summary; player ratings moved under Line-up; head to head has its own tab.
+
 # Changes: ads
 - The ad frame loads from ads.myscoutwave.com with storage enabled. Add that domain to the Vercel project.
 

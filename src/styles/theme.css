@@ -2670,6 +2670,8 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .ad-label{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);opacity:.8}
 .ad-box{max-width:100%;overflow:hidden;border-radius:8px;background:var(--surface-2)}
 .ad-frame{display:block;width:100%;height:100%;border:0;background:transparent;color-scheme:normal}
+/* Games list: ads sit between match rows, edge to edge like the rows */
+.ios-match-list>.ad-slot{margin:0;padding:10px 0 12px;border-top:.5px solid var(--separator);border-bottom:.5px solid var(--separator)}
 .news-list .ad-slot{margin:0;padding:12px 0;border-top:.5px solid var(--separator)}
 .ad-rail{display:none}
 #ad-rails[hidden]{display:none}

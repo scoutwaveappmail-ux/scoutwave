@@ -245,7 +245,7 @@ function formDots(form) {
     letters.map((l) => h("i", { className: l === "W" ? "win" : l === "L" ? "loss" : "draw" })));
 }
 
-function standingsTable(table) {
+export function standingsTable(table) {
   const zones = [...new Map(table.filter((r) => zoneOf(r.description)).map((r) => [r.description, zoneOf(r.description)])).entries()];
   const gd = (row) => (row.goalsDiff > 0 ? "+" + row.goalsDiff : String(row.goalsDiff ?? "\u2013"));
 

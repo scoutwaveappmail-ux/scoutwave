@@ -139,17 +139,24 @@ export function HomeScreen(props) {
     const [, label, fits] = STATUS_VIEWS.find(([id]) => id === statusFilter);
     const wanted = rows.filter((fx) => fits(fx.fixture?.status?.short));
     const mine = ++drawn; // a newer draw (live refresh, day change, filter) makes any unfinished older one stop
-    // One banner after the third competition, placed once the list is drawn. The ad code loads on demand, so it
-    // never delays the scores.
-    const placeAd = () => import("./AdSlot.js").then((m) => {
-      const third = content.children[2];
-      if (mine !== drawn || !third?.classList.contains("ios-league-section")) return;
-      const ad = m.adSlot("banner");
-      if (ad) third.after(ad);
-    }).catch(() => {});
+    // Box ads between match rows: after the 3rd match, then every 10 matches, 5 at most. The ad code loads on
+    // demand, so it never delays the scores.
+    let shown = 0;
+    let ads = 0;
+    const section = (group) => {
+      const node = leagueSection(group, props);
+      for (const row of [...node.querySelector(".ios-match-list").children]) {
+        shown++;
+        if (ads >= 5 || (shown - 3) % 10 !== 0) continue;
+        ads++;
+        const spot = h("div", { className: "feed-ad-spot" });
+        row.after(spot);
+        import("./AdSlot.js").then((m) => { const ad = m.adSlot("rect"); if (ad) spot.replaceWith(ad); else spot.remove(); }).catch(() => spot.remove());
+      }
+      return node;
+    };
     const draw = (list, rankOf) => {
-      appendInPieces(content, groupByLeague(list, rankOf), (group) => leagueSection(group, props), { first: 10, isStale: () => mine !== drawn });
-      placeAd();
+      appendInPieces(content, groupByLeague(list, rankOf), section, { first: 10, isStale: () => mine !== drawn });
     };
     const none = (message) => content.appendChild(h("div", { className: "empty-state" }, message));
     if (!wanted.length) return void none(`No ${label.toLowerCase()} matches on this day.`);
