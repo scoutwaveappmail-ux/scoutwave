@@ -23,4 +23,7 @@ export function pickUnit(kind, width) {
   return null;
 }
 
-export const frameUrl = (unit) => "/ads/frame.html?k=" + unit.key;
+// The frame is served from its own subdomain (same Vercel project), so ad code gets working storage
+// there but can never reach the app's sign-in or page.
+export const AD_ORIGIN = "https://ads.myscoutwave.com";
+export const frameUrl = (unit) => AD_ORIGIN + "/ads/frame.html?k=" + unit.key;

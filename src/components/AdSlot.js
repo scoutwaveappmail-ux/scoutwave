@@ -1,6 +1,6 @@
 // Adsterra ads. Each ad runs in its own sandboxed frame, because ad code is third-party code:
-//  - NEVER allow-same-origin: the frame is on our own domain, so with scripts it could read the sign-in token and
-//    change the app's page. Without it the frame gets an empty origin of its own;
+//  - allow-same-origin is safe ONLY because the frame is on AD_ORIGIN, not the app's domain. Never serve it
+//    from the app's own domain: ad code could then read the sign-in token and change the page;
 //  - allow-popups(-to-escape-sandbox): so a tap on an ad can open the advertiser's page normally;
 //  - no top navigation is granted, which stops ordinary redirect ads.
 // An ad never shows for Premium members, or when the "ads" switch is off in the admin dashboard
@@ -8,11 +8,11 @@
 import { h, text } from "../utils/h.js";
 import { store } from "../store.js";
 import { isFeatureOn } from "../features.js";
-import { pickUnit, frameUrl, AD_UNITS } from "../ads.js";
+import { pickUnit, frameUrl, AD_UNITS, AD_ORIGIN } from "../ads.js";
 
-const SANDBOX = "allow-scripts allow-popups allow-popups-to-escape-sandbox";
+const SANDBOX = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox";
 
-export const adsAllowed = () => isFeatureOn("ads") && !store.getState().isVip;
+export const adsAllowed = () => isFeatureOn("ads") && window.location.origin !== AD_ORIGIN && !store.getState().isVip;
 
 function frame(unit) {
   return h("iframe", {
