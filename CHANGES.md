@@ -1,3 +1,6 @@
+# Changes: blank ads
+- Ad frame: stand-in storage for the sandbox, and an empty ad space closes after 8 seconds.
+
 # Changes: ads from the main domain
 - Ads load from /ads/frame.html on the app's own domain, sandboxed without same-origin. ads.myscoutwave.com is no longer used.
 

@@ -19,6 +19,23 @@
   window.parent.postMessage("scoutwave-ad-ready", "*");
   document.documentElement.style.cssText = "margin:0;padding:0;background:transparent;overflow:hidden";
   document.body.style.cssText = "margin:0;padding:0;background:transparent;overflow:hidden;display:flex;justify-content:center";
+  // The sandbox gives this frame no storage, and merely touching localStorage then throws, which can stop an ad
+  // script before it draws. Give it a stand-in that lasts only as long as the frame.
+  ["localStorage", "sessionStorage"].forEach(function (name) {
+    try { window[name].getItem("k"); return; } catch (e) { /* blocked */ }
+    var data = new Map();
+    Object.defineProperty(window, name, { configurable: true, value: {
+      getItem: function (k) { return data.has(String(k)) ? data.get(String(k)) : null; },
+      setItem: function (k, v) { data.set(String(k), String(v)); },
+      removeItem: function (k) { data.delete(String(k)); },
+      clear: function () { data.clear(); },
+      key: function (i) { return Array.from(data.keys())[i] || null; },
+      get length() { return data.size; }
+    } });
+  });
+  try { void document.cookie; } catch (e) {
+    Object.defineProperty(document, "cookie", { configurable: true, get: function () { return ""; }, set: function () {} });
+  }
   window.atOptions = { key: key, format: "iframe", height: size[1], width: size[0], params: {} };
   var s = document.createElement("script");
   s.setAttribute("data-cfasync", "false");
@@ -27,4 +44,8 @@
   s.onerror = function () { window.parent.postMessage("scoutwave-ad-failed", "*"); };
   s.src = "https://czernik.org/22/" + key;
   document.body.appendChild(s);
+  // Still nothing drawn after a while (no ad to show, or it was blocked): ask the app to close the space.
+  window.setTimeout(function () {
+    if (!document.body.querySelector("iframe, img, a, video, canvas, ins")) window.parent.postMessage("scoutwave-ad-failed", "*");
+  }, 8000);
 })();
