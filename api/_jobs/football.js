@@ -110,7 +110,13 @@ export async function football(budget, endpoint, params, source = "cron", opts =
 //   rate  = too many requests per minute: wait a few seconds
 //   quota = the daily allowance is used up
 
-async function footballFresh(budget, endpoint, params, source) {
+// A serverless function can be frozen once it answers, so error records are waited for, not left running.
+async function footballFresh(...args) {
+  try { return await footballAsk(...args); }
+  finally { await Promise.all((args[0].errorWrites || []).splice(0)); }
+}
+
+async function footballAsk(budget, endpoint, params, source) {
   if (!(await apiFootballOn())) { budget.lastError = { endpoint, kind: "other", text: "API-Football is switched off in the admin dashboard" }; return null; }
   if (budget.spent >= budget.calls) return null; // out of budget: caller carries on with what it has
   // Visitors share the day's quota: if what is left has fallen to the floor, stop buying (free, no request needed).
@@ -125,7 +131,7 @@ async function footballFresh(budget, endpoint, params, source) {
     const log = (budget.errorLog ||= {});
     const row = (log[endpoint] ||= { count: 0, kind, message: text });
     row.count++;
-    if (row.count === 1) recordServiceError("predict", kind, endpoint, text, null); // once per endpoint per run: the admin Errors page
+    if (row.count === 1) (budget.errorWrites ||= []).push(recordServiceError("predict", kind, endpoint, text, null)); // once per endpoint per run: the admin Errors page
   };
   let res;
   try {

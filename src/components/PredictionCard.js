@@ -130,6 +130,11 @@ export function PredictionCard(prediction, fx, form) {
     safeLine(prediction, fx),
     eyeLine(prediction.thirdEye, fx),
     marksOf(prediction, fx).length ? h("div", { className: "pred-marks", "aria-label": "How the prediction did" }, markChips(marksOf(prediction, fx))) : null,
+    section("DeepSeek's analysis", prediction.research?.length ? [
+      h("ul", { className: "pred-why" }, prediction.research.map((point) => text("li", {}, point))),
+      prediction.sources?.length ? text("h4", {}, "Web sources") : null,
+      prediction.sources?.length ? h("ul", { className: "pred-why" }, prediction.sources.map((s) => h("li", {}, [text("a", { href: s.url, target: "_blank", rel: "noopener noreferrer nofollow" }, s.title)]))) : null,
+    ] : []),
     h("div", { className: "pred-tiles" }, [
       stat("Predicted score", likelyScore.home + " \u2013 " + likelyScore.away),
       prediction.likelyScoreProb != null ? stat("Chance of that score", Math.round(prediction.likelyScoreProb) + "%") : null,

@@ -35,7 +35,7 @@ export function matchBackup(row, list) {
 async function gradeFromBackups(byDate, done, save, summary) {
   const settings = await providerSettings();
   const sources = providerOrder(settings).filter((id) => SECONDARY[id]);
-  const deadline = Date.now() + 30000; // the function itself is stopped at 60 s
+  const deadline = Date.now() + 90000; // the function itself is stopped at 300 s
   // Newest days first: the backup services are least likely to still list old ones.
   for (const [date, rows] of [...byDate.entries()].sort().reverse()) {
     for (const id of sources) {
@@ -62,7 +62,7 @@ async function gradeFromBackups(byDate, done, save, summary) {
 // ---------------------------------------------------------------------------
 export async function runGrade({ now = Date.now() } = {}) {
   const summary = { job: "grade", pending: 0, graded: 0, voided: 0, callsUsed: 0 };
-  const pending = await sb(`/rest/v1/predictions?status=eq.pending&kickoff=lt.${q.iso(now - 2 * 3600000)}&select=fixture_id,model,kickoff,home_name,away_name,probs,matrix&order=kickoff.desc&limit=600`);
+  const pending = await sb(`/rest/v1/predictions?status=eq.pending&kickoff=lt.${q.iso(now - 2 * 3600000)}&select=fixture_id,model,kickoff,home_name,away_name,probs,matrix&order=kickoff.desc&limit=1000`);
   summary.pending = pending?.length || 0;
   summary.matches = new Set((pending || []).map((r) => Number(r.fixture_id))).size; // one row per model, several rows per match
   summary.gradedMatches = 0;

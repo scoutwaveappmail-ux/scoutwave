@@ -340,10 +340,10 @@
   "trailingSlash": false,
   "functions": {
     "api/cron.js": {
-      "maxDuration": 60
+      "maxDuration": 300
     },
     "api/mingt.js": {
-      "maxDuration": 60
+      "maxDuration": 300
     }
   },
   "crons": [

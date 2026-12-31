@@ -54,5 +54,5 @@ export async function recordServiceError(source, kind, endpoint, reason, status 
       }),
       new Promise((resolve) => setTimeout(resolve, 1500)),
     ]);
-  } catch { /* logging is best-effort */ }
+  } catch (error) { console.log(`[errors] could not save a ${source} error: ${error?.message || error}`); } // logging is best-effort
 }

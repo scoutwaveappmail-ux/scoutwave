@@ -11,7 +11,7 @@ language sql security definer set search_path = '' as $$
   select net.http_get(
     url := 'https://myscoutwave.com/api/cron?task=' || task,
     headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')),
-    timeout_milliseconds := 65000
+    timeout_milliseconds := 305000
   );
 $$;
 revoke all on function public.call_scoutwave_job(text) from public, anon, authenticated;

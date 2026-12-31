@@ -20,7 +20,8 @@ export default async function handler(req, res) {
     const out = [];
     let failed = null; // one job failing must not stop the other
     for (const [name, run] of [["grade", runGrade], ["ai", runAiPredict], ["predict", runScheduledPredict]]) {
-      if (task !== name && task !== "all") continue;
+      // "all" leaves out DeepSeek, which needs a whole 60-second run to itself.
+      if (task !== name && !(task === "all" && name !== "ai")) continue;
       try { out.push(await run()); } catch (e) { failed ||= e; console.error("cron", name, "failed:", e?.message || e); }
     }
     if (failed) throw failed;

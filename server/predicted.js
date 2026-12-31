@@ -3,7 +3,8 @@
 // call to the football data service at all. Who may see a pick is decided exactly as in /api/predictions: a person with
 // Premium (or who unlocked that match) gets the prediction; everyone else gets the match and a teaser, never the pick.
 import { HttpError, readConfig, sb } from "../api/_admin.js";
-import { ALL_NAMES } from "../api/_models.js";
+import { ALL_NAMES, AI_MODEL } from "../api/_models.js";
+import { matchBackup } from "../api/_jobs/grade.js";
 import { q } from "../api/_query.js";
 import { entitlementCheck, firstRows, shownPrediction } from "./predictions.js";
 
@@ -19,6 +20,12 @@ export const asMatch = (r, shown, locked) => ({
   away: { id: r.away_id, name: r.away_name || "", logo: CREST + "teams/" + r.away_id + ".png" },
   ...(locked ? { locked } : { prediction: shown }),
 });
+
+// Two providers give one match two ids. Where DeepSeek has a row, drop the other provider's copy.
+export function onePerMatch(rows) {
+  const ai = rows.filter((r) => r.model === AI_MODEL).map((r) => ({ fixture: { date: r.kickoff }, teams: { home: { name: r.home_name }, away: { name: r.away_name } } }));
+  return rows.filter((r) => r.model === AI_MODEL || !matchBackup(r, ai));
+}
 
 export default async function handler(req, res) {
   if (req.method !== "GET") {
@@ -41,7 +48,7 @@ export default async function handler(req, res) {
       found.push(...page);
       if (page.length < 1000) break;
     }
-    const rows = firstRows(found);
+    const rows = onePerMatch(firstRows(found));
     const order = new Map([...rows].sort((a, b) => (b.prediction?.pickProb ?? 0) - (a.prediction?.pickProb ?? 0)).map((r, i) => [Number(r.fixture_id), i]));
     const matches = rows.sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff)).map((r) => {
       const id = Number(r.fixture_id);

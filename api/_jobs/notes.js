@@ -25,7 +25,7 @@ export async function explain(row) {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: env("DEEPSEEK_MODEL") || "deepseek-v4-pro",
+        model: env("DEEPSEEK_MODEL") || "deepseek-flash",
         thinking: { type: "disabled" },
         temperature: 0.2,
         max_tokens: 200,
@@ -38,9 +38,9 @@ export async function explain(row) {
       signal: AbortSignal.timeout(20000),
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok || data?.error) { const why = classifyText(data?.error?.message || data?.error, res.status); recordServiceError("ai", why.kind, "notes", why.text, res.status); aiLog(`fixture ${row.fixture_id}: request refused, HTTP ${res.status} (${why.kind}) ${why.text}`); }
+    if (!res.ok || data?.error) { const why = classifyText(data?.error?.message || data?.error, res.status); await recordServiceError("ai", why.kind, "notes", why.text, res.status); aiLog(`fixture ${row.fixture_id}: request refused, HTTP ${res.status} (${why.kind}) ${why.text}`); }
     const note = JSON.parse(data?.choices?.[0]?.message?.content || "{}").note;
     if (res.ok && !data?.error && !(typeof note === "string" && note.trim())) aiLog(`fixture ${row.fixture_id}: answered without a note (finish_reason ${data?.choices?.[0]?.finish_reason || "unknown"})`);
     return typeof note === "string" && note.trim() ? note.replace(/\s+/g, " ").trim().slice(0, 300) : null;
-  } catch (error) { aiLog(`fixture ${row.fixture_id}: no usable answer (${error?.name || "error"}: ${error?.message || "unknown"})`); recordServiceError("ai", "network", "notes", "no answer from the AI service", null); return null; }
+  } catch (error) { aiLog(`fixture ${row.fixture_id}: no usable answer (${error?.name || "error"}: ${error?.message || "unknown"})`); await recordServiceError("ai", "network", "notes", "no answer from the AI service", null); return null; }
 }

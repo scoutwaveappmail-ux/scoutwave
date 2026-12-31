@@ -61,7 +61,7 @@ SITE_URL=https://myscoutwave.com
 # PREDICT_ODDS=
 # PREDICT_ODDS_BOOKMAKER=
 # Optional: DeepSeek writes a short plain-language note for the 10 most confident matches each run. It never changes a probability.
-# DEEPSEEK_MODEL: empty = deepseek-v4-pro (advanced). Use deepseek-flash for a cheaper, faster option.
+# DEEPSEEK_MODEL: empty = deepseek-flash.
 # DEEPSEEK_API_KEY=
 # DEEPSEEK_MODEL=
 # Optional: matches that must be graded before the app shows an accuracy figure (default 200)

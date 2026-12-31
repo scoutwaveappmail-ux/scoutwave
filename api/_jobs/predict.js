@@ -38,7 +38,7 @@ export async function inBatches(items, size, fn) {
 }
 
 export async function runPredict({ now = Date.now() } = {}) {
-  const deadline = Date.now() + 45000;
+  const deadline = Date.now() + 200000;
   let main = null, failure = null;
   try { main = await predictFromApiFootball({ now }); }
   catch (e) { if (e?.status !== 503) throw e; failure = e; aiLog("not called by the main source: it has no API-Football key"); } // no API-Football key
@@ -96,7 +96,7 @@ export function explainNothing(s) {
 
 async function predictFromApiFootball({ now }) {
   const started = Date.now();
-  const timeLimit = Math.max(5000, num("PREDICT_TIME_BUDGET_MS", 45000)); // Vercel stops the job at 60 s (vercel.json)
+  const timeLimit = Math.max(5000, num("PREDICT_TIME_BUDGET_MS", 180000)); // Vercel stops the job at 300 s (vercel.json)
   const overTime = (margin = 0) => Date.now() - started > timeLimit - margin;
   const budget = await makeBudget();
   const source = (env("PREDICT_SOURCE") || "auto").toLowerCase(); // auto | table | match
@@ -160,7 +160,7 @@ async function predictFromApiFootball({ now }) {
     for (const r of rows || []) have.get(model).add(Number(r.fixture_id));
   });
   // A match a backup provider already recorded has that provider's id: recognise it by teams and kick-off time.
-  const others = (await sb(`/rest/v1/predictions?inputs->>source=not.is.null&kickoff=gte.${q.iso(now)}&kickoff=lt.${q.iso(now + days * DAY)}&select=fixture_id,kickoff,home_name,away_name&limit=1000`)) || [];
+  const others = (await sb(`/rest/v1/predictions?inputs->>source=neq.deepseek&kickoff=gte.${q.iso(now)}&kickoff=lt.${q.iso(now + days * DAY)}&select=fixture_id,kickoff,home_name,away_name&limit=1000`)) || [];
   const asList = others.map((r) => ({ fixture: { id: r.fixture_id, date: r.kickoff }, teams: { home: { name: r.home_name }, away: { name: r.away_name } } }));
   const elsewhere = new Set(asList.length ? fixtures.filter((f) => matchBackup({ home_name: f.teams.home.name, away_name: f.teams.away.name, kickoff: f.fixture.date }, asList.filter((o) => Number(o.fixture.id) !== f.fixture.id))).map((f) => f.fixture.id) : []);
   const lacking = (fx) => elsewhere.has(fx.fixture.id) ? [] : ALL_MODELS.filter((m) => !have.get(m.model).has(fx.fixture.id) && (ratingsOn || !m.needsMatches));

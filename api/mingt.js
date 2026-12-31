@@ -356,8 +356,9 @@ const ACTIONS = {
   predictions_overview: async () => adminReport(),
   predictions_list: async (body) => listPredictions(body),
   predictions_run: async (body, ctx) => {
-    if (!["predict", "grade"].includes(body.task)) throw new HttpError(400, "Unknown job.");
-    const result = body.task === "predict" ? await runAiPredict() : await runGrade();
+    if (!["predict", "grade", "repredict"].includes(body.task)) throw new HttpError(400, "Unknown job.");
+    const result = body.task === "grade" ? await runGrade()
+      : await runAiPredict(body.task === "repredict" ? { range: { from: String(body.from || ""), to: String(body.to || "") }, since: body.since } : {});
     await audit(ctx.actor, "predictions.run", { task: body.task, ...result }, ctx.ip);
     return { result };
   },

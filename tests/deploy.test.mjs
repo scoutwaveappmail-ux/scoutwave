@@ -28,8 +28,8 @@ await test("the backend runs on Vercel: within the function limit, no stale igno
   const ignore = read(".vercelignore").split("\n");
   for (const dir of ["/api/", "/server/"]) assert.ok(!ignore.includes(dir), dir + " must be uploaded, the backend needs it");
   assert.ok(ignore.includes("/supabase/"));
-  for (const [file, cfg] of Object.entries(vercel.functions || {})) { assert.ok(fs.existsSync(path.join(root, file)), file); assert.ok(cfg.maxDuration <= 60, file); }
-  assert.ok((vercel.functions?.["api/cron.js"]?.maxDuration || 0) >= 60, "the scheduled jobs need the 60 s limit");
+  for (const [file, cfg] of Object.entries(vercel.functions || {})) { assert.ok(fs.existsSync(path.join(root, file)), file); assert.ok(cfg.maxDuration <= 300, file); }
+  assert.ok((vercel.functions?.["api/cron.js"]?.maxDuration || 0) >= 300, "the scheduled jobs need the 300 s limit");
   assert.ok(!JSON.stringify(vercel.rewrites).includes("supabase.co"), "no rewrite may still point at Supabase");
 });
 await test("every address the app or admin calls is a function or is rewritten to one", () => {

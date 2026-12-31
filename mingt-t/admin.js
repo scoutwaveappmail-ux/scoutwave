@@ -1070,7 +1070,7 @@ async function viewSeo(main) {
 }
 
 // ---------------------------------------------------------------- errors
-const SERVICE_NAMES = { football: "Football data API", news: "News API", predict: "Prediction job", ai: "AI notes" };
+const SERVICE_NAMES = { football: "Football data API", news: "News API", predict: "Prediction job", ai: "DeepSeek AI", goal: "GOAL API", kickoff: "KickoffAPI", highlightly: "Highlightly" };
 async function viewErrors(main) {
   const r = await api("errors_overview");
   if (!r.ready) {
@@ -1079,9 +1079,17 @@ async function viewErrors(main) {
   }
   const stat = (num, lbl) => el("div", { class: "card stat" }, [el("div", { class: "num", text: num }), el("div", { class: "lbl", text: lbl })]);
   const tone = (k) => (["banned", "key", "config", "quota"].includes(k) ? "bad" : k === "other" ? "" : "warn");
+  // Reloads itself every 30 seconds while this page is open, visible and in recent use.
+  const again = () => setTimeout(() => {
+    if (!main.isConnected) return; // another page was opened, or Refresh drew a new one
+    if (document.hidden || Date.now() - lastActive > 600000) return again();
+    viewErrors(main).catch(again);
+  }, 30000);
+  again();
   main.replaceChildren(
     ...header("Errors", "Why the services we depend on failed, in their own words. People using the app only ever see a plain “try again” message; the real reason is shown here and nowhere else.", [refreshButton()]),
     el("div", { class: "stack" }, [
+      el("p", { class: "sub", text: "Updates every 30 seconds. Last update " + new Date().toLocaleTimeString() + "." }),
       el("div", { class: "grid" }, [
         stat(String(r.last24h), "Different problems in the last 24 hours"),
         stat(r.total14d.toLocaleString(), "Failed requests, 14 days"),
@@ -1191,7 +1199,13 @@ async function viewPredictions(main) {
     button.classList.add("loading");
     button.setAttribute("aria-busy", "true");
     try {
-      const { result } = await api("predictions_run", { task });
+      let { result } = await api("predictions_run", { task });
+      // One run stops at the server's time limit: carry on while matches are left and runs still make progress.
+      for (let last = result; task === "predict" && last.uncovered > 0 && last.predicted > 0;) {
+        toast(`${result.predicted} recorded, ${last.uncovered} left. Keep this page open.`);
+        last = (await api("predictions_run", { task })).result;
+        result = { ...last, predicted: result.predicted + last.predicted, callsUsed: result.callsUsed + last.callsUsed };
+      }
       toast(task === "predict"
         ? (result.why
           ? `${result.failed ? "Nothing recorded" : "Nothing new to record"}: ${result.why}.`
@@ -1206,6 +1220,45 @@ async function viewPredictions(main) {
   const gradeBtn = el("button", { class: "btn small", type: "button", text: "Grade finished matches now" });
   predictBtn.addEventListener("click", () => runJob("predict", predictBtn));
   gradeBtn.addEventListener("click", () => runJob("grade", gradeBtn));
+
+  // Re-predict chosen days with DeepSeek. One request handles what it can in under a minute, so keep asking until done.
+  const utcDay = (ahead) => new Date(Date.now() + ahead * 86400000).toISOString().slice(0, 10);
+  const dayInput = (id, value) => el("input", { id, type: "date", value, min: utcDay(0), max: utcDay(13) });
+  const fromInput = dayInput("re-from", utcDay(0));
+  const toInput = dayInput("re-to", "");
+  const redoStatus = el("p", { class: "sub", role: "status" });
+  const redoBtn = el("button", { class: "btn small", type: "button", text: "Re-predict matches" });
+  redoBtn.addEventListener("click", async () => {
+    const from = fromInput.value, to = toInput.value || from;
+    if (!from) return toast("Choose a date first.", true);
+    const label = from === to ? from : `${from} to ${to}`;
+    if (!(await confirmDialog({ title: "Re-predict these matches?", message: `Matches on ${label} (UTC) that haven't kicked off get a new DeepSeek pick. It replaces the old one, which people may already have seen, and uses DeepSeek credit.`, ok: "Re-predict" }))) return;
+    redoBtn.disabled = true;
+    let done = 0, since = null, last = null;
+    try {
+      do {
+        redoStatus.textContent = `Re-predicting ${label}: ${done} done. Keep this page open.`;
+        last = (await api("predictions_run", { task: "repredict", from, to, since })).result;
+        since = last.since;
+        done += last.predicted || 0;
+      } while (last.uncovered > 0 && last.predicted > 0);
+      redoStatus.textContent = last.uncovered > 0 ? `Re-predicted ${done}. ${last.uncovered} left unchanged: ${last.why || "DeepSeek did not answer for them"}. Try again.`
+        : last.failed ? `Nothing re-predicted: ${last.why}.`
+        : `Re-predicted ${done} match${done === 1 ? "" : "es"} for ${label}.`;
+      if (last.sourceErrors?.length) redoStatus.textContent += " Some match sources could not be read, so the list may be incomplete.";
+    } catch (err) { redoStatus.textContent = `Stopped after ${done}: ${err.message}`; }
+    redoBtn.disabled = false;
+  });
+  const redoCard = el("div", { class: "card" }, [
+    el("h2", { text: "Re-predict with DeepSeek" }),
+    el("p", { class: "sub", text: "Pick one date, or add a last date for a range. Dates are UTC." }),
+    el("div", { class: "row" }, [
+      el("div", { class: "field" }, [el("label", { for: "re-from", text: "Date" }), fromInput]),
+      el("div", { class: "field" }, [el("label", { for: "re-to", text: "Last date (optional)" }), toInput]),
+      redoBtn,
+    ]),
+    redoStatus,
+  ]);
 
   const calTable = (title, rows) => el("div", { class: "card tablewrap" }, [el("h2", { text: title }), rows.length ? el("table", {}, [
     el("thead", {}, [el("tr", {}, ["We said", "Matches", "Said on average", "Actually happened"].map((x) => el("th", { text: x })))]),
@@ -1270,6 +1323,7 @@ async function viewPredictions(main) {
         job("1. Record", "Saves predictions for matches that haven't kicked off.", predictBtn),
         job("2. Grade", "Scores finished matches against the 90-minute result.", gradeBtn),
       ]),
+      redoCard,
       el("div", { class: "card" }, [
         el("h2", { text: "Public accuracy figure" }),
         el("p", { class: "sub", text: r.publishReady ? `Enough matches graded (${r.publishNeeds}+). The app can show a real accuracy figure.` : `${h.n || 0} of ${r.publishNeeds} graded matches needed before the app shows an accuracy figure. Until then it only shows the count.` }),
