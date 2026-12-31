@@ -2577,7 +2577,7 @@ img.img-failed.venue-image,img.img-failed.stadium-image,img.img-failed.article-h
 .slip-form{display:grid;gap:18px;padding:16px}
 .slip-group{display:grid;gap:10px}
 .slip-label{margin:0;font-size:17px;font-weight:700;letter-spacing:-.01em}
-.slip-counts{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.slip-counts{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .slip-count{min-height:44px;border-radius:12px;background:var(--fill);font-size:17px;font-weight:600;color:var(--text-dim)}
 .slip-count[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);box-shadow:0 6px 14px var(--accent-glow)}
 .slip-risk button{min-height:40px;font-size:15px}

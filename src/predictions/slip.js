@@ -20,7 +20,7 @@ export const RISKS = {
   balanced: { label: "Balanced", minP: 0.48, rank: (c) => c.p * c.odds },
   risky: { label: "Risky", minP: 0.33, rank: (c) => c.odds * Math.sqrt(c.p) },
 };
-export const MIN_GAMES = 2, MAX_GAMES = 7;
+export const MIN_GAMES = 2, MAX_GAMES = 10;
 export const ODDS_RANGE = { min: 1.1, max: 3.5, step: 0.05, default: 1.1 }; // 1.2 would hide every pick above 78%
 
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -181,12 +181,14 @@ export function buildForTarget(pool, options = {}) {
     if (slip.hitTarget) return risk === levels[from] ? slip : { ...slip, usedRisk: risk };
     first ||= slip;
   }
-  return first;
+  // Still out of reach: allow long shots, so the chosen games and total are honoured (the screen says so).
+  const longShots = solveTarget(pool, { ...options, risk: "risky", minChance: 0.05 });
+  return longShots.hitTarget ? { ...longShots, usedRisk: "longshot" } : first;
 }
 function solveTarget(pool, options) {
   const target = Math.max(2, Number(options.targetOdds) || 10), now = options.now ?? Date.now();
   const rule = RISKS[options.risk] || RISKS.safe, floor = Number.isFinite(options.minChance) ? options.minChance : rule.minP;
-  const types = options.types || BET_TYPES.map((t) => t.id), minOdds = options.minOdds ?? ODDS_RANGE.default;
+  const types = options.types || BET_TYPES.map((t) => t.id), minOdds = options.styled ? 1.01 : options.minOdds ?? ODDS_RANGE.default; // the chosen total sets each price
   const kept = (options.locked || []).filter((c) => startsLater(c, now)).slice(0, MAX_GAMES);
   const count = Number.isFinite(options.count) ? Math.max(MIN_GAMES, kept.length, Math.min(MAX_GAMES, options.count)) : null;
   const most = count ?? MAX_GAMES;

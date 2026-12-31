@@ -213,7 +213,7 @@ console.log(`\n${passed} passed`);
   const { buildForTarget } = await import("../src/predictions/slip.js");
   const pool = Array.from({ length: 60 }, (_, i) => { const p = 35 + (i % 45); return { fx: { fixture: { id: i + 1, date: new Date(Date.now() + 36e5).toISOString() } }, prediction: { probs: { home: p, draw: (100 - p) / 2, away: (100 - p) / 2 } } }; });
   let missed = [];
-  for (let count = 2; count <= 7; count++) for (const targetOdds of [3, 5, 10, 20]) for (const risk of ["safe", "balanced", "risky"]) {
+  for (let count = 2; count <= 10; count++) for (const targetOdds of [3, 5, 10, 20]) for (const risk of ["safe", "balanced", "risky"]) {
     const s = buildForTarget(pool, { count, targetOdds, risk, types: ["winner"], styled: true, jitter: 0.08 });
     if (s.hitTarget) assert.ok(s.picks.length === count && s.totalOdds >= targetOdds * 0.94 && s.totalOdds <= targetOdds * 1.11);
     else missed.push(count + "x" + targetOdds + " " + risk);
@@ -225,4 +225,15 @@ console.log(`\n${passed} passed`);
   const seen = new Set(Array.from({ length: 20 }, () => buildForTarget(pool, { count: 4, targetOdds: 3, types: ["winner"], styled: true, jitter: 0.08 }).picks.map((c) => c.fixtureId).join()));
   assert.ok(seen.size > 1, "users don't all get the same slip");
   console.log("ok  slip: every size and odds, distinct styles, varied slips");
+}
+
+{
+  const assert = (await import("node:assert/strict")).default;
+  const { buildForTarget } = await import("../src/predictions/slip.js");
+  const pool = Array.from({ length: 30 }, (_, i) => { const p = 40 + (i % 30); return { fx: { fixture: { id: i + 1, date: new Date(Date.now() + 36e5).toISOString() } }, prediction: { probs: { home: p, draw: (100 - p) / 2, away: (100 - p) / 2 }, markets: { home: p / 100, draw: (100 - p) / 200, away: (100 - p) / 200, over15: 0.6 + (i % 30) / 100, over25: 0.5, over35: 0.3, btts: 0.5 } } }; });
+  for (const [count, targetOdds] of [[5, 5], [10, 10], [2, 10], [10, 5]]) {
+    const s = buildForTarget(pool, { count, targetOdds, styled: true, minOdds: 3.5 });
+    assert.ok(s.hitTarget && s.picks.length === count && s.totalOdds >= targetOdds * 0.94 && s.totalOdds <= targetOdds * 1.11, count + " games at " + targetOdds + ": " + s.picks.length + " " + s.totalOdds);
+  }
+  console.log("ok  slip: chosen games and total win over the per-match minimum, up to 10 games");
 }

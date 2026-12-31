@@ -86,6 +86,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
   const targetGroup = h("div", { className: "slip-group" }, [text("h3", { className: "slip-label" }, "Target total odds"), h("div", { className: "slip-chips" }, targetButtons), targetInput, text("p", { className: "slip-hint" }, "Finds the most likely slip with your number of games and close to these total odds.")]);
   const oddsValue = h("output", { className: "slip-odds-value" }, fmt(state.minOdds));
   const slider = h("input", { type: "range", className: "slip-range", min: String(ODDS_RANGE.min), max: String(ODDS_RANGE.max), step: String(ODDS_RANGE.step), value: String(state.minOdds), "aria-label": "Minimum odds per match", onInput: (e) => { state.minOdds = Number(e.target.value); oddsValue.textContent = fmt(state.minOdds); paintRange(e.target); }, onChange: () => saveSettings(state) });
+  const oddsGroup = h("div", { className: "slip-group" }, [text("h3", { className: "slip-label" }, "Minimum odds per match"), h("div", { className: "slip-odds-row" }, [text("span", { className: "slip-bound" }, fmt(ODDS_RANGE.min)), oddsValue, text("span", { className: "slip-bound" }, fmt(ODDS_RANGE.max))])]);
   const button = h("button", { type: "button", className: "primary-button slip-generate", onClick: () => generate(false) }, [h("i", { "data-lucide": "zap", "aria-hidden": "true" }), text("span", {}, "Generate slip")]);
   const result = h("div", { className: "slip-result", "aria-live": "polite" });
 
@@ -95,7 +96,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
   function paintControls() {
     saveSettings(state);
     modeButtons.forEach((b, i) => { const on = ["games", "target"][i] === state.mode; b.className = on ? "active" : ""; b.setAttribute("aria-checked", String(on)); });
-    targetInput.value = String(state.target); targetGroup.hidden = state.mode !== "target";
+    targetInput.value = String(state.target); for (const el of [oddsGroup, slider]) el.hidden = state.mode === "target"; targetGroup.hidden = state.mode !== "target";
     targetButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(TARGET_ODDS[i] === state.target)));
     const floor = state.minChance ?? RISKS[state.risk].minP;
     chanceSlider.value = String(Math.round(floor * 100)); chanceValue.textContent = state.minChance === null ? "Auto, " + Math.round(floor * 100) + "%" : Math.round(floor * 100) + "%";
@@ -187,7 +188,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
     const swapOptions = () => ({ ...settings(), skip: rejected });
     const weak = weakestIndex(slip.picks);
     const stronger = weak >= 0 && state.mode !== "target" ? strengthen(currentPool, slip.picks, swapOptions()) : null; // null when no likelier pick exists
-    result.replaceChildren(
+    const parts = [
       h("div", { className: "slip-head" }, [
         h("div", {}, [text("h2", {}, "Your slip"), text("span", { className: "muted-count" }, slip.picks.length + " selections" + (current.target?.hit ? ", aiming for " + fmt(state.target) : "") + (current.short ? " (" + current.short + " short of " + current.wanted + ")" : "") + (lockedCount ? ", " + lockedCount + " kept" : ""))]),
         h("div", { className: "slip-tools" }, [
@@ -205,7 +206,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
           h("button", { type: "button", "aria-pressed": String(n === state.stake), onClick: () => { state.stake = n; saveSettings(state); renderSlip(); } }, String(n)))),
       ]),
       h("div", { className: "slip-tier slip-tier-" + tier.id }, [h("i", { "data-lucide": tier.id === "low" ? "triangle-alert" : "circle-check" }), text("span", {}, tier.label)]),
-      state.mode === "target" && usedRisk ? text("p", { className: "slip-hint" }, "Your style can't reach " + fmt(state.target) + " with " + state.games + " games, so this slip uses " + RISKS[usedRisk].label + " picks.") : null,
+      state.mode === "target" && usedRisk ? text("p", { className: "slip-hint" }, "Your style can't reach " + fmt(state.target) + " with " + state.games + " games, so this slip uses " + (RISKS[usedRisk] ? RISKS[usedRisk].label + " picks." : "long shots with a low chance of winning.")) : null,
       current.short ? suggestionButton() : null,
       targetAdvice(),
       stronger ? h("button", { type: "button", className: "slip-fix", onClick: () => { const w = slip.picks[weak]; rejected.add(w.fixtureId); locked.delete(pickKey(w)); show(stronger.picks, current.wanted, current.target); } }, [h("i", { "data-lucide": "zap", "aria-hidden": "true" }), text("span", {}, "Strengthen slip: replace the weakest pick (" + Math.round(slip.picks[weak].p * 100) + "%)")]) : null,
@@ -245,7 +246,8 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
         ]);
       })),
       h("p", { className: "pred-footnote" }, [h("i", { "data-lucide": "info" }), text("span", {}, "Odds are Scoutwave model odds (the model's fair price with a 6% margin), not bookmaker prices, so check the real price before you bet. Win chance is the model's estimate. Estimates, not guarantees or betting advice.")]),
-    );
+    ];
+    result.replaceChildren(...parts.filter(Boolean));
   }
 
   // ---- live updates: while a slip is on screen it is checked against fresh predictions every minute -------------
@@ -319,7 +321,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
       h("label", { className: "slip-today" }, [h("span", { className: "slip-today-copy" }, [text("strong", {}, "Today's matches only"), text("small", {}, "Otherwise the next " + DAYS_AHEAD + " days are used")]), todayInput]),
       group("Leagues", leagueRow),
       group("Bet types", h("div", { className: "slip-chips slip-wrap" }, typeButtons)),
-      group("Minimum odds per match", h("div", { className: "slip-odds-row" }, [text("span", { className: "slip-bound" }, fmt(ODDS_RANGE.min)), oddsValue, text("span", { className: "slip-bound" }, fmt(ODDS_RANGE.max))])),
+      oddsGroup,
       slider,
       h("details", { className: "slip-advanced" }, [
         text("summary", {}, "Advanced"),

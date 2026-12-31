@@ -75,7 +75,7 @@ await test("the slip generator: options as in the design, and building a slip ne
   const t = words(gen);
   for (const label of ["Number of games", "Risk level", "Safe", "Balanced", "Risky", "Today's matches only", "Select", "Bet types", "Winner", "Minimum odds per match", "Generate slip", "Premium members"].filter((x) => x !== "Select")) assert.ok(t.includes(label), label + " is on the screen: " + t);
   const counts = all(gen).filter((n) => n.attrs["aria-label"]?.endsWith(" games"));
-  assert.deepEqual(counts.map((n) => n.attrs["aria-label"]), ["2 games", "3 games", "4 games", "5 games", "6 games", "7 games"]);
+  assert.deepEqual(counts.map((n) => n.attrs["aria-label"]), ["2 games", "3 games", "4 games", "5 games", "6 games", "7 games", "8 games", "9 games", "10 games"]);
   all(gen).find((n) => n.tag === "button" && /Generate slip/.test(words(n))).click();
   assert.equal(upgrades, 1, "Generate opens Premium for a free account");
 });
@@ -166,3 +166,11 @@ await test("strengthen replaces the weakest pick with a likelier one and keeps t
   if (button) { const before = words(gen).match(/Slip win chance (\d+\.\d)%/)?.[1]; button.click(); assert.equal(picks(), 3); assert.ok(Number(words(gen).match(/Slip win chance (\d+\.\d)%/)?.[1]) >= Number(before), "never weaker than before"); }
 });
 console.log(`\n${passed} passed`);
+
+await test("no \"null\" text is printed on a slip", async () => {
+  stubPredicted("open"); fresh();
+  const gen = SlipGenerator({ isVip: true });
+  await settle();
+  clickText(gen, /Generate slip/); await settle(250);
+  assert.doesNotMatch(words(gen), /null/);
+});
