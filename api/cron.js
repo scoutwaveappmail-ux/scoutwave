@@ -2,10 +2,11 @@
 //   Authorization: Bearer <CRON_SECRET>
 // so set CRON_SECRET in the Vercel environment variables. Nobody else can run it.
 //   /api/cron?task=predict   record predictions for the next 3 days (PREDICT_DAYS)
+//   /api/cron?task=ai        DeepSeek predicts every listed match not yet predicted
 //   /api/cron?task=grade     grade matches that have finished
 //   /api/cron?task=all       grade, then predict
 import { HttpError, safeEqual, env } from "./_admin.js";
-import { runScheduledPredict, runGrade } from "./_predict.js";
+import { runScheduledPredict, runGrade, runAiPredict } from "./_predict.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -14,11 +15,11 @@ export default async function handler(req, res) {
   const header = String(req.headers?.authorization || "");
   if (!safeEqual(header.startsWith("Bearer ") ? header.slice(7) : "", secret)) return res.status(401).json({ error: "Unauthorized" });
   const task = String(req.query?.task || "all");
-  if (!["predict", "grade", "all"].includes(task)) return res.status(400).json({ error: "Unknown task" });
+  if (!["ai", "predict", "grade", "all"].includes(task)) return res.status(400).json({ error: "Unknown task" });
   try {
     const out = [];
     let failed = null; // one job failing must not stop the other
-    for (const [name, run] of [["grade", runGrade], ["predict", runScheduledPredict]]) {
+    for (const [name, run] of [["grade", runGrade], ["ai", runAiPredict], ["predict", runScheduledPredict]]) {
       if (task !== name && task !== "all") continue;
       try { out.push(await run()); } catch (e) { failed ||= e; console.error("cron", name, "failed:", e?.message || e); }
     }

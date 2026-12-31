@@ -12,4 +12,5 @@ export { parseOdds, marketProbs, valueAnalysis } from "./_jobs/odds.js";
 export { explain } from "./_jobs/notes.js";
 export { runPredict, runComplete, runScheduledPredict, explainNothing } from "./_jobs/predict.js";
 export { matchBackup, runGrade } from "./_jobs/grade.js";
+export { runAiPredict } from "./_jobs/aiPredict.js";
 export { classifyError } from "./_errors.js";

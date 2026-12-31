@@ -8,7 +8,7 @@
 //   - images / fonts: cache first.
 //   - API and auth traffic is never cached here (the app caches API data itself).
 // CACHE is stamped by scripts/build-shell.mjs from the files' contents, so every change drops the old cache.
-const CACHE = "scoutwave-shell-0388d0e05f";
+const CACHE = "scoutwave-shell-0fb71e591d";
 const NAV_TIMEOUT_MS = 2500;
 const CODE_TIMEOUT_MS = 5000;
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png"];

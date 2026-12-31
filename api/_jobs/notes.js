@@ -6,9 +6,12 @@ import { clean } from "./odds.js";
 import { words } from "./grade.js";
 
 
+// Every reason a note is not written goes to the server log under one tag. Never log the key.
+export const aiLog = (why) => console.log("[deepseek] " + why);
+
 export async function explain(row) {
   const key = env("DEEPSEEK_API_KEY");
-  if (!key) return null;
+  if (!key) { aiLog("not called: DEEPSEEK_API_KEY is not set in this environment"); return null; }
   const p = row.prediction;
   const facts = {
     league: clean(row.league_name), home: clean(row.home_name), away: clean(row.away_name),
@@ -35,8 +38,9 @@ export async function explain(row) {
       signal: AbortSignal.timeout(20000),
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok || data?.error) { const why = classifyText(data?.error?.message || data?.error, res.status); recordServiceError("ai", why.kind, "notes", why.text, res.status); }
+    if (!res.ok || data?.error) { const why = classifyText(data?.error?.message || data?.error, res.status); recordServiceError("ai", why.kind, "notes", why.text, res.status); aiLog(`fixture ${row.fixture_id}: request refused, HTTP ${res.status} (${why.kind}) ${why.text}`); }
     const note = JSON.parse(data?.choices?.[0]?.message?.content || "{}").note;
+    if (res.ok && !data?.error && !(typeof note === "string" && note.trim())) aiLog(`fixture ${row.fixture_id}: answered without a note (finish_reason ${data?.choices?.[0]?.finish_reason || "unknown"})`);
     return typeof note === "string" && note.trim() ? note.replace(/\s+/g, " ").trim().slice(0, 300) : null;
-  } catch { recordServiceError("ai", "network", "notes", "no answer from the AI service", null); return null; }
+  } catch (error) { aiLog(`fixture ${row.fixture_id}: no usable answer (${error?.name || "error"}: ${error?.message || "unknown"})`); recordServiceError("ai", "network", "notes", "no answer from the AI service", null); return null; }
 }

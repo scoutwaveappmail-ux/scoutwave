@@ -7,7 +7,7 @@ import { allowedAdminEmails, adminEmails,
 } from "./_admin.js";
 import { adminSet, effective, isUuid } from "./_account.js";
 import { APP_VERSION } from "../src/config.js";
-import { runPredict, runGrade } from "./_predict.js";
+import { runAiPredict, runGrade } from "./_predict.js";
 import { adminReport, importForebet } from "./_report.js";
 import { goalConfigured, goalMode, goalGet } from "./_goalapi.js";
 import { kickoffConfigured, kickoffServes } from "./_kickoff.js";
@@ -357,7 +357,7 @@ const ACTIONS = {
   predictions_list: async (body) => listPredictions(body),
   predictions_run: async (body, ctx) => {
     if (!["predict", "grade"].includes(body.task)) throw new HttpError(400, "Unknown job.");
-    const result = body.task === "predict" ? await runPredict() : await runGrade();
+    const result = body.task === "predict" ? await runAiPredict() : await runGrade();
     await audit(ctx.actor, "predictions.run", { task: body.task, ...result }, ctx.ip);
     return { result };
   },

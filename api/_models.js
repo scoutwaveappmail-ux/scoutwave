@@ -12,4 +12,6 @@ export const CURRENT = { model: MODEL_VERSION, predict: predictFromTable };
 export const SHADOWS = [{ model: V1, predict: predictV1 }, { model: V3, predict: predictFromMatches, needsMatches: true }];
 export const ALL_MODELS = [CURRENT, ...SHADOWS];
 export const SHADOW_NAMES = SHADOWS.map((m) => m.model);
-export const ALL_NAMES = ALL_MODELS.map((m) => m.model);
+// DeepSeek's predictions (api/_jobs/aiPredict.js). When a match has one, it is the pick the app shows.
+export const AI_MODEL = "deepseek-v1";
+export const ALL_NAMES = [...ALL_MODELS.map((m) => m.model), AI_MODEL];

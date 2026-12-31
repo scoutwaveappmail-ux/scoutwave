@@ -350,6 +350,12 @@
     { "path": "/api/cron?task=grade&slot=night", "schedule": "30 0 * * *" },
     { "path": "/api/cron?task=grade&slot=morning", "schedule": "30 4 * * *" },
     { "path": "/api/cron?task=predict", "schedule": "15 6 * * *" },
+    { "path": "/api/cron?task=ai&slot=5", "schedule": "45 5 * * *" },
+    { "path": "/api/cron?task=ai&slot=7", "schedule": "45 7 * * *" },
+    { "path": "/api/cron?task=ai&slot=9", "schedule": "45 9 * * *" },
+    { "path": "/api/cron?task=ai&slot=12", "schedule": "45 12 * * *" },
+    { "path": "/api/cron?task=ai&slot=15", "schedule": "45 15 * * *" },
+    { "path": "/api/cron?task=ai&slot=19", "schedule": "45 19 * * *" },
     { "path": "/api/cron?task=grade&slot=evening", "schedule": "30 18 * * *" },
     { "path": "/api/cron?task=grade&slot=late", "schedule": "30 21 * * *" }
   ]

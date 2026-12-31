@@ -19,4 +19,6 @@ revoke all on function public.call_scoutwave_job(text) from public, anon, authen
 select cron.schedule('scoutwave-grade', '30 4 * * *', $$select public.call_scoutwave_job('grade')$$);
 -- Hourly from 05:15 to 23:15 UTC (after grading). A run does nothing when tomorrow is already done.
 select cron.schedule('scoutwave-predict', '15 5-23 * * *', $$select public.call_scoutwave_job('predict')$$);
+-- DeepSeek: every 10 minutes, until every listed match has a prediction (finished ones are skipped).
+select cron.schedule('scoutwave-ai', '*/10 * * * *', $$select public.call_scoutwave_job('ai')$$);
 -- Push alerts were removed. If the old every-minute job exists, run once: select cron.unschedule('scoutwave-push');

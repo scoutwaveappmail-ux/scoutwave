@@ -120,7 +120,7 @@ export function PredictionCard(prediction, fx, form) {
   const d = prediction.drivers;
   return h("section", { className: "prediction-card-v2 card" }, [
     h("div", { className: "pred-head" }, [
-      text("span", { className: "section-kicker" }, "Scoutwave model"),
+      text("span", { className: "section-kicker" }, prediction.model === "deepseek-v1" ? "DeepSeek AI" : "Scoutwave model"),
       text("span", { className: "pred-conf pred-conf-" + prediction.confidence }, CONFIDENCE[prediction.confidence]),
     ]),
     liveBlock(prediction, fx),
@@ -137,7 +137,7 @@ export function PredictionCard(prediction, fx, form) {
     compareSection(prediction, fx, form),
     goalsSection(prediction),
     timingSection(prediction),
-    section("Why", [
+    !d ? null : section("Why", [
       h("ul", { className: "pred-why" }, [
         text("li", {}, `${fx.teams?.home?.name} score ${d.homeScoring} per home game; ${fx.teams?.away?.name} concede ${d.awayConceding} away.`),
         text("li", {}, `${fx.teams?.away?.name} score ${d.awayScoring} per away game; ${fx.teams?.home?.name} concede ${d.homeConceding} at home.`),
@@ -145,7 +145,7 @@ export function PredictionCard(prediction, fx, form) {
         prediction.basis.gamesHome != null && prediction.basis.gamesAway != null ? text("li", {}, `Sample: ${prediction.basis.gamesHome} home and ${prediction.basis.gamesAway} away games.`) : null,
       ].filter(Boolean)),
     ]),
-    text("p", { className: "pred-disclaimer" }, "A statistical estimate from this season's results, not a guarantee and not betting advice."),
+    text("p", { className: "pred-disclaimer" }, prediction.model === "deepseek-v1" ? "An AI estimate, not a guarantee and not betting advice." : "A statistical estimate from this season's results, not a guarantee and not betting advice."),
   ]);
 }
 

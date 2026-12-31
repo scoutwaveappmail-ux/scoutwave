@@ -9,7 +9,7 @@ import { leaguePriority } from "../../src/predictions/tiers.js";
 import { predictFromBackups } from "../_backupPredict.js";
 import { makeBudget, storedGet, storedPut, football, rowsFromPredictions } from "./football.js";
 import { parseOdds, marketProbs, valueAnalysis } from "./odds.js";
-import { explain } from "./notes.js";
+import { explain, aiLog } from "./notes.js";
 import { matchBackup } from "./grade.js";
 
 const FINISHED = "FT-AET-PEN";
@@ -41,12 +41,13 @@ export async function runPredict({ now = Date.now() } = {}) {
   const deadline = Date.now() + 45000;
   let main = null, failure = null;
   try { main = await predictFromApiFootball({ now }); }
-  catch (e) { if (e?.status !== 503) throw e; failure = e; } // no API-Football key
+  catch (e) { if (e?.status !== 503) throw e; failure = e; aiLog("not called by the main source: it has no API-Football key"); } // no API-Football key
   // Fall back to the other providers unless this run recorded something or nothing was left to record.
   // The other providers always run too: they list matches API-Football misses or could not predict.
   const recorded = !!(main?.fixtures && (main.predicted || main.shadow || main.already >= main.fixtures));
   // A backup failure must not turn a run that already saved matches into a failed one.
   const backup = await predictFromBackups({ now, deadline, storedGet, storedPut, match: matchBackup }).catch((e) => { if (!recorded) throw e; return { source: null }; });
+  if (backup.predicted) aiLog(`not called for ${backup.predicted} backup-source prediction(s): that path never asks DeepSeek and stores the fixed note "Based on recent results only."`);
   if (!backup.source) { if (failure) throw failure; return explainNothing(main); }
   if (recorded) return { ...main, predicted: main.predicted + backup.predicted, shadow: main.shadow + backup.shadow, backup: { ...backup, extra: true } };
   return explainNothing({ ...(main || { job: "predict", model: MODEL_VERSION }), skipped: undefined, fixtures: backup.fixtures, predicted: backup.predicted, shadow: backup.shadow, backup });
@@ -65,7 +66,10 @@ export function runComplete(s) {
 export async function runScheduledPredict({ now = Date.now(), run = runPredict } = {}) {
   const tomorrow = utcDate(now + DAY), key = `flag:predict-done:${tomorrow}`;
   const pause = num("PREDICT_RECHECK_MINUTES", 360);
-  if (await storedGet(key, pause)) return { job: "predict", skipped: `predictions up to ${tomorrow} are already done` };
+  if (await storedGet(key, pause)) {
+    aiLog(`not called: scheduled run skipped, predictions up to ${tomorrow} are already done`);
+    return { job: "predict", skipped: `predictions up to ${tomorrow} are already done` };
+  }
   const summary = await run({ now });
   if (runComplete(summary)) await storedPut(key, { at: new Date(now).toISOString() }, pause);
   return summary;
@@ -331,6 +335,9 @@ async function predictFromApiFootball({ now }) {
   // Optional plain-language notes, most confident matches first, capped. They are added to rows already saved,
   // and skipped when the run is close to its time limit.
   const maxNotes = 10; // DeepSeek notes per run, set here rather than in the hosting settings
+  if (!env("DEEPSEEK_API_KEY")) aiLog("not called: DEEPSEEK_API_KEY is not set in this environment");
+  else if (!saved.some((r) => r.model === MODEL_VERSION)) aiLog(`not called: this run saved no new main-source predictions (${summary.fixtures} listed, ${summary.already} already recorded)`);
+  else if (overTime(25000)) aiLog("not called: the run is too close to its time limit");
   if (maxNotes && env("DEEPSEEK_API_KEY")) {
     const rank = { high: 0, medium: 1, low: 2 };
     const chosen = saved.filter((r) => r.model === MODEL_VERSION).sort((a, b) => rank[a.prediction.confidence] - rank[b.prediction.confidence]).slice(0, maxNotes);
@@ -341,9 +348,10 @@ async function predictFromApiFootball({ now }) {
         try {
           await sb(`/rest/v1/predictions?fixture_id=eq.${q.int(row.fixture_id)}&model=eq.${q.word(row.model)}&status=eq.pending`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: { note } });
           summary.notes++;
-        } catch { /* a missing note is harmless */ }
+        } catch (error) { aiLog(`fixture ${row.fixture_id}: note written but not saved (${error?.message || "database error"})`); }
       }));
     }
   }
+  if (env("DEEPSEEK_API_KEY") && saved.length) aiLog(`${summary.notes} note(s) saved from ${saved.length} new prediction row(s)`);
   return finish();
 }

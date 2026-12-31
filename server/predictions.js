@@ -12,7 +12,7 @@
 import { HttpError, readConfig, sb } from "../api/_admin.js";
 import { verifyUser, getRow, effective } from "../api/_account.js";
 import { MODEL_VERSION } from "../src/predictions/model.js";
-import { ALL_NAMES } from "../api/_models.js";
+import { ALL_NAMES, AI_MODEL } from "../api/_models.js";
 import { q } from "../api/_query.js";
 import { alignScore, marketsFromMatrix, detailFromMatrix, extraMarkets } from "../src/predictions/metrics.js";
 
@@ -38,7 +38,8 @@ export function firstRows(found) {
   const first = new Map();
   for (const r of found) {
     const id = Number(r.fixture_id), have = first.get(id);
-    const earlier = !have || new Date(r.made_at) < new Date(have.made_at) || (+new Date(r.made_at) === +new Date(have.made_at) && (r.model || MODEL_VERSION) === MODEL_VERSION && (have.model || MODEL_VERSION) !== MODEL_VERSION);
+    if (have?.model === AI_MODEL) continue;
+    const earlier = !have || r.model === AI_MODEL || new Date(r.made_at) < new Date(have.made_at) || (+new Date(r.made_at) === +new Date(have.made_at) && (r.model || MODEL_VERSION) === MODEL_VERSION && (have.model || MODEL_VERSION) !== MODEL_VERSION);
     if (earlier) first.set(id, r);
   }
   return [...first.values()];
