@@ -51,7 +51,7 @@ const versus = (label, home, away, unit = "") => {
   const none = home + away === 0; // nothing to split: leave the track empty
   return h("div", { className: "pred-vs" }, [
     text("strong", {}, home + unit), text("span", {}, label), text("strong", {}, away + unit),
-    h("div", { className: "pred-split", "aria-hidden": "true" }, none ? [] : [home ? h("i", { className: "pred-home", style: { flexGrow: String(home / (home + away)) } }) : null, away ? h("i", { className: "pred-away", style: { flexGrow: String(away / (home + away)) } }) : null]),
+    h("div", { className: "pred-split", "aria-hidden": "true" }, none ? [] : [h("i", { className: "pred-home", style: { flexGrow: String(home && away ? home / (home + away) : 0.5) } }), h("i", { className: "pred-away", style: { flexGrow: String(home && away ? away / (home + away) : 0.5) } })]),
   ]);
 };
 
@@ -137,7 +137,7 @@ export function PredictionCard(prediction, fx, form) {
       prediction.sources?.length ? h("ul", { className: "pred-why" }, prediction.sources.map((s) => h("li", {}, [text("a", { href: s.url, target: "_blank", rel: "noopener noreferrer nofollow" }, s.title)]))) : null,
     ] : []),
     h("div", { className: "pred-tiles pred-score-tiles" }, [
-      stat("Predicted score", likelyScore.home + " \u2013 " + likelyScore.away, h("i", { "data-lucide": "stadium", "aria-hidden": "true" })),
+      stat("Predicted score", likelyScore.home + " - " + likelyScore.away, h("i", { "data-lucide": "stadium", "aria-hidden": "true" })),
       prediction.likelyScoreProb != null ? stat("Chance of that score", Math.round(prediction.likelyScoreProb) + "%", ring(prediction.likelyScoreProb)) : null,
     ]),
     compareSection(prediction, fx, form),
