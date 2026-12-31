@@ -49,7 +49,7 @@ await test("a Premium account builds a slip, then keeps, swaps, removes and rebu
   await new Promise((r) => setTimeout(r, 200));
   let t = words(gen);
   assert.equal(upgrades, 0, "Premium never sees the upgrade page");
-  assert.ok(asked.length && asked.every((u) => u.startsWith("/api/predicted")), "matches and predictions come from our own server alone: " + asked.join(" "));
+  assert.ok(asked.length && asked.every((u) => u.startsWith("/api/accuracy") || u.startsWith("/api/predicted")), "matches and predictions come from our own server alone: " + asked.join(" "));
   assert.match(t, /Your slip/, "a slip is shown: " + t.slice(0, 200));
   assert.match(t, /Total odds/); assert.match(t, /Slip win chance/); assert.match(t, /10 staked returns/);
   assert.match(t, /expected goals 1\.7 - 0\.9/);
@@ -73,7 +73,7 @@ await test("the slip generator: options as in the design, and building a slip ne
   let upgrades = 0;
   const gen = SlipGenerator({ isVip: false, onRequestUpgrade: () => upgrades++ });
   const t = words(gen);
-  for (const label of ["Number of games", "Risk level", "Safe", "Balanced", "Risky", "Today's matches only", "Select", "Bet types", "Winner", "Minimum odds per match", "Generate slip", "Premium members"].filter((x) => x !== "Select")) assert.ok(t.includes(label), label + " is on the screen: " + t);
+  for (const label of ["Number of games", "Risk level", "Safe", "Balanced", "Risky", "Match day", "Select", "Bet types", "Winner", "Minimum odds per match", "Generate slip", "Premium members"].filter((x) => x !== "Select")) assert.ok(t.includes(label), label + " is on the screen: " + t);
   const counts = all(gen).filter((n) => n.attrs["aria-label"]?.endsWith(" games"));
   assert.deepEqual(counts.map((n) => n.attrs["aria-label"]), ["2 games", "3 games", "4 games", "5 games", "6 games", "7 games", "8 games", "9 games", "10 games"]);
   all(gen).find((n) => n.tag === "button" && /Generate slip/.test(words(n))).click();
@@ -94,7 +94,7 @@ const { store } = await import("../src/store.js");
 const fresh = () => { localStorage.removeItem("scoutwave.slip.v1"); store.setState({ authUser: { id: "t" + Math.random() } }); }; // a new person: the earlier answers are not reused
 const settle = (ms = 120) => new Promise((r) => setTimeout(r, ms));
 const clickText = (gen, re) => all(gen).find((n) => n.tag === "button" && re.test(words(n)) && !n.disabled).click();
-const toggleToday = (gen, on) => { const sw = all(gen).find((n) => n.attrs.role === "switch"); sw.checked = on; sw.listeners.change.forEach((f) => f({ target: sw })); };
+const toggleToday = (gen, on) => all(gen).find((n) => n.attrs["data-day"] === (on ? "today" : "all")).click();
 
 await test("a free account still sees the leagues that have predicted matches (the matches are only locked)", async () => {
   stubPredicted("locked"); fresh(); let upgrades = 0;

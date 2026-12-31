@@ -9,7 +9,7 @@ const { marketsFromMatrix } = await import("../src/predictions/metrics.js");
 // A 3x3 grid that can be checked by hand (the real one is 9x9): grid[i][j] = P(home scores i, away scores j).
 const grid = [[0.10, 0.08, 0.02], [0.20, 0.15, 0.05], [0.18, 0.12, 0.10]];
 await test("markets are exact sums over the score grid", () => {
-  assert.deepEqual(marketsFromMatrix(grid), { home: 0.5, draw: 0.35, away: 0.15, dc1x: 0.85, dcx2: 0.5, dc12: 0.65, over15: 0.62, over25: 0.27, over35: 0.1, btts: 0.42 });
+  assert.deepEqual(marketsFromMatrix(grid), { home: 0.5, draw: 0.35, away: 0.15, dc1x: 0.85, dcx2: 0.5, dc12: 0.65, over15: 0.62, over25: 0.27, over35: 0.1, over45: 0, btts: 0.42 });
   assert.equal(marketsFromMatrix(null), null); assert.equal(marketsFromMatrix([[0.1]]), null, "an incomplete grid says nothing");
 });
 

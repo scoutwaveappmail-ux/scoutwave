@@ -2600,6 +2600,14 @@ img.img-failed.venue-image,img.img-failed.stadium-image,img.img-failed.article-h
 /* VIP: a solid header, so form text never shows through the title */
 html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
 .slip-target-input { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px 12px; font: inherit; font-size: 16px; color: inherit; background: transparent; border: 1px solid rgba(128, 128, 128, .4); border-radius: 10px; }
+.slip-counts{display:flex!important;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:2px}
+.slip-counts .slip-count{flex:0 0 52px;height:64px;scroll-snap-align:center;border-radius:26px;font-size:21px}
+.slip-days button{display:grid;gap:2px;padding:8px 4px}
+.slip-days button small{font-size:11px;color:var(--text-muted)}
+.slip-filter-summary{display:block;font-size:13px;font-weight:400;color:var(--text-muted)}
+.slip-summary{border-left:6px solid var(--accent)}
+.slip-running{display:block;font-size:12px;color:var(--text-muted)}
+.slip-record{margin:12px 16px 0;font-size:13px;color:var(--text-muted)}
 .slip-range{--pos:0;-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;padding:0;border:0;background:transparent;}
 .slip-range::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:linear-gradient(90deg,var(--accent) calc(14px + (100% - 28px) * var(--pos)),var(--border) 0)}
 .slip-range::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.35)}

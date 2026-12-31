@@ -1,7 +1,7 @@
 import { leaguePriority } from "../predictions/tiers.js";
 import { h, text } from "../utils/h.js";
 import { kickoffTime } from "../utils/fixtures.js";
-import { listPredicted } from "../predictions/engine.js";
+import { listPredicted, serverAccuracy } from "../predictions/engine.js";
 import { BET_TYPES, RISKS, MIN_GAMES, MAX_GAMES, ODDS_RANGE, buildSlip, buildDifferent, buildForTarget, strengthen, weakestIndex, TARGET_ODDS, swapPick, relaxSuggestion, summarise, refreshPicks, returnsFor, slipTier } from "../predictions/slip.js";
 import { SkeletonRow } from "./Skeleton.js";
 import { showToast } from "../toast.js";
@@ -13,18 +13,21 @@ import { safeMessage } from "../utils/errors.js";
 const POOL_FRESH_MS = 120_000, REFRESH_MS = 60_000, DAYS_AHEAD = 3, STAKES = [5, 10, 25, 50, 100], KEY = "scoutwave.slip.v1";
 // The settings are remembered on this phone (never the slip itself, which depends on today's matches).
 const loadSettings = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
-const saveSettings = (st) => { try { localStorage.setItem(KEY, JSON.stringify({ v: 2, leagues: [...st.leagues], games: st.games, risk: st.risk, todayOnly: st.todayOnly, types: [...st.types], minOdds: st.minOdds, stake: st.stake, mode: st.mode, target: st.target, minChance: st.minChance, spread: st.spread })); } catch { /* private mode: not remembered */ } };
+const saveSettings = (st) => { try { localStorage.setItem(KEY, JSON.stringify({ v: 2, leagues: [...st.leagues], games: st.games, risk: st.risk, day: st.day, types: [...st.types], minOdds: st.minOdds, stake: st.stake, mode: st.mode, target: st.target, minChance: st.minChance, spread: st.spread })); } catch { /* private mode: not remembered */ } };
 
-// The predicted matches, from our own server (no football data service). "Today" means today on this phone's clock.
-// Resolves to { usable, leagues }: the matches a slip can be built from, and every league that has a predicted match
-// (a locked match still names its league, so a free account sees the leagues too).
-async function loadPool(todayOnly) {
-  const today = new Date().toDateString();
-  const items = (await listPredicted(todayOnly ? 1 : DAYS_AHEAD)).filter(({ fx }) => Date.parse(fx.fixture.date) > Date.now() && (!todayOnly || new Date(fx.fixture.date).toDateString() === today));
+// The predicted matches, from our own server (no football data service). Days are counted on this phone's clock.
+// Resolves to { usable, leagues, counts }: the matches of the chosen day a slip can be built from, every league with a
+// match that day (a locked match still names its league), and how many matches each day choice has.
+const DAYS = [["today", "Today"], ["tomorrow", "Tomorrow"], ["all", "3 days"]];
+const onDay = (fx, day) => day === "all" || new Date(fx.fixture.date).toDateString() === new Date(Date.now() + (day === "tomorrow" ? 864e5 : 0)).toDateString();
+async function loadPool(day) {
+  const ahead = (await listPredicted(DAYS_AHEAD)).filter(({ fx }) => Date.parse(fx.fixture.date) > Date.now());
+  const items = ahead.filter(({ fx }) => onDay(fx, day));
   const leagues = new Map();
   for (const { fx } of items) if (fx.league?.id) leagues.set(fx.league.id, fx.league.name || "League");
+  const counts = Object.fromEntries(DAYS.map(([id]) => [id, ahead.filter(({ fx }) => onDay(fx, id)).length]));
   // A locked teaser has no pick in it, so it can't be part of a slip.
-  return { usable: items.filter(({ prediction }) => prediction && !prediction.locked && prediction.probs), leagues }; // every match: a cap would hide later, stronger picks
+  return { usable: items.filter(({ prediction }) => prediction && !prediction.locked && prediction.probs), leagues, counts };
 }
 
 const dayLabel = (iso) => {
@@ -41,7 +44,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
   const state = {
     games: Number.isInteger(saved.games) && saved.games >= MIN_GAMES && saved.games <= MAX_GAMES ? saved.games : 3,
     risk: RISKS[saved.risk] ? saved.risk : "safe",
-    todayOnly: saved.todayOnly === true,
+    day: DAYS.some(([id]) => id === saved.day) ? saved.day : saved.todayOnly === true ? "today" : "all",
     leagues: new Set(Array.isArray(saved.leagues) ? saved.leagues.filter(Number.isFinite) : []),
     types: new Set(Array.isArray(saved.types) && saved.types.some((t) => typeIds.includes(t)) ? saved.types.filter((t) => typeIds.includes(t)) : typeIds),
     minOdds: Number.isFinite(saved.minOdds) && !(saved.v !== 2 && saved.minOdds === 1.2) ? Math.min(ODDS_RANGE.max, Math.max(ODDS_RANGE.min, saved.minOdds)) : ODDS_RANGE.default,
@@ -59,7 +62,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
   const settings = () => ({ games: state.games, risk: state.risk, types: [...state.types], minOdds: state.minOdds, leagues: [...state.leagues], minChance: state.minChance, spread: state.spread, targetOdds: state.target, count: state.games, styled: true, jitter: 0.08 });
   const pools = new Map(); // todayOnly -> { at, promise } for the predicted matches; asked again after two minutes
   const poolFor = () => {
-    const key = state.todayOnly, have = pools.get(key);
+    const key = state.day, have = pools.get(key);
     if (have && Date.now() - have.at < POOL_FRESH_MS) return have.promise;
     const promise = loadPool(key).catch((e) => { if (pools.get(key)?.promise === promise) pools.delete(key); throw e; });
     pools.set(key, { at: Date.now(), promise });
@@ -71,7 +74,10 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
   const gameButtons = Array.from({ length: MAX_GAMES - MIN_GAMES + 1 }, (_, i) => MIN_GAMES + i).map((n) =>
     h("button", { type: "button", className: "slip-count", "aria-pressed": "false", "aria-label": n + " games", onClick: () => { state.games = n; if (state.mode === "target") clearSlip(); paintControls(); } }, String(n)));
   const riskButtons = Object.entries(RISKS).map(([id, r]) => h("button", { type: "button", role: "radio", onClick: () => { state.risk = id; paintControls(); } }, r.label));
-  const todayInput = h("input", { type: "checkbox", role: "switch", className: "slip-switch-input", "aria-label": "Today's matches only", onChange: (e) => { state.todayOnly = e.target.checked; state.leagues.clear(); clearSlip(); paintControls(); refreshLeagues(); } });
+  const dayCounts = DAYS.map(() => text("small", {}, " "));
+  const dayButtons = DAYS.map(([id, label], i) => h("button", { type: "button", role: "radio", "data-day": id, onClick: () => { if (state.day === id) return; state.day = id; state.leagues.clear(); clearSlip(); paintControls(); refreshLeagues(); } }, [text("strong", {}, label), dayCounts[i]]));
+  const riskRule = text("p", { className: "slip-hint" }, "");
+  const filterSummary = text("span", { className: "slip-filter-summary" }, "");
   let leagueChips = [];
   const leagueRow = h("div", { className: "slip-chips", role: "group", "aria-label": "Leagues" }, [h("span", { className: "slip-chips-note" }, "Loading leagues")]);
   const typeButtons = BET_TYPES.map((t) => h("button", { type: "button", className: "slip-chip", "aria-pressed": "true", onClick: () => { if (state.types.has(t.id)) { if (state.types.size > 1) state.types.delete(t.id); else showToast("Keep at least one bet type"); } else state.types.add(t.id); paintControls(); } }, t.label));
@@ -104,7 +110,9 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
     gameButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(MIN_GAMES + i === state.games)));
     riskButtons.forEach((b, i) => b.className = Object.keys(RISKS)[i] === state.risk ? "active" : "");
     riskButtons.forEach((b, i) => b.setAttribute("aria-checked", String(Object.keys(RISKS)[i] === state.risk)));
-    todayInput.checked = state.todayOnly;
+    dayButtons.forEach((b, i) => { const on = DAYS[i][0] === state.day; b.className = on ? "active" : ""; b.setAttribute("aria-checked", String(on)); });
+    riskRule.textContent = "Each pick has at least a " + Math.round(floor * 100) + "% model chance" + (state.mode === "target" ? ", unless your total needs longer shots." : ".");
+    filterSummary.textContent = (state.leagues.size ? state.leagues.size + " leagues" : "All leagues") + ", " + state.types.size + " of " + BET_TYPES.length + " bet types";
     typeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(state.types.has(BET_TYPES[i].id))));
     for (const chip of leagueChips) chip.setAttribute("aria-pressed", String(chip.dataset.league === "all" ? state.leagues.size === 0 : state.leagues.has(Number(chip.dataset.league))));
   }
@@ -113,8 +121,9 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
     const mine = ++leaguesAsk;
     leagueChips = [];
     leagueRow.replaceChildren(h("span", { className: "slip-chips-note" }, "Loading leagues"));
-    poolFor().then(({ leagues }) => {
+    poolFor().then(({ leagues, counts }) => {
       if (mine !== leaguesAsk) return; // the choice changed while this was loading
+      DAYS.forEach(([id], i) => { dayCounts[i].textContent = counts[id] + (counts[id] === 1 ? " match" : " matches"); });
       const toggle = (id) => { if (state.leagues.has(id)) state.leagues.delete(id); else state.leagues.add(id); paintControls(); };
       if (!leagues.size) { leagueRow.replaceChildren(h("span", { className: "slip-chips-note" }, "No predicted matches yet for this period")); return; }
       leagueChips = [
@@ -152,6 +161,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
   }
 
   function suggestionButton() {
+    if (state.day !== "all" && currentPool.length < state.games) return h("button", { type: "button", className: "slip-fix", onClick: () => { state.day = "all"; paintControls(); refreshLeagues(); generate(false); } }, [h("i", { "data-lucide": "zap", "aria-hidden": "true" }), text("span", {}, "Search all 3 days and build again")]);
     if (state.mode === "target") return null;
     const fix = relaxSuggestion(currentPool, { ...settings(), locked: (current?.picks || []).filter((c) => locked.has(pickKey(c))) });
     if (!fix) return null;
@@ -173,9 +183,10 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
         text("strong", {}, "No slip fits those settings"),
         text("p", {}, state.mode === "target" ? "No slip reaches about " + state.target + " with these settings. Try a lower target, a riskier level or a lower minimum chance." : slip.picks.length
           ? "Only " + slip.picks.length + " pick matched."
-          : currentPool.length ? "Nothing the model likes enough matches those settings." : "There are no predicted matches to build from yet. Try again after more matches are predicted, or turn off \"Today's matches only\"."),
-        state.mode === "target" ? targetAdvice() : suggestionButton(),
-      ]));
+          : currentPool.length ? "Nothing the model likes enough matches those settings." : "There are no predicted matches to build from yet. Try again after more matches are predicted, or pick another match day."),
+        state.mode === "target" ? targetAdvice() : null,
+        suggestionButton(),
+      ].filter(Boolean)));
       return;
     }
     const tier = slipTier(slip.winChance);
@@ -226,7 +237,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
             h("span", { className: "slip-team" }, [crest(c.fx.teams?.away), text("span", {}, c.fx.teams?.away?.name || "Away")]),
           ]),
           h("div", { className: "slip-pick-bet" }, [
-            h("div", {}, [text("strong", {}, c.label), text("span", { className: "pred-fact" }, Math.round(c.p * 100) + "% chance" + (c.xg ? ", expected goals " + c.xg : ""))]),
+            h("div", {}, [text("strong", {}, c.label), text("span", { className: "pred-fact" }, Math.round(c.p * 100) + "% chance" + (c.xg ? ", expected goals " + c.xg : "")), text("span", { className: "slip-running" }, "Slip chance after this pick: " + (summarise(slip.picks.slice(0, i + 1)).winChance * 100).toFixed(1) + "%")]),
             text("span", { className: "slip-odds mono" }, fmt(c.odds)),
           ]),
           h("div", { className: "slip-pick-actions" }, [
@@ -262,7 +273,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
     if (globalThis.document?.hidden) return watch();
     const mine = buildAsk;
     try {
-      pools.delete(state.todayOnly);
+      pools.delete(state.day);
       const pool = (await poolFor()).usable;
       if (mine !== buildAsk || !current) return;
       currentPool.splice(0, currentPool.length, ...pool);
@@ -308,6 +319,14 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
     } finally { if (mine === buildAsk) { button.disabled = false; button.classList.remove("is-loading"); } }
   }
 
+  const record = h("p", { className: "slip-record" }, []);
+  record.hidden = true;
+  serverAccuracy().then((a) => { // real graded results only; nothing is shown until the server has enough of them
+    if (!a || !Number.isFinite(a.winnerAccuracy) || !Number.isFinite(a.n)) return;
+    const pc = (v) => Math.round(v <= 1 ? v * 100 : v) + "%";
+    record.textContent = "Tracked record over " + a.n + " graded matches: winner picks right " + pc(a.winnerAccuracy) + ", over/under 2.5 right " + pc(a.overUnderAccuracy) + ".";
+    record.hidden = false;
+  });
   const group = (title, body) => h("div", { className: "slip-group" }, [text("h3", { className: "slip-label" }, title), body]);
   paintControls();
   refreshLeagues();
@@ -317,10 +336,12 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
       group("Build by", h("div", { className: "seg slip-risk", role: "radiogroup", "aria-label": "Build by" }, modeButtons)),
       gamesGroup,
       targetGroup,
-      group("Risk level", h("div", { className: "seg slip-risk", role: "radiogroup", "aria-label": "Risk level" }, riskButtons)),
-      h("label", { className: "slip-today" }, [h("span", { className: "slip-today-copy" }, [text("strong", {}, "Today's matches only"), text("small", {}, "Otherwise the next " + DAYS_AHEAD + " days are used")]), todayInput]),
-      group("Leagues", leagueRow),
-      group("Bet types", h("div", { className: "slip-chips slip-wrap" }, typeButtons)),
+      group("Match day", h("div", { className: "seg slip-days", role: "radiogroup", "aria-label": "Match day" }, dayButtons)),
+      group("Risk level", h("div", {}, [h("div", { className: "seg slip-risk", role: "radiogroup", "aria-label": "Risk level" }, riskButtons), riskRule])),
+      h("details", { className: "slip-advanced" }, [
+        h("summary", {}, [h("span", { className: "slip-today-copy" }, [text("strong", {}, "Leagues and bet types"), filterSummary])]),
+        h("div", { className: "slip-advanced-body" }, [group("Leagues", leagueRow), group("Bet types", h("div", { className: "slip-chips slip-wrap" }, typeButtons))]),
+      ]),
       oddsGroup,
       slider,
       h("details", { className: "slip-advanced" }, [
@@ -334,6 +355,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
       ]),
       button,
     ]),
+    record,
     result,
   ]));
 }

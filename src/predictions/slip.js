@@ -12,6 +12,7 @@ export const BET_TYPES = [
   { id: "ou15", label: "Over / Under 1.5" },
   { id: "ou25", label: "Over / Under 2.5" },
   { id: "ou35", label: "Over / Under 3.5" },
+  { id: "ou45", label: "Over / Under 4.5" },
   { id: "btts", label: "Both teams to score" },
 ];
 // minP: the least likely a pick may be. rank: how the picks are ordered before the best N are taken.
@@ -36,7 +37,7 @@ function poissonOver(lambda, k) {
 // back to a goals curve fitted to the model's own Over 2.5 figure, so the three lines still agree with each other.
 export function totalsFrom(prediction) {
   const m = prediction?.markets;
-  if (m && [m.over15, m.over25, m.over35].every(Number.isFinite)) return { over15: m.over15, over25: m.over25, over35: m.over35 }; // exact, from the stored score grid
+  if (m && [m.over15, m.over25, m.over35].every(Number.isFinite)) return { over15: m.over15, over25: m.over25, over35: m.over35, ...(Number.isFinite(m.over45) && { over45: m.over45 }) }; // exact, from the stored score grid
   const target = Number.isFinite(prediction?.over25) ? Math.min(0.97, Math.max(0.03, prediction.over25 / 100)) : null;
   const xg = (prediction?.xg?.home ?? 1.3) + (prediction?.xg?.away ?? 1.1);
   let lambda = Math.max(0.4, xg);
@@ -44,7 +45,7 @@ export function totalsFrom(prediction) {
     let lo = 0.2, hi = 9;
     for (let i = 0; i < 40; i++) { lambda = (lo + hi) / 2; if (poissonOver(lambda, 2) < target) lo = lambda; else hi = lambda; }
   }
-  return { over15: poissonOver(lambda, 1), over25: target ?? poissonOver(lambda, 2), over35: poissonOver(lambda, 3) };
+  return { over15: poissonOver(lambda, 1), over25: target ?? poissonOver(lambda, 2), over35: poissonOver(lambda, 3), over45: poissonOver(lambda, 4) };
 }
 
 // Every pick the model can offer for one match, with its probability (0 to 1) and model odds. One list per bet type.
@@ -60,7 +61,7 @@ export function candidatesFor(prediction, fx, types) {
   if (on("winner")) { add("winner", "home", home + " to win", p.home); add("winner", "draw", "Draw", p.draw); add("winner", "away", away + " to win", p.away); }
   if (on("dc")) { add("dc", "1x", home + " or draw", m.dc1x ?? p.home + p.draw); add("dc", "x2", away + " or draw", m.dcx2 ?? p.away + p.draw); add("dc", "12", "Either team to win (no draw)", m.dc12 ?? p.home + p.away); }
   const t = totalsFrom(prediction);
-  for (const [id, line, over] of [["ou15", "1.5", t.over15], ["ou25", "2.5", t.over25], ["ou35", "3.5", t.over35]]) {
+  for (const [id, line, over] of [["ou15", "1.5", t.over15], ["ou25", "2.5", t.over25], ["ou35", "3.5", t.over35], ["ou45", "4.5", t.over45 ?? poissonOver((prediction.xg?.home ?? 1.3) + (prediction.xg?.away ?? 1.1), 4)]]) {
     if (!on(id)) continue;
     add(id, "over", "Over " + line + " goals", over);
     add(id, "under", "Under " + line + " goals", 1 - over);
