@@ -1,3 +1,6 @@
+# Changes: predictions stay after kick-off
+- The match page Predictions tab now shows the saved prediction during and after the match too. It is still the pick recorded before kick-off.
+
 # Changes: market sort on Games
 - A second swipeable row under the status chips: 1X2, Over/Under 2.5, Half time, HT/FT, BTTS, Double chance, Handicap, Corners, Cards. It stays under the day strip while scrolling.
 - The likely score ("Pred") shows in every market. Tapping a market redraws only the prediction lines, so the list and ads stay put.
