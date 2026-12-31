@@ -1,5 +1,5 @@
 import { confidenceFor } from "../predictions/level.js";
-import { liveFromScore } from "../predictions/metrics.js";
+import { liveFromScore, fitsScore } from "../predictions/metrics.js";
 import { h, text } from "../utils/h.js";
 import { pickLabel } from "../predictions/engine.js";
 import { marksOf, markChips } from "./PredictionStrip.js";
@@ -24,7 +24,7 @@ function bar(probs, fx) {
 // The safer pick, when the model rates one at 80% or more. Not every match has one, and the hit rate is tracked on its own.
 function safeLine(prediction, fx) {
   const s = prediction.safe;
-  if (!s) return null;
+  if (!s || !fitsScore("safe", s.market, prediction.likelyScore)) return null;
   const home = fx.teams?.home?.name || "Home", away = fx.teams?.away?.name || "Away";
   const label = { "1x": `${home} or draw`, x2: `${away} or draw`, over15: "Over 1.5 goals", under35: "Under 3.5 goals" }[s.market];
   return label ? h("div", { className: "pred-safe" }, [text("span", { className: "eyebrow" }, "Safer pick"), text("strong", {}, label), text("span", { className: "pred-fact" }, s.prob + "% chance")]) : null;
@@ -202,7 +202,7 @@ function tipFor(prediction, market) {
   if (market === "1x2") {
     const p = prediction.probs;
     if (!p) return null;
-    const safe = prediction.safe, double = safe && { "1x": "Home or draw", x2: "Away or draw" }[safe.market];
+    const safe = prediction.safe && fitsScore("safe", prediction.safe.market, prediction.likelyScore) ? prediction.safe : null, double = safe && { "1x": "Home or draw", x2: "Away or draw" }[safe.market];
     return {
       tip: double || { home: "Home win", draw: "Draw", away: "Away win" }[prediction.pick], chance: double ? safe.prob : p[prediction.pick],
       options: [["1", p.home, prediction.pick === "home"], ["X", p.draw, prediction.pick === "draw"], ["2", p.away, prediction.pick === "away"]],

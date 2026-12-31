@@ -3,7 +3,7 @@
 // (entered by hand). Used by server/accuracy.js (public) and the admin dashboard.
 import { env, sb } from "./_admin.js";
 import { MODEL_VERSION } from "../src/predictions/model.js";
-import { summarizeGrades, calibration, gradeBenchmark } from "../src/predictions/metrics.js";
+import { summarizeGrades, calibration, gradeBenchmark, alignScore, fitsScore } from "../src/predictions/metrics.js";
 import { q } from "./_query.js";
 import { SHADOW_NAMES } from "./_models.js";
 
@@ -22,8 +22,19 @@ async function all(path, max = 6000) {
 
 export const minToPublish = () => Math.max(1, Math.floor(Number(env("PREDICT_MIN_PUBLISH")) || 200));
 
+// Over/Under and BTTS are graded as users saw them: from the predicted score, not the percentages. Worked out when
+// the report is read, so matches graded before this rule are counted the same way. A row with no score keeps its grade.
+export function asShown(r) {
+  const s = alignScore(r.prediction, r.matrix)?.likelyScore;
+  if (!r.grade || !Number.isFinite(s?.home) || !Number.isFinite(r.home_goals)) return r;
+  const real = { home: r.home_goals, away: r.away_goals };
+  const came = (market, yes, no) => fitsScore(market, fitsScore(market, yes, s) ? yes : no, real);
+  return { ...r, grade: { ...r.grade, overCorrect: came("ou25", "over", "under"), bttsCorrect: came("btts", "yes", "no") } };
+}
+
 export async function gradedRows(model = MODEL_VERSION) {
-  return all(`/rest/v1/predictions?model=eq.${q.word(model)}&status=eq.graded&select=fixture_id,kickoff,league_name,home_name,away_name,probs,matrix,grade,home_goals,away_goals&order=kickoff.desc`);
+  const rows = await all(`/rest/v1/predictions?model=eq.${q.word(model)}&status=eq.graded&select=fixture_id,kickoff,league_name,home_name,away_name,probs,prediction,matrix,grade,home_goals,away_goals&order=kickoff.desc`);
+  return rows.map(asShown);
 }
 
 export async function counts(model = MODEL_VERSION) {

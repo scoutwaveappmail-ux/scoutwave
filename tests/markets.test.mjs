@@ -1,8 +1,9 @@
 // Run with:  node tests/markets.test.mjs
 import assert from "node:assert/strict";
 import { scoreMatrix } from "../src/predictions/model.js";
-import { extraMarkets, marketsFromMatrix } from "../src/predictions/metrics.js";
+import { extraMarkets, marketsFromMatrix, marksFor, fitsScore } from "../src/predictions/metrics.js";
 import { MARKETS, marketView, marketHit } from "../src/predictions/markets.js";
+import { candidatesFor, BET_TYPES } from "../src/predictions/slip.js";
 let passed = 0; const test = (name, fn) => { fn(); passed++; console.log("ok  " + name); };
 
 const matrix = scoreMatrix(1.8, 0.9, 1.05);
@@ -37,5 +38,15 @@ test("a finished match is marked from the 90-minute and half-time scores", () =>
   assert.equal(marketHit("htft", "2/1", fx), true);
   assert.equal(marketHit("hcp", "X", fx, -1), true);
   assert.equal(marketHit("ht", "1", { score: {}, goals: { home: 1, away: 0 } }), null, "no half-time score, no verdict");
+});
+test("no pick contradicts the predicted score", () => {
+  const p = { ...prediction, over25: 58, btts: 55, likelyScore: { home: 0, away: 2 } };
+  assert.equal(marketView(p, "ou25").pick, "under");
+  assert.equal(marketView(p, "btts").pick, "no");
+  assert.equal(marketView(p, "dc").pick.includes("2"), true);
+  assert.notEqual(marketView(p, "ht").pick, "1");
+  assert.deepEqual(marksFor({ ...p, pick: "away" }, 0, 2).map((m) => m.label), ["Result", "Score", "Under 2.5", "BTTS no"]);
+  const picks = candidatesFor({ ...p, probs: { home: 20, draw: 25, away: 55 } }, { fixture: { id: 1 }, teams: {} }, BET_TYPES.map((t) => t.id));
+  assert.ok(picks.length && picks.every((c) => fitsScore(c.type, c.pick, p.likelyScore)));
 });
 console.log(`\n${passed} tests passed`);

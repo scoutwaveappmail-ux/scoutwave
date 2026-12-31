@@ -1,6 +1,8 @@
 // The markets the Games list can be sorted by, and what each one shows for a stored prediction. Pure functions.
 // Numbers come from the server (markets and extra, both worked out from the stored score grid). Nothing is made up:
 // a market with no model behind it (corners, cards) says so.
+import { fitsScore } from "./metrics.js";
+
 export const MARKETS = [
   { id: "1x2", label: "1X2" },
   { id: "ou25", label: "Over/Under 2.5" },
@@ -22,7 +24,9 @@ export function marketView(prediction, market) {
   const done = (entries, extra) => {
     if (entries.some(([, , p]) => !Number.isFinite(p))) return null;
     const options = entries.map(([key, label, p]) => ({ key, label, prob: p }));
-    return { options, pick: options.reduce((best, o) => (o.prob > best.prob ? o : best)).key, ...extra };
+    // The likeliest option among those the predicted score allows.
+    const allowed = options.filter((o) => fitsScore(market, o.key, prediction.likelyScore, extra?.line));
+    return { options, pick: (allowed.length ? allowed : options).reduce((best, o) => (o.prob > best.prob ? o : best)).key, ...extra };
   };
   if (market === "ou25") {
     const over = Number.isFinite(m?.over25) ? pct(m.over25) : prediction?.over25;

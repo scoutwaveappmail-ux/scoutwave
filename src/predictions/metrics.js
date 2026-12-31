@@ -33,6 +33,24 @@ export function alignScore(prediction, matrix) {
   return { ...prediction, likelyScore: { home: score.home, away: score.away }, likelyScoreProb: found?.p ?? null };
 }
 
+// No pick may contradict the predicted score: a 0-2 prediction cannot also say "both teams score" or "over 2.5".
+// True when `key` of `market` can happen with that final score (or when there is no score to check against).
+export function fitsScore(market, key, score, line) {
+  const h = score?.home, a = score?.away;
+  if (!Number.isFinite(h) || !Number.isFinite(a)) return true;
+  const sign = (x, y) => (x > y ? "1" : x < y ? "2" : "X");
+  const half = (k) => (k === "1" ? h > 0 : k === "2" ? a > 0 : true); // a side that never scores cannot lead at half time
+  if (market === "winner") return key === outcomeOf(h, a);
+  if (market === "ou15" || market === "ou25" || market === "ou35") return (h + a > Number(market.slice(2)) / 10) === (key === "over");
+  if (market === "btts") return (h > 0 && a > 0) === (key === "yes");
+  if (market === "dc") return key.toUpperCase().includes(sign(h, a));
+  if (market === "ht") return half(key);
+  if (market === "htft") return half(key[0]) && key[2] === sign(h, a);
+  if (market === "hcp") return sign(h + line, a) === key;
+  if (market === "safe") return safeHit(key, h, a);
+  return true;
+}
+
 // The "safer pick": of four markets that are often very likely (home or draw, away or draw, over 1.5 goals, under 3.5
 // goals) the likeliest one, kept only when the model puts it at 80% or more. Not every match has one. matrix[i][j] =
 // P(home scores i, away scores j). Worked out from the stored score grid, so past predictions can be graded on it.
@@ -112,12 +130,16 @@ export const scoreLogLoss = (matrix, h, a) => -Math.log(Math.max(1e-6, matrix?.[
 export function marksFor(prediction, h, a) {
   if (!prediction || !Number.isFinite(h) || !Number.isFinite(a)) return [];
   const { pick, likelyScore: s, over25, btts, safe } = prediction;
+  // The Goals and BTTS calls follow the predicted score, as on screen; without a score, the chances.
+  const scored = Number.isFinite(s?.home);
+  const over = scored ? s.home + s.away > 2 : over25 >= 50;
+  const both = scored ? s.home > 0 && s.away > 0 : btts >= 50;
   return [
     pick && { key: "winner", label: "Result", hit: pick === outcomeOf(h, a) },
     Number.isFinite(s?.home) && { key: "score", label: "Score", hit: s.home === h && s.away === a },
-    Number.isFinite(over25) && { key: "ou", label: over25 >= 50 ? "Over 2.5" : "Under 2.5", hit: (over25 >= 50) === (h + a > 2) },
-    Number.isFinite(btts) && { key: "btts", label: btts >= 50 ? "BTTS yes" : "BTTS no", hit: (btts >= 50) === (h > 0 && a > 0) },
-    safe?.market && { key: "safe", label: "Safer pick", hit: safeHit(safe.market, h, a) },
+    Number.isFinite(over25) && { key: "ou", label: over ? "Over 2.5" : "Under 2.5", hit: over === (h + a > 2) },
+    Number.isFinite(btts) && { key: "btts", label: both ? "BTTS yes" : "BTTS no", hit: both === (h > 0 && a > 0) },
+    safe?.market && fitsScore("safe", safe.market, s) && { key: "safe", label: "Safer pick", hit: safeHit(safe.market, h, a) },
   ].filter(Boolean);
 }
 

@@ -55,7 +55,7 @@ export function candidatesFor(prediction, fx, types) {
   const p = { home: m.home ?? prediction.probs.home / 100, draw: m.draw ?? prediction.probs.draw / 100, away: m.away ?? prediction.probs.away / 100 };
   const out = [];
   const xg = Number.isFinite(prediction.xg?.home) && Number.isFinite(prediction.xg?.away) ? prediction.xg.home.toFixed(1) + " - " + prediction.xg.away.toFixed(1) : "";
-  const add = (type, pick, label, prob) => { if (prob > 0.01 && prob < 0.99) out.push({ fixtureId: fx.fixture?.id, fx, type, pick, label, p: prob, odds: oddsFor(prob), xg }); };
+  const add = (type, pick, label, prob) => { if (prob > 0.01 && prob < 0.99 && fitsScore(type, pick, prediction.likelyScore)) out.push({ fixtureId: fx.fixture?.id, fx, type, pick, label, p: prob, odds: oddsFor(prob), xg }); };
   const on = (id) => types.includes(id);
   if (on("winner")) { add("winner", "home", home + " to win", p.home); add("winner", "draw", "Draw", p.draw); add("winner", "away", away + " to win", p.away); }
   if (on("dc")) { add("dc", "1x", home + " or draw", m.dc1x ?? p.home + p.draw); add("dc", "x2", away + " or draw", m.dcx2 ?? p.away + p.draw); add("dc", "12", "Either team to win (no draw)", m.dc12 ?? p.home + p.away); }
@@ -230,3 +230,5 @@ export const returnsFor = (stake, totalOdds) => r2(stake * totalOdds);
 export function slipTier(winChance) {
   return winChance >= 0.55 ? { id: "high", label: "High probability slip" } : winChance >= 0.25 ? { id: "mid", label: "Balanced slip" } : { id: "low", label: "Long shot" };
 }
+
+import { fitsScore } from "./metrics.js";

@@ -5,7 +5,7 @@
 //   { notFound: true }                         a real 404 (the thing does not exist),
 //   { redirect: "/club/42-right-name" }        a 301 to the one correct address,
 //   null                                       "no data right now": the generic page is served and cached briefly.
-import { alignScore } from "../src/predictions/metrics.js";
+import { alignScore, fitsScore } from "../src/predictions/metrics.js";
 import { metaForPath, metaForFixture, metaForLeague, jsonLdSite, jsonLdFixture, normalizePath, SITE_NAME } from "../src/seoCore.js";
 import { jsonLdTeam, jsonLdPerson, jsonLdVenue, jsonLdItemList, isKnownPath, breadcrumbs, isDaySlug, dayInWindow, prettyDay, shiftDay, metaForDay, metaForLeaguePredictions } from "../src/seoEntities.js";
 import { siteOrigin, esc, footballData, slugOf, currentSeasonYear, TOP_LEAGUES } from "./_site.js";
@@ -111,11 +111,13 @@ function predictionTable(fixtures, predictions) {
     const result = over ? `${fx.goals.home}-${fx.goals.away}${p?.pick ? (outcome === p.pick ? " (pick correct)" : " (pick missed)") : ""}` : LIVE_CODES.has(status) ? "live" : "";
     const c = (v) => `<td>${v}</td>`;
     const name = `${fx.teams?.home?.name || "Home"} vs ${fx.teams?.away?.name || "Away"}`;
-    const goals = p?.over25 == null ? DASH : `${p.over25 >= 50 ? "Over" : "Under"} 2.5 (${Math.max(p.over25, 100 - p.over25)}%)`;
+    const score = p?.likelyScore; // the goals call and safer pick must agree with it
+    const isOver = score ? score.home + score.away > 2 : p?.over25 >= 50;
+    const goals = p?.over25 == null ? DASH : `${isOver ? "Over" : "Under"} 2.5 (${isOver ? p.over25 : 100 - p.over25}%)`;
     return `<tr><th scope="row">${link(`/match/${fx.fixture.id}`, name)}</th>${c(NOT_STARTED.has(status) || LIVE_CODES.has(status) ? hhmm(fx.fixture.date) : DASH)}` +
       `${["home", "draw", "away"].map((k) => c(p?.probs ? esc(p.probs[k]) + "%" : DASH)).join("")}` +
       `${c(p?.pick ? esc(SIGN[p.pick]) : DASH)}${c(p?.likelyScore ? `${esc(p.likelyScore.home)}-${esc(p.likelyScore.away)}` : DASH)}${c(esc(goals))}` +
-      `${c(p?.safe && SAFE_SHORT[p.safe.market] ? `${SAFE_SHORT[p.safe.market]} (${esc(p.safe.prob)}%)` : DASH)}${c(esc(result) || DASH)}</tr>`;
+      `${c(p?.safe && SAFE_SHORT[p.safe.market] && fitsScore("safe", p.safe.market, score) ? `${SAFE_SHORT[p.safe.market]} (${esc(p.safe.prob)}%)` : DASH)}${c(esc(result) || DASH)}</tr>`;
   }).join("");
   return `<table><thead><tr><th>Match</th><th>Kick-off</th><th>1</th><th>X</th><th>2</th><th>Pick</th><th>Score</th><th>Goals</th><th>Safer pick</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
@@ -125,7 +127,7 @@ function predictionText(fx, stored) {
   const home = fx.teams?.home?.name || "Home", away = fx.teams?.away?.name || "Away";
   const level = stored.confidence ? `Model confidence: ${esc(stored.confidence)}.` : "";
   if (!showPicks() || !stored.pick) return level;
-  const safe = stored.safe ? ` Safer pick: ${stored.safe.market === "1x" ? `${esc(home)} or draw` : stored.safe.market === "x2" ? `${esc(away)} or draw` : stored.safe.market === "over15" ? "over 1.5 goals" : "under 3.5 goals"} (${esc(stored.safe.prob)}%).` : "";
+  const safe = stored.safe && fitsScore("safe", stored.safe.market, stored.likelyScore) ? ` Safer pick: ${stored.safe.market === "1x" ? `${esc(home)} or draw` : stored.safe.market === "x2" ? `${esc(away)} or draw` : stored.safe.market === "over15" ? "over 1.5 goals" : "under 3.5 goals"} (${esc(stored.safe.prob)}%).` : "";
   const label = stored.pick === "draw" ? "a draw" : `${esc(stored.pick === "home" ? home : away)} to win`;
   return `Most likely result: ${label}${stored.pickProb != null ? ` (${esc(Math.round(stored.pickProb))}%)` : ""}.${stored.likelyScore ? ` Likely score ${esc(stored.likelyScore.home)}-${esc(stored.likelyScore.away)}.` : ""} ${level}${safe}`.trim();
 }
