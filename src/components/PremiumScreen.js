@@ -4,7 +4,7 @@ import { PageHeader } from "./PageHeader.js";
 import { VerifiedBadge } from "../utils/ui.js";
 
 // Every plan unlocks the same features; only the badge colour differs (Pro Plus is red).
-const FEATURES=["Every match prediction","Slip Generator","Full odds comparison","Tracked accuracy by market","Water theme"];
+const FEATURES=["Every match prediction","Slip Generator","Full odds comparison","Water theme"];
 const featuresOf=p=>[...FEATURES,p.id==="plus"?"Red verified badge":"Blue verified badge"];
 export function PremiumScreen({isVip,live,onSubscribe,onOpenThemes,onBack}){
  if(isVip)return h("main",{className:"screen premium-screen"},[

@@ -16,22 +16,30 @@ const pred = { confidence: "high", pick: "home", pickProb: 52, probs: { home: 52
 const all = (n, out = []) => { out.push(n); (n.children || []).forEach((c) => all(c, out)); return out; };
 const words = (n) => n.text().replace(/\s+/g, " ").trim();
 
-test("an open row reads: league and confidence, teams around the kick-off time, the pick in plain words, the outcome bar", () => {
+const cls = (row, name) => all(row).filter((n) => n.className.split(" ").includes(name));
+
+test("an open row reads: the tip, teams around the kick-off time, then the three chances with the pick filled", () => {
   const row = PredictionRow(pred, fx);
-  assert.match(words(row), /^Premier League Medium confidence Arsenal .*(kick-off|[A-Z][a-z]{2}, [A-Za-z0-9 ]+) Chelsea Model pick Arsenal 52% chance Expected goals 1\.8 to 1\.1 52% Arsenal 26% Draw 22% Chelsea$/);
-  assert.ok(!/\u00b7/.test(words(row)), "no middle-dot joined meta text");
-  const meter = all(row).filter((n) => n.className === "on");
-  assert.equal(meter.length, 2, "a 52% pick lights two bars");
+  assert.match(words(row), /^Home win 52% Arsenal .*Chelsea 1 52% X 26% 2 22%$/);
+  assert.equal(cls(row, "is-pick").length, 1);
+  assert.equal(all(row).filter((n) => n.className === "on").length, 2, "a 52% pick lights two bars");
+  assert.match(words(PredictionRow({ ...pred, safe: { market: "1x", prob: 85 } }, fx)), /^Home or draw 85%/);
+});
+test("the Goals and BTTS tabs show that market, and say so when there is no number", () => {
+  assert.match(words(PredictionRow({ ...pred, over25: 61 }, fx, { market: "ou25" })), /^Over 2\.5 goals 61% .*Over 61% Under 39%$/);
+  assert.match(words(PredictionRow({ ...pred, btts: 40 }, fx, { market: "btts" })), /^Not both to score 60%/);
+  assert.match(words(PredictionRow(pred, fx, { market: "ht" })), /Not ready for this match\.$/);
 });
 test("the confidence meter follows the level, and a missing crest becomes a quiet placeholder instead of a broken image", () => {
   const lit = (top) => all(PredictionRow({ ...pred, probs: { home: top, draw: 20, away: 10 } }, fx)).filter((n) => n.tag === "i" && n.className === "on").length;
   assert.deepEqual([lit(70), lit(52), lit(44)], [3, 2, 1]);
   const row = PredictionRow(pred, fx);
-  assert.equal(all(row).filter((n) => n.tag === "img" && n.className !== "pred-league-logo").length, 1, "Arsenal has its crest");
+  assert.equal(all(row).filter((n) => n.tag === "img").length, 1, "Arsenal has its crest");
   assert.equal(all(row).filter((n) => n.className === "pred-crest pred-crest-blank").length, 1, "Chelsea gets the placeholder");
 });
-test("a locked row shows no pick, no chances and no outcome bar", () => {
-  const text = words(PredictionRow({ ...pred, pick: undefined }, fx, { locked: true }));
-  assert.match(text, /Prediction locked/); assert.ok(!/Model pick|chance|Expected goals|%/.test(text));
+test("a locked row shows a lock and no tip, chances or predicted score", () => {
+  const row = PredictionRow({ ...pred, likelyScore: { home: 2, away: 1 } }, fx, { locked: true });
+  assert.equal(cls(row, "vt-lock").length, 1);
+  assert.ok(!/%|predicted|Home win/.test(words(row)));
 });
 console.log(`\n${passed} tests passed`);

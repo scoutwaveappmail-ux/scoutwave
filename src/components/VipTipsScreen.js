@@ -1,15 +1,14 @@
 import { h, text } from "../utils/h.js";
 import { isFeatureOn } from "../features.js";
-import { listPredicted, serverAccuracy } from "../predictions/engine.js";
-import { accuracySummary } from "../predictions/tracker.js";
-import { PredictionRow } from "./PredictionCard.js";
+import { listPredicted } from "../predictions/engine.js";
+import { PredictionRow, VIP_MARKETS } from "./PredictionCard.js";
 import { SkeletonRow } from "./Skeleton.js";
 import { adSlot } from "./AdSlot.js";
 import { safeMessage } from "../utils/errors.js";
 import { leaguePriority } from "../predictions/tiers.js";
+import { navigate } from "../router.js";
 
 const MAX_PICKS = 12;
-const VIEWS = [["top", "Top picks"], ["time", "By kick-off"], ["open", "Unlocked"]];
 
 // Today's not-yet-started matches that Scoutwave has predicted, listed by our own server (no football data service).
 function loadModelFeed() {
@@ -23,54 +22,59 @@ function loadModelFeed() {
   });
 }
 
-// Tracked accuracy: three plain numbers. Server-tracked (all matches, shown once enough are graded) replaces the on-device figure.
-function accuracyCard(rows) {
-  const stat = (label, value) => h("div", { className: "pred-stat" }, [text("span", {}, label), text("strong", { className: "mono" }, value)]);
-  return h("section", { className: "card pred-accuracy" }, [
-    h("div", { className: "pred-accuracy-head" }, [text("span", { className: "section-kicker" }, "Tracked accuracy"), text("p", {}, "Every pick is saved before kick-off and graded after the match.")]),
-    h("div", { className: "pred-stats" + (rows.length > 3 ? " pred-stats-4" : "") }, rows.map(([label, value]) => stat(label, value))),
-  ]);
-}
-
-function accuracySection() {
-  const holder = h("div", {}, []);
-  const local = accuracySummary();
-  if (local.total) holder.append(accuracyCard([["Winner picks", local.winnerAccuracy + "%"], ["Over/under 2.5", local.overUnderAccuracy + "%"], ["Matches graded", String(local.total)]]));
-  serverAccuracy().then((a) => {
-    if (!a) return;
-    const pct = (v) => Math.round(v * 100) + "%";
-    // The safer-pick figure is shown only once it rests on enough picks to mean something.
-    const safe = a.safeN >= 30 && a.safeAccuracy != null ? [["Safer picks", pct(a.safeAccuracy)]] : [];
-    holder.replaceChildren(accuracyCard([["Winner picks", pct(a.winnerAccuracy)], ["Over/under 2.5", pct(a.overUnderAccuracy)], ["Both teams score", pct(a.bttsAccuracy)], ["Correct score", pct(a.exactScore)], ...safe, ["Matches graded", String(a.sample)]]));
+// One collapsible card per league, in the order the picks arrive (top leagues first).
+function leagueGroups(shown, market, isLocked, closed) {
+  const groups = new Map();
+  for (const item of shown) {
+    const key = item.fx.league?.id ?? item.fx.league?.name ?? "";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return [...groups].map(([key, list]) => {
+    const league = list[0].fx.league || {};
+    return h("details", { className: "vt-league", open: !closed.has(key), onToggle: (e) => { if (e.currentTarget.open) closed.delete(key); else closed.add(key); } }, [
+      h("summary", {}, [
+        league.logo ? h("img", { src: league.logo, alt: "", width: 24, height: 24, loading: "lazy", decoding: "async" }) : null,
+        text("strong", {}, league.name || "Other matches"),
+        h("i", { "data-lucide": "chevron-down" }),
+      ]),
+      ...list.map((i) => PredictionRow(i.prediction, i.fx, { locked: isLocked(i), market })),
+    ]);
   });
-  return holder;
 }
 
-function modelFeed(isUnlocked) {
-  const feed = h("div", { className: "vip-list" }, [SkeletonRow({ lines: 2 }), SkeletonRow({ lines: 2 })]);
-  const count = text("span", { className: "muted-count" }, "");
-  let items = null, view = "top";
+function modelFeed(isUnlocked, isVip) {
+  const loading = () => [SkeletonRow({ lines: 2 }), SkeletonRow({ lines: 2 })];
+  const feed = h("div", { className: "vip-list" }, loading());
+  const upsell = h("div", { className: "vt-upsell" }, []);
+  upsell.hidden = true;
+  const closed = new Set();
+  let items = null, market = "1x2";
   const isLocked = ({ fx, prediction }) => prediction.locked === true || !isUnlocked(fx.fixture.id);
   const draw = () => {
     if (!items) return;
-    const shown = view === "open" ? items.filter((i) => !isLocked(i)) : view === "time" ? [...items].sort((a, b) => Date.parse(a.fx.fixture.date) - Date.parse(b.fx.fixture.date)) : items;
-    count.textContent = shown.length + (shown.length === 1 ? " pick" : " picks");
-    feed.replaceChildren(...(shown.length
-      ? shown.map((i) => PredictionRow(i.prediction, i.fx, { locked: isLocked(i) }))
-      : [h("div", { className: "empty-state" }, items.length ? "You haven't unlocked any of these picks yet." : "No predicted matches coming up yet. Check back soon.")]));
+    feed.replaceChildren(...(items.length
+      ? leagueGroups(items, market, isLocked, closed)
+      : [h("div", { className: "empty-state" }, "No predicted matches coming up yet. Check back soon.")]));
+    const locked = items.filter(isLocked).length;
+    upsell.hidden = isVip || !locked;
+    upsell.replaceChildren(...(upsell.hidden ? [] : [
+      h("div", {}, [text("strong", {}, "Unlock every pick"), text("span", {}, locked + (locked === 1 ? " match is locked" : " matches are locked"))]),
+      h("button", { type: "button", className: "primary-button", onClick: () => navigate("/premium") }, "Get Premium"),
+    ]));
   };
-  const filters = h("div", { className: "vip-filters", role: "group", "aria-label": "Show picks" }, VIEWS.map(([id, label]) =>
-    h("button", { type: "button", "aria-pressed": String(id === view), onClick: (e) => {
-      view = id;
+  const tabs = h("div", { className: "vt-markets", role: "group", "aria-label": "Prediction type" }, VIP_MARKETS.map(({ id, label }) =>
+    h("button", { type: "button", "aria-pressed": String(id === market), onClick: (e) => {
+      market = id;
       for (const b of e.currentTarget.parentNode.children) b.setAttribute("aria-pressed", String(b === e.currentTarget));
       draw();
     } }, label)));
   const load = () => loadModelFeed().then((found) => { items = found; draw(); }).catch((error) => {
     feed.replaceChildren(h("div", { className: "error-state", role: "alert" }, [text("p", {}, safeMessage(error, "Predictions couldn't be loaded. Try again shortly.")),
-      h("button", { type: "button", className: "secondary-button", onClick: () => { feed.replaceChildren(SkeletonRow({ lines: 2 }), SkeletonRow({ lines: 2 })); load(); } }, "Try again")]));
+      h("button", { type: "button", className: "secondary-button", onClick: () => { feed.replaceChildren(...loading()); load(); } }, "Try again")]));
   });
   load();
-  return { feed, count, filters };
+  return { feed, tabs, upsell };
 }
 
 // Predictions | Slip Generator. The generator loads only when its tab is opened.
@@ -82,7 +86,7 @@ function slipTab({ isVip, onRequestUpgrade }) {
 
 export function VipTipsScreen({ isUnlocked, isVip = false, onRequestUpgrade = () => {} }) {
   const live = isFeatureOn("predictions");
-  const model = live ? modelFeed(isUnlocked) : null;
+  const model = live ? modelFeed(isUnlocked, isVip) : null;
   const slip = live ? slipTab({ isVip, onRequestUpgrade }) : null;
   const picksPanel = h("div", { className: "vip-panel" }, []);
   const tabs = live ? h("div", { className: "seg seg-wrap vip-tabs", role: "tablist", "aria-label": "Predictions" }, ["Predictions", "Slip Generator"].map((label, i) =>
@@ -94,22 +98,17 @@ export function VipTipsScreen({ isUnlocked, isVip = false, onRequestUpgrade = ()
   )) : null;
   if (slip) slip.slot.hidden = true;
   picksPanel.append(...(live ? [
-    h("div", { className: "section-heading vip-heading" }, [
-      h("div", {}, [text("span", { className: "section-kicker" }, "Predictions"), text("h2", {}, "Latest model picks")]),
-      model.count,
-    ]),
-    model.filters,
-    h("div", {}, [model.feed]),
+    model.tabs,
+    model.feed,
     adSlot("rect"),
-    accuracySection(),
     adSlot("banner"),
+    model.upsell,
   ] : [h("div", { className: "empty-state" }, "Predictions are unavailable right now. Check back soon.")]).filter(Boolean));
 
   return h("main", { className: "screen vip-screen" }, [
     h("section", { className: "vip-hero" }, [
-      text("span", { className: "section-kicker" }, "Scoutwave Premium"),
-      text("h1", {}, "Match predictions"),
-      text("p", {}, "Our model's prediction and confidence for each match."),
+      text("h1", {}, "VIP tips"),
+      text("p", {}, "Scoutwave model estimates. Not guarantees."),
     ]),
     tabs,
     h("div", { className: "vip-panel-wrap" }, [picksPanel, slip ? slip.slot : null]),

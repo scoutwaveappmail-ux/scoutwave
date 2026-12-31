@@ -46,7 +46,17 @@ export async function rememberCrests(rows) {
 export async function withCrests(rows) {
   if (!Array.isArray(rows)) return rows;
   await load();
-  const fill = (item, key) => (item && known.has(key) ? { ...item, logo: known.get(key) } : item);
+  // Stored predictions carry no country. Then the name alone is enough, but only if every country that has it agrees
+  // on one logo; two different clubs with the same name keep what they had.
+  const byName = new Map();
+  for (const [key, logo] of known) {
+    const [kind, , name] = key.split(":"), short = kind + "::" + name;
+    byName.set(short, byName.has(short) && byName.get(short) !== logo ? null : logo);
+  }
+  const fill = (item, key) => {
+    const logo = known.get(key) || (key && key.split(":")[1] === "" ? byName.get(key) : null);
+    return item && logo ? { ...item, logo } : item;
+  };
   return rows.map((fx) => (fx?.teams ? {
     ...fx,
     league: fill(fx.league, leagueKey(fx.league)),

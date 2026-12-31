@@ -2936,9 +2936,9 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .pred-row .pred-matchup{align-items:start;padding:0}
 .pred-row .pred-time{align-self:center}
 .pred-row .pred-team{font-size:13.5px}
-.pred-row .pred-crest{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--fill)}
-.pred-row .pred-team .pred-crest{overflow:hidden}
-.pred-row .pred-crest::before{content:attr(data-initials);font-size:13px;font-weight:700;color:var(--text-muted)}
+.vt-match .pred-crest{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--fill)}
+.vt-match .pred-team .pred-crest{overflow:hidden}
+.vt-match .pred-crest::before{content:attr(data-initials);font-size:13px;font-weight:700;color:var(--text-muted)}
 .pred-crest img{position:absolute;inset:4px;width:36px;height:36px;object-fit:contain;background:var(--surface);border-radius:50%}
 .pred-crest img.img-failed{visibility:hidden}
 .pred-row .vip-pick{gap:4px;padding:10px 12px}
@@ -2953,6 +2953,46 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .pred-row .pred-safe .eyebrow{grid-column:1/-1}
 .pred-row .pred-safe strong{font-size:14px}
 
+/* ---- VIP tips: simple league cards ---- */
+.vip-screen .vip-hero p{font-size:13.5px}
+.vt-markets{display:flex;gap:4px;overflow-x:auto;margin:0 16px 12px;scrollbar-width:none}
+.vt-markets::-webkit-scrollbar{display:none}
+.vt-markets button{flex:1 0 auto;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:none;color:var(--text-muted);font:inherit;font-size:14px;font-weight:700}
+.vt-markets button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.vt-league{border-radius:18px;background:var(--surface);box-shadow:0 1px 2px rgba(16,24,40,.05),0 0 0 .5px var(--separator);padding:0 10px}
+.vt-league[open]{padding-bottom:2px}
+.vt-league summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 4px;cursor:pointer;list-style:none}
+.vt-league summary::-webkit-details-marker{display:none}
+.vt-league summary img{width:24px;height:24px;object-fit:contain;border-radius:4px;background:#fff}
+.vt-league summary strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.vt-league summary svg{width:18px;height:18px;color:var(--text-muted);transition:transform .2s}
+.vt-league[open] summary svg{transform:rotate(180deg)}
+.vt-match{position:relative;margin-bottom:8px;padding:12px 10px;border-radius:14px;background:var(--surface-2)}
+.vt-tip{display:flex;justify-content:center;gap:8px;width:max-content;max-width:calc(100% - 64px);margin:-12px auto 6px;padding:5px 18px;border-radius:0 0 14px 14px;background:var(--accent-soft);color:var(--accent-text);font-size:13px}
+.vt-tip strong{font-weight:800}
+.vt-tip span{font-variant-numeric:tabular-nums}
+.vt-conf{position:absolute;top:10px;right:10px}
+.vt-match .pred-matchup{padding:0;grid-template-columns:minmax(0,1fr) minmax(104px,auto) minmax(0,1fr)}
+.vt-match .pred-crest img{inset:3px;width:34px;height:34px}
+.vt-match .pred-team{font-size:13px;gap:5px}
+.vt-mid{display:grid;justify-items:center;gap:5px;text-align:center}
+.vt-when{font-size:12px;font-weight:600;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.vt-score{display:grid;justify-items:center}
+.vt-score strong{font-size:22px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.vt-score small{font-size:10px;color:var(--text-muted)}
+.vt-lock{display:grid;place-items:center;width:52px;height:44px;border:1px solid var(--accent);border-radius:12px;background:var(--accent-soft);color:var(--accent-text)}
+.vt-lock svg{width:20px;height:20px}
+.vt-odds{display:flex;justify-content:center;gap:8px;margin-top:10px}
+.vt-odds>span{flex:1;max-width:104px;display:flex;justify-content:space-between;padding:8px 12px;border-radius:10px;background:var(--fill);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.vt-odds b{font-weight:500;color:var(--text-muted)}
+.vt-odds>span.is-pick{background:var(--accent);color:var(--on-accent)}
+.vt-odds>span.is-pick b{color:var(--on-accent)}
+.vt-none{margin:10px 0 0;text-align:center;font-size:13px;color:var(--text-muted)}
+.vt-unlock[hidden],.vt-upsell[hidden]{display:none}
+.vt-upsell{position:sticky;bottom:calc(var(--tabbar-h) + var(--safe-bottom) + 8px);z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 16px;padding:12px 14px;border-radius:16px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.18),0 0 0 .5px var(--separator)}
+.vt-upsell div{display:grid}
+.vt-upsell span{font-size:12.5px;color:var(--text-muted)}
+.vt-upsell button{flex:0 0 auto;width:auto;min-height:44px;margin:0;padding:0 18px}
 /* =====================================================================================================================
    Responsive layout
    The app column is sized by --app-w, which every centred, fixed element reads.

@@ -3,6 +3,7 @@ import { liveFromScore } from "../predictions/metrics.js";
 import { h, text } from "../utils/h.js";
 import { pickLabel } from "../predictions/engine.js";
 import { marksOf, markChips } from "./PredictionStrip.js";
+import { marketView } from "../predictions/markets.js";
 import { predictionLock } from "./PredictionLock.js";
 import { kickoffTime } from "../utils/fixtures.js";
 
@@ -173,54 +174,71 @@ export function PredictionLockedCard(prediction, fx) {
   ]);
 }
 
-// A compact row for the premium feed: league and confidence, the two teams with their crests around the kick-off time,
-// then either the pick (with its odds in plain words) and the outcome bar, or the lock.
+// A compact row for the premium feed: the tip on top, the two teams around the kick-off time, and the three (or two)
+// chances underneath. A locked match keeps the same shape with a lock in the middle; tapping it shows how to unlock.
 const LEVEL = { high: 3, medium: 2, low: 1 };
 // Initials sit behind the logo, so a logo that is missing or fails to load still shows which club it is.
 const initials = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const crest = (team) => h("span", { className: team?.logo ? "pred-crest" : "pred-crest pred-crest-blank", "aria-hidden": "true", "data-initials": initials(team?.name) }, [
-  team?.logo ? h("img", { src: team.logo, alt: "", width: 40, height: 40, loading: "lazy", decoding: "async" }) : null,
+  team?.logo ? h("img", { src: team.logo, alt: "", width: 34, height: 34, loading: "lazy", decoding: "async" }) : null,
 ]);
 const side = (team, fallback) => h("div", { className: "pred-team" }, [crest(team), text("span", {}, team?.name || fallback)]);
-function confidenceChip(level) {
+function confidenceMeter(level) {
   if (!CONFIDENCE[level]) return null;
-  return h("span", { className: "pred-conf pred-conf-" + level }, [
-    h("span", { className: "pred-meter", "aria-hidden": "true" }, [1, 2, 3].map((n) => h("i", { className: n <= LEVEL[level] ? "on" : "" }))),
-    text("span", {}, CONFIDENCE[level]),
-  ]);
+  return h("span", { className: "pred-meter vt-conf pred-conf-" + level, role: "img", "aria-label": CONFIDENCE[level], title: CONFIDENCE[level] },
+    [1, 2, 3].map((n) => h("i", { className: n <= LEVEL[level] ? "on" : "" })));
 }
 
-// Today's matches say "kick-off"; any other day is named, so tomorrow's pick isn't read as today's.
+// Today's matches show only the time; any other day is named, so tomorrow's pick isn't read as today's.
 function kickoffDay(date) {
   const d = new Date(date);
-  return d.toDateString() === new Date().toDateString() ? "kick-off" : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  return d.toDateString() === new Date().toDateString() ? "Today" : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 }
 
-export function PredictionRow(prediction, fx, { locked = false } = {}) {
-  const league = fx.league || {};
-  return h("article", { className: "vip-card pred-row " + (locked ? "locked" : "unlocked") }, [
-    h("div", { className: "vip-card-top" }, [
-      h("span", { className: "pred-league" }, [league.logo ? h("img", { className: "pred-league-logo", src: league.logo, alt: "", width: 16, height: 16, loading: "lazy", decoding: "async" }) : null, text("span", {}, league.name || "")]),
-      confidenceChip(confidenceFor(prediction)),
-    ]),
-    h("div", { className: "pred-matchup", "aria-label": `${fx.teams?.home?.name} vs ${fx.teams?.away?.name}` }, [
+export const VIP_MARKETS = [{ id: "1x2", label: "Winner" }, { id: "ou25", label: "Goals" }, { id: "btts", label: "BTTS" }, { id: "ht", label: "Half time" }];
+
+// The chances under a match and the one-line tip above it, for the chosen tab. Null when there is no number to show.
+function tipFor(prediction, market) {
+  if (market === "1x2") {
+    const p = prediction.probs;
+    if (!p) return null;
+    const safe = prediction.safe, double = safe && { "1x": "Home or draw", x2: "Away or draw" }[safe.market];
+    return {
+      tip: double || { home: "Home win", draw: "Draw", away: "Away win" }[prediction.pick], chance: double ? safe.prob : p[prediction.pick],
+      options: [["1", p.home, prediction.pick === "home"], ["X", p.draw, prediction.pick === "draw"], ["2", p.away, prediction.pick === "away"]],
+    };
+  }
+  const view = marketView(prediction, market);
+  if (!view) return null;
+  const names = { ou25: { over: "Over 2.5 goals", under: "Under 2.5 goals" }, btts: { yes: "Both teams score", no: "Not both to score" }, ht: { 1: "Home leads at half time", X: "Level at half time", 2: "Away leads at half time" } }[market];
+  return { tip: names[view.pick], chance: view.options.find((o) => o.key === view.pick).prob, options: view.options.map((o) => [o.label, o.prob, o.key === view.pick]) };
+}
+
+function lockButton(prediction, fx) {
+  const actions = h("div", { className: "vt-unlock" }, [predictionLock(prediction.fixtureId ?? fx.fixture?.id)]);
+  actions.hidden = true;
+  const button = h("button", { type: "button", className: "vt-lock", "aria-expanded": "false", "aria-label": `Prediction locked: ${fx.teams?.home?.name} v ${fx.teams?.away?.name}. Show how to unlock`,
+    onClick: (e) => { actions.hidden = !actions.hidden; e.currentTarget.setAttribute("aria-expanded", String(!actions.hidden)); } }, [h("i", { "data-lucide": "lock" })]);
+  return { button, actions };
+}
+
+export function PredictionRow(prediction, fx, { locked = false, market = "1x2" } = {}) {
+  const data = locked ? null : tipFor(prediction, market);
+  const lock = locked ? lockButton(prediction, fx) : null;
+  const score = !locked && Number.isFinite(prediction.likelyScore?.home) ? prediction.likelyScore : null;
+  return h("article", { className: "vt-match " + (locked ? "locked" : "unlocked") }, [
+    data ? h("div", { className: "vt-tip" }, [text("strong", {}, data.tip), text("span", {}, data.chance + "%")]) : null,
+    confidenceMeter(confidenceFor(prediction)),
+    h("div", { className: "pred-matchup" }, [
       side(fx.teams?.home, "Home"),
-      h("div", { className: "pred-time" }, [text("strong", {}, kickoffTime(fx.fixture?.date)), text("span", {}, kickoffDay(fx.fixture?.date))]),
+      h("div", { className: "vt-mid" }, [
+        lock ? lock.button : score ? h("div", { className: "vt-score", title: "Predicted score" }, [text("strong", {}, score.home + " - " + score.away), text("small", {}, "predicted")]) : null,
+        text("span", { className: "vt-when" }, kickoffDay(fx.fixture?.date) + ", " + kickoffTime(fx.fixture?.date)),
+      ]),
       side(fx.teams?.away, "Away"),
     ]),
-    locked
-      ? h("div", {}, [h("div", { className: "vip-lock" }, [h("i", { "data-lucide": "lock" }), text("span", {}, "Prediction locked")]), predictionLock(prediction.fixtureId ?? fx.fixture?.id)])
-      : h("div", {}, [
-          h("div", { className: "vip-pick" }, [
-            text("span", { className: "eyebrow" }, "Model pick"),
-            text("strong", {}, pickLabel(prediction, fx)),
-            h("div", { className: "pred-facts" }, [
-              text("span", { className: "pred-fact" }, prediction.pickProb + "% chance"),
-                            text("span", { className: "pred-fact" }, "Expected goals " + prediction.xg.home.toFixed(1) + " to " + prediction.xg.away.toFixed(1)),
-            ]),
-          ]),
-          bar(prediction.probs, fx),
-          safeLine(prediction, fx),
-        ]),
+    data ? h("div", { className: "vt-odds" }, data.options.map(([label, pct, picked]) =>
+      h("span", { className: picked ? "is-pick" : "" }, [text("b", {}, label), text("span", {}, pct + "%")]))) : locked ? null : text("p", { className: "vt-none" }, "Not ready for this match."),
+    lock ? lock.actions : null,
   ]);
 }

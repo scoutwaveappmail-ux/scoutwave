@@ -32,14 +32,14 @@ export const ABOUT_SECTIONS = [
     "Recent form can move the expected goals a little, but only by a small, capped amount. A scoreline model then turns expected goals into probabilities for a home win, draw or away win, for over or under 2.5 goals, for both teams to score, and for the most likely score.",
     "A probability is not a promise. A 60 percent chance means the other outcomes still happen four times in ten. We label our confidence honestly, and we mark a prediction as low confidence when there is little data or the match is close to a coin flip.",
   ] },
-  { h: "Honest accuracy", p: [
-    "Every prediction is recorded before kick-off and is never changed afterwards, so there is no hindsight. When the match finishes it is graded on the 90-minute result, and the app shows tracked accuracy by market. We only publish an accuracy figure once enough matches have been graded for it to mean something. If the model has a bad month, you will see that too.",
+  { h: "How picks are recorded", p: [
+    "Every prediction is recorded before kick-off and is never changed afterwards, so there is no hindsight. When the match finishes it is graded on the 90-minute result.",
   ] },
   { h: "Where our data comes from", p: [
     "Fixtures, live scores, lineups, statistics and standings come from a professional football data provider. News headlines come from a news data service and always link to the publisher that wrote them. To keep the app fast and respectful of your data allowance, we cache information for short periods, so a number on screen can occasionally lag behind the stadium. For anything that matters, such as a ticket or a bet placed elsewhere, check an official source.",
   ] },
   { h: "Premium and coins", p: [
-    "The core of Scoutwave is free. Premium unlocks every prediction in full, the complete odds comparison, tracked accuracy by market, an exclusive animated theme and a verified badge on your profile. Premium is bought for a fixed period as a one-time payment. It never renews on its own, so there is nothing to cancel.",
+    "The core of Scoutwave is free. Premium unlocks every prediction in full, the complete odds comparison, an exclusive animated theme and a verified badge on your profile. Premium is bought for a fixed period as a one-time payment. It never renews on its own, so there is nothing to cancel.",
     "Coins are a lighter option. You can spend them to unlock the tip for a single match or to unlock a theme. Payments are handled by our payment provider, Paystack, on its own secure checkout page.",
   ] },
   { h: "What we stand for", ul: [
