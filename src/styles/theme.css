@@ -65,7 +65,7 @@
   --safe-top:env(safe-area-inset-top,0px);
   --safe-bottom:env(safe-area-inset-bottom,0px);
   --tabbar-h:50px;
-  --app-w:480px; /* width of the app column; grows on tablets and desktops (see "Responsive layout" at the end) */
+  --app-w:calc(100vw - var(--rail-w)); /* the app column fills the screen, minus the desktop side rail */
   --rail-w:0px; /* width of the desktop side rail; 0 on phones and tablets */
   --toast-bg:rgba(255,255,255,.9);
   --toast-edge:rgba(60,60,67,.14);
@@ -2196,6 +2196,38 @@ img{image-rendering:auto}
 .pred-fact{font-variant-numeric:tabular-nums}
 .pred-footnote{margin:16px 24px 8px}
 /* Small phones (320 px): keep the earlier smaller crest and score so the favourite stars never touch the crests */
+/* ---- Match page: rounded scoreboard, pill tabs, prediction card ---- */
+.match-page .page-header-title{display:grid;justify-items:center;font-size:17px;line-height:1.25}
+.match-header-teams{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;color:var(--text-muted)}
+.match-page .match-hero{margin:10px 16px 14px;padding:0 8px 16px;border:1px solid var(--border);border-radius:20px}
+.match-page .match-status,.match-page .match-live-label{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;padding:6px 18px;border:1px solid var(--border);border-top:0;border-radius:0 0 14px 14px;background:var(--fill);font-size:13px}
+.match-page .match-side{font-size:15px}
+.match-page .match-team-logo{width:64px;height:64px}
+.match-page .match-countdown-value{font-size:28px}
+.match-page .detail-tabs,html[data-fx] .match-page .detail-tabs{margin:0 16px 14px;padding:4px;gap:2px;border:1px solid var(--border);border-radius:999px;background:var(--surface)}
+.match-page .detail-tab{min-height:34px;padding:7px 14px;border:1px solid transparent;border-radius:999px;font-size:14px}
+.match-page .detail-tab.active{position:relative;background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--text)}
+.match-page .detail-tab.active::before{content:"";position:absolute;left:0;right:0;bottom:-6px;height:3px;border-radius:2px;background:var(--accent)}
+.match-page .prediction-card-v2{border:1px solid var(--border);border-radius:20px}
+.pred-badge{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:10px;background:var(--accent-soft);font-size:14px;font-weight:700;color:var(--text)}
+html[data-fx] .pred-badge{color:var(--text)}
+.pred-badge svg{width:18px;height:18px;color:var(--accent)}
+.prediction-card-v2 .pred-bar{display:grid;grid-template-columns:2fr 1.1fr 2fr;gap:8px;height:auto;min-height:66px}
+.prediction-card-v2 .pred-bar .pred-seg{border:1px solid var(--border);background:var(--fill);color:var(--text)}
+.prediction-card-v2 .pred-bar .pred-seg strong{font-size:20px}
+.prediction-card-v2 .pred-bar .pred-seg span{font-size:12px;font-weight:500;white-space:normal;line-height:1.25;text-wrap:balance}
+.prediction-card-v2 .pred-bar .pred-seg.pred-top{border-color:color-mix(in srgb,#fff 25%,var(--accent));background:var(--accent);color:var(--on-accent)}
+.pred-score-tiles .pred-stat{position:relative;padding:12px 16px;border:1px solid var(--border)}
+.prediction-card-v2 .pred-pick strong{font-size:22px;line-height:1.25}
+.pred-score-tiles .pred-stat span{font-size:12.5px;padding-right:26px}
+.pred-score-tiles .pred-stat strong{font-size:22px}
+.pred-score-tiles .pred-stat svg{position:absolute;top:12px;right:14px;width:24px;height:24px;color:var(--text-muted)}
+.pred-score-tiles .pred-ring{--pct:0;position:absolute;top:12px;right:14px;width:24px;height:24px;padding:0;border-radius:50%;background:conic-gradient(var(--accent) calc(var(--pct)*1%),var(--fill-strong) 0);-webkit-mask:radial-gradient(circle,transparent 8px,#000 9px);mask:radial-gradient(circle,transparent 8px,#000 9px)}
+.prediction-card-v2 .pred-split{height:10px;gap:6px;border-radius:0;background:none}
+.prediction-card-v2 .pred-split i{border-radius:999px}
+.prediction-card-v2 .pred-split:empty{background:var(--fill);border-radius:999px}
+.prediction-card-v2 .pred-split .pred-away{background:var(--fill-strong)}
+
 @media (max-width:359px){
   .match-hero{margin-left:12px;margin-right:12px;padding-left:4px;padding-right:4px}
   .match-team-logo{width:44px;height:44px}
@@ -2705,6 +2737,7 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
     display:grid;justify-items:center;gap:4px;position:fixed;z-index:5;top:50%;transform:translateY(-50%);width:160px;
     --ad-col-center:calc((100vw + var(--rail-w,0px)) / 2);
   }
+  :root:has(.ad-rail){--app-w:calc(100vw - var(--rail-w,0px) - 352px)} /* room for the side ads */
   .ad-rail-left{left:calc(var(--ad-col-center) - var(--app-w,480px) / 2 - 168px)}
   .ad-rail-right{left:calc(var(--ad-col-center) + var(--app-w,480px) / 2 + 8px)}
 }
@@ -2864,17 +2897,19 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .ps-line{font-size:11px;font-weight:800;color:var(--text-dim);white-space:nowrap}
 .ps-none{font-size:12px;line-height:22px;font-weight:600;color:var(--text-muted);white-space:nowrap}
 
+@media (max-width:359px){.match-page .match-countdown{min-width:104px}.match-page .match-countdown-value{font-size:22px}.match-page .match-side{font-size:13px}.match-page .match-hero{margin-left:10px;margin-right:10px}}
+
 /* =====================================================================================================================
    Responsive layout
-   Phones (under 700px) are unchanged. The app column is sized by --app-w, which every centred, fixed element reads.
-   - 700px and up (tablets, large phones turned sideways): a wider column, the tab bar stays at the bottom.
-   - 1024px and up (laptops, desktops): the tab bar becomes a side rail on the left and the column is centred in the
+   The app column is sized by --app-w, which every centred, fixed element reads.
+   - 700px and up (tablets, large phones turned sideways): the column fills the width, the tab bar stays at the bottom.
+   - 1024px and up (laptops, desktops): the tab bar becomes a side rail on the left and the column fills the
      space beside it. An advanced theme (html[data-fx]) keeps its floating tab pill instead, because the glass lens
      and the theme effects are drawn for a horizontal bar.
    - 1280px and up: Games shows two columns of leagues, and drawers open as centred dialogs.
    ===================================================================================================================== */
 @media (min-width:700px){
-  :root{--app-w:680px}
+  .venue-image,.stadium-image,.article-hero{max-height:420px;object-fit:cover}
   /* The football pitch is drawn for a phone-width column; keep it from growing into a very tall field. */
   .pitch{max-width:460px;margin-left:auto;margin-right:auto}
   /* Match header: keep the two teams and the score together instead of at opposite edges of a wide card. */
@@ -2892,7 +2927,6 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 }
 
 @media (min-width:1024px){
-  :root{--app-w:780px}
   html:not([data-fx]){--rail-w:232px;--tabbar-h:0px}
   html:not([data-fx]) body{padding-left:var(--rail-w)}
 
@@ -2944,16 +2978,10 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 }
 
 @media (min-width:1280px){
-  :root{--app-w:920px}
   /* Games: leagues flow into two columns; notices and messages still span the full width. */
   .ios-home-content{columns:2;column-gap:20px}
   .ios-home-content>*{break-inside:avoid;column-span:all}
   .ios-home-content>.ios-league-section{column-span:none;break-inside:avoid;-webkit-column-break-inside:avoid}
-}
-
-/* Very large screens: keep the column readable, not stretched. */
-@media (min-width:1800px){
-  :root{--app-w:980px}
 }
 
 /* Hover is meaningless on touch: make sure the desktop-only rules above never leave a stuck highlight there. */

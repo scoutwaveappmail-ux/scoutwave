@@ -8,7 +8,7 @@ import { kickoffTime } from "../utils/fixtures.js";
 const CONFIDENCE = { high: "High confidence", medium: "Medium confidence", low: "Low confidence" };
 
 function bar(probs, fx) {
-  const seg = (key, label) => h("div", { className: "pred-seg pred-" + key, style: { flexGrow: String(Math.max(probs[key], 6)) }, "aria-label": `${label} ${probs[key]} percent` }, [
+  const seg = (key, label) => h("div", { className: "pred-seg pred-" + key + (probs[key] === Math.max(probs.home, probs.draw, probs.away) ? " pred-top" : ""), "aria-label": `${label} ${probs[key]} percent` }, [
     text("strong", { className: "mono" }, probs[key] + "%"),
     text("span", {}, label),
   ]);
@@ -28,7 +28,9 @@ function safeLine(prediction, fx) {
   return label ? h("div", { className: "pred-safe" }, [text("span", { className: "eyebrow" }, "Safer pick"), text("strong", {}, label), text("span", { className: "pred-fact" }, s.prob + "% chance")]) : null;
 }
 
-const stat = (label, value) => h("div", { className: "pred-stat" }, [text("span", {}, label), text("strong", { className: "mono" }, value)]);
+const stat = (label, value, extra) => h("div", { className: "pred-stat" }, [text("span", {}, label), text("strong", { className: "mono" }, value), extra || null]);
+const modelBadge = (label) => h("span", { className: "section-kicker pred-badge" }, [h("i", { "data-lucide": "activity" }), text("span", {}, label)]);
+const ring = (pct) => h("span", { className: "pred-ring", "aria-hidden": "true", style: { "--pct": String(Math.round(pct)) } });
 
 const EYE = { backs: "Backs the pick", mixed: "Mixed signals", caution: "Caution: signals point elsewhere" };
 const eyeLine = (eye, fx) => {
@@ -49,7 +51,7 @@ const versus = (label, home, away, unit = "") => {
   const none = home + away === 0; // nothing to split: leave the track empty
   return h("div", { className: "pred-vs" }, [
     text("strong", {}, home + unit), text("span", {}, label), text("strong", {}, away + unit),
-    h("div", { className: "pred-split", "aria-hidden": "true" }, none ? [] : [h("i", { className: "pred-home", style: { flexGrow: String(home) } }), h("i", { className: "pred-away", style: { flexGrow: String(away) } })]),
+    h("div", { className: "pred-split", "aria-hidden": "true" }, none ? [] : [home ? h("i", { className: "pred-home", style: { flexGrow: String(home / (home + away)) } }) : null, away ? h("i", { className: "pred-away", style: { flexGrow: String(away / (home + away)) } }) : null]),
   ]);
 };
 
@@ -68,7 +70,6 @@ function compareSection(prediction, fx, form) {
   const d = prediction.drivers || {}, x = prediction.detail, xg = prediction.xg;
   const num = (v) => (v == null || v === "" ? NaN : Number(v));
   return section("Team comparison", [
-    h("div", { className: "pred-sides" }, [text("span", {}, fx.teams?.home?.name || "Home"), text("span", {}, fx.teams?.away?.name || "Away")]),
     versus("Expected goals", Number(xg.home.toFixed(1)), Number(xg.away.toFixed(1))),
     versus("Goals scored per game", num(d.homeScoring), num(d.awayScoring)),
     versus("Goals conceded per game", num(d.homeConceding), num(d.awayConceding)),
@@ -120,11 +121,11 @@ export function PredictionCard(prediction, fx, form) {
   const d = prediction.drivers;
   return h("section", { className: "prediction-card-v2 card" }, [
     h("div", { className: "pred-head" }, [
-      text("span", { className: "section-kicker" }, prediction.model === "deepseek-v1" ? "DeepSeek AI" : "Scoutwave model"),
+      modelBadge(prediction.model === "deepseek-v1" ? "DeepSeek AI" : "Scoutwave model"),
       text("span", { className: "pred-conf pred-conf-" + prediction.confidence }, CONFIDENCE[prediction.confidence]),
     ]),
     liveBlock(prediction, fx),
-    h("div", { className: "pred-pick" }, [text("span", {}, "Most likely"), text("strong", {}, pickLabel(prediction, fx) + (prediction.pick === "draw" ? "" : " lean") + " (" + prediction.probs[prediction.pick] + "%)")]),
+    h("div", { className: "pred-pick" }, [text("strong", {}, pickLabel(prediction, fx) + (prediction.pick === "draw" ? "" : " lean") + " (" + prediction.probs[prediction.pick] + "%)")]),
     bar(prediction.probs, fx),
     prediction.note ? text("p", { className: "pred-note" }, prediction.note) : null,
     safeLine(prediction, fx),
@@ -135,9 +136,9 @@ export function PredictionCard(prediction, fx, form) {
       prediction.sources?.length ? text("h4", {}, "Web sources") : null,
       prediction.sources?.length ? h("ul", { className: "pred-why" }, prediction.sources.map((s) => h("li", {}, [text("a", { href: s.url, target: "_blank", rel: "noopener noreferrer nofollow" }, s.title)]))) : null,
     ] : []),
-    h("div", { className: "pred-tiles" }, [
-      stat("Predicted score", likelyScore.home + " \u2013 " + likelyScore.away),
-      prediction.likelyScoreProb != null ? stat("Chance of that score", Math.round(prediction.likelyScoreProb) + "%") : null,
+    h("div", { className: "pred-tiles pred-score-tiles" }, [
+      stat("Predicted score", likelyScore.home + " \u2013 " + likelyScore.away, h("i", { "data-lucide": "stadium", "aria-hidden": "true" })),
+      prediction.likelyScoreProb != null ? stat("Chance of that score", Math.round(prediction.likelyScoreProb) + "%", ring(prediction.likelyScoreProb)) : null,
     ]),
     compareSection(prediction, fx, form),
     goalsSection(prediction),
@@ -159,7 +160,7 @@ export function PredictionLockedCard(prediction, fx) {
   const conf = CONFIDENCE[prediction?.confidence];
   return h("section", { className: "prediction-card-v2 card pred-locked" }, [
     h("div", { className: "pred-head" }, [
-      text("span", { className: "section-kicker" }, "Scoutwave model"),
+      modelBadge("Scoutwave model"),
       conf ? text("span", { className: "pred-conf pred-conf-" + prediction.confidence }, conf) : null,
     ]),
     h("div", { className: "pred-locked-body" }, [

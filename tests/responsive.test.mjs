@@ -35,8 +35,8 @@ test("the page scales to the device and still allows the user to zoom", () => {
   assert.match(meta, /viewport-fit=cover/);
   assert.doesNotMatch(meta, /user-scalable=no|maximum-scale/);
 });
-test("the app column width is one variable, 480px on phones", () => {
-  assert.match(css, /:root\{[^}]*--app-w:480px/);
+test("the app column fills the screen beside the side rail", () => {
+  assert.match(css, /:root\{[^}]*--app-w:calc\(100vw - var\(--rail-w\)\)/);
   assert.match(css, /:root\{[^}]*--rail-w:0px/);
 });
 test("every centred or fixed element reads --app-w instead of a hard-coded 480px", () => {
@@ -47,10 +47,9 @@ test("every centred or fixed element reads --app-w instead of a hard-coded 480px
     assert.ok(!/max-width:480px/.test(rule), sel + " still has a hard-coded 480px");
   }
 });
-test("the breakpoints grow the column in steps: 700, 1024, 1280", () => {
-  const width = (q) => Number(new RegExp("--app-w:(\\d+)px").exec(rules.find((r) => r.head.includes(`min-width:${q}px`) && !r.head.includes("max-height"))?.body || "")?.[1]);
-  const [a, b, c] = [width(700), width(1024), width(1280)];
-  assert.ok(a > 480 && b > a && c > b, `widths ${a}, ${b}, ${c}`);
+test("no breakpoint narrows the column, except to make room for side ads", () => {
+  assert.doesNotMatch(block, /--app-w:\d+px/);
+  assert.match(css, /:root:has\(\.ad-rail\)\{--app-w:calc\(100vw/);
 });
 test("nothing in the block applies to phones, except the touch-only hover reset", () => {
   for (const r of rules) {

@@ -123,6 +123,7 @@ export function MatchScreen({ fixtureId, matchTab = "summary", isFavorite, onBac
   const title = page.querySelector(".page-header-title");
   view.onDraw = () => paintTitle();
   let scrolledPast = false;
+  const teams = h("span", { className: "match-header-teams" });
   const paintTitle = () => {
     const fx = view.fixture;
     if (!fx || !title) return;
@@ -130,6 +131,10 @@ export function MatchScreen({ fixtureId, matchTab = "summary", isFavorite, onBac
     title.textContent = scrolledPast
       ? `${fx.teams?.home?.name || "Home"} ${score ? score.home + "\u2013" + score.away : "v"} ${fx.teams?.away?.name || "Away"}`
       : fx.league?.name || "Match";
+    if (!scrolledPast) {
+      teams.textContent = `${fx.teams?.home?.name || "Home"} v ${fx.teams?.away?.name || "Away"}`;
+      title.appendChild(teams);
+    }
   };
   fixturePromise.then(paintTitle).catch(() => {});
   if ("IntersectionObserver" in window) {
