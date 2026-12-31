@@ -3,6 +3,7 @@ import { liveFromScore, fitsScore } from "../predictions/metrics.js";
 import { h, text } from "../utils/h.js";
 import { pickLabel } from "../predictions/engine.js";
 import { marksOf, markChips } from "./PredictionStrip.js";
+import { matchTypes } from "../predictions/matchType.js";
 import { marketView } from "../predictions/markets.js";
 import { predictionLock } from "./PredictionLock.js";
 import { kickoffTime } from "../utils/fixtures.js";
@@ -129,6 +130,7 @@ export function PredictionCard(prediction, fx, form) {
     liveBlock(prediction, fx),
     h("div", { className: "pred-pick" }, [text("strong", {}, pickLabel(prediction, fx) + (prediction.pick === "draw" ? "" : " lean") + " (" + prediction.probs[prediction.pick] + "%)")]),
     bar(prediction.probs, fx),
+    h("div", { className: "pred-marks", "aria-label": "Match type" }, matchTypes(prediction, fx).map((t) => text("span", { className: "pred-conf" }, t))),
     prediction.note ? text("p", { className: "pred-note" }, prediction.note) : null,
     safeLine(prediction, fx),
     eyeLine(prediction.thirdEye, fx),
@@ -142,6 +144,7 @@ export function PredictionCard(prediction, fx, form) {
       stat("Predicted score", likelyScore.home + " - " + likelyScore.away, h("i", { "data-lucide": "stadium", "aria-hidden": "true" })),
       prediction.likelyScoreProb != null ? stat("Chance of that score", Math.round(prediction.likelyScoreProb) + "%", ring(prediction.likelyScoreProb)) : null,
     ]),
+    prediction.top5?.length ? section("Most likely scores", [h("div", { className: "pred-tiles pred-tiles-5" }, prediction.top5.map((t) => stat(t.home + " - " + t.away, t.p + "%")))]) : null,
     compareSection(prediction, fx, form),
     goalsSection(prediction),
     timingSection(prediction),
