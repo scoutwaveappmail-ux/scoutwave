@@ -49,7 +49,7 @@ export function firstRows(found, since = Date.parse(process.env.PREDICT_STATISTI
 
 // What a person who may see the pick receives. `markets` (exact, from the stored score grid) is added; the grid itself never is.
 export function shownPrediction(r, order) {
-  return { ...alignScore(r.prediction, r.matrix), markets: marketsFromMatrix(r.matrix), detail: detailFromMatrix(r.matrix, r.prediction?.xg), extra: extraMarkets(r.matrix, r.prediction?.xg), model: r.model || MODEL_VERSION, madeAt: r.made_at, note: r.note || null, source: "server", order, confidence: confidenceFor(r.prediction) };
+  return { ...alignScore(r.prediction, r.matrix, r.kickoff), markets: marketsFromMatrix(r.matrix), detail: detailFromMatrix(r.matrix, r.prediction?.xg), extra: extraMarkets(r.matrix, r.prediction?.xg), model: r.model || MODEL_VERSION, madeAt: r.made_at, note: r.note || null, source: "server", order, confidence: confidenceFor(r.prediction) };
 }
 
 export default async function handler(req, res) {
@@ -62,7 +62,7 @@ export default async function handler(req, res) {
   try {
     const enforce = (await readConfig({ fresh: true })).flags.serverEntitlements === true; // fresh: turning the gate on must not wait for a cache
     const mayView = await entitlementCheck(req, enforce);
-    const found = (await sb(`/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&fixture_id=in.(${q.ints(ids)})&select=fixture_id,model,made_at,prediction,note,matrix`)) || [];
+    const found = (await sb(`/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&fixture_id=in.(${q.ints(ids)})&select=fixture_id,model,made_at,kickoff,prediction,note,matrix`)) || [];
     const rows = firstRows(found);
 
     // Rank among what was asked for, strongest first: lets the app order a feed without revealing a number.

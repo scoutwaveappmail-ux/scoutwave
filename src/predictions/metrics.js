@@ -22,9 +22,32 @@ export function scoreForPick(pick, scores) {
 }
 export const gridScores = (matrix) => (Array.isArray(matrix) ? matrix.flatMap((row, i) => row.map((p, j) => ({ home: i, away: j, p }))) : []);
 
+// From this kick-off on (31 Dec 2026, Lagos time) the predicted score must also match the goal figures shown with it.
+// Earlier matches keep the score people already saw.
+export const CONSISTENT_FROM = Date.parse("2026-12-30T23:00:00Z");
+
+// Likeliest score that agrees with the pick and with as many goal calls (50% or more = yes) as one score can.
+// When the calls cannot all be true together, Over 2.5 counts most, then BTTS, Over 1.5 and Over 3.5.
+export function consistentScore(prediction, scores, detail) {
+  const calls = [[prediction.over25, (s) => s.home + s.away > 2, 8], [prediction.btts, (s) => s.home > 0 && s.away > 0, 4],
+    [detail?.over15, (s) => s.home + s.away > 1, 2], [detail?.over35, (s) => s.home + s.away > 3, 1]].filter(([p]) => Number.isFinite(p));
+  let best = null;
+  for (const s of scores) {
+    if (outcomeOf(s.home, s.away) !== prediction.pick) continue;
+    const fit = calls.reduce((t, [p, test, weight]) => t + (test(s) === (p >= 50) ? weight : 0), 0);
+    if (!best || fit > best.fit || (fit === best.fit && s.p > best.p)) best = { ...s, fit };
+  }
+  return best;
+}
+
 // Repairs a stored prediction whose score contradicts its pick. Uses only what was recorded before kick-off.
-export function alignScore(prediction, matrix) {
+export function alignScore(prediction, matrix, kickoff) {
   const { pick, likelyScore: s } = prediction || {};
+  if (pick && s && Date.parse(kickoff) >= CONSISTENT_FROM) {
+    const grid = gridScores(matrix).map((x) => ({ ...x, p: Math.round(x.p * 1000) / 10 }));
+    const found = consistentScore(prediction, grid.length ? grid : [...(prediction.top5 || []), ...(prediction.topScores || [])], detailFromMatrix(matrix, prediction.xg));
+    if (found) return { ...prediction, likelyScore: { home: found.home, away: found.away }, likelyScoreProb: found.p };
+  }
   if (!pick || !s || outcomeOf(s.home, s.away) === pick) return prediction;
   const grid = gridScores(matrix).map((x) => ({ ...x, p: Math.round(x.p * 1000) / 10 }));
   const found = scoreForPick(pick, grid.length ? grid : [...(prediction.top5 || []), ...(prediction.topScores || [])]);

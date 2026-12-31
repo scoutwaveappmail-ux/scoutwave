@@ -25,7 +25,7 @@ export const minToPublish = () => Math.max(1, Math.floor(Number(env("PREDICT_MIN
 // Over/Under and BTTS are graded as users saw them: from the predicted score, not the percentages. Worked out when
 // the report is read, so matches graded before this rule are counted the same way. A row with no score keeps its grade.
 export function asShown(r) {
-  const s = alignScore(r.prediction, r.matrix)?.likelyScore;
+  const s = alignScore(r.prediction, r.matrix, r.kickoff)?.likelyScore;
   if (!r.grade || !Number.isFinite(s?.home) || !Number.isFinite(r.home_goals)) return r;
   const real = { home: r.home_goals, away: r.away_goals };
   const came = (market, yes, no) => fitsScore(market, fitsScore(market, yes, s) ? yes : no, real);

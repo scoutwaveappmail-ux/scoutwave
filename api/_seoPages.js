@@ -83,10 +83,10 @@ async function storedPredictions(ids) {
   const list = [...new Set(ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 400);
   if (!list.length || !supabaseConfigured()) return out;
   try {
-    const rows = (await sb(`/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&fixture_id=in.(${q.ints(list)})&select=fixture_id,model,made_at,prediction`)) || [];
+    const rows = (await sb(`/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&fixture_id=in.(${q.ints(list)})&select=fixture_id,model,made_at,kickoff,prediction,matrix`)) || [];
     for (const r of firstRows(rows)) { // the same row the app shows
       const id = Number(r.fixture_id);
-      const p = alignScore(r.prediction || {});
+      const p = alignScore(r.prediction || {}, r.matrix, r.kickoff);
       out.set(id, { confidence: p.confidence || null, pick: p.pick || null, pickProb: p.pickProb ?? null, safe: p.safe || null, probs: p.probs || null, likelyScore: p.likelyScore || null, over25: p.over25 ?? null });
     }
   } catch { /* predictions are an extra: the page is served without them */ }
