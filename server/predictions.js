@@ -35,13 +35,14 @@ export async function entitlementCheck(req, enforce) {
 }
 
 // The earliest row for each match (see the top of this file), from rows that may hold several models per match.
-export function firstRows(found) {
+export function firstRows(found, since = Date.parse(process.env.PREDICT_STATISTICAL_SINCE || "")) {
+  // 2: DeepSeek while it leads. 1: a statistical model. 0: DeepSeek recorded after the switch to statistical.
+  const rank = (r) => (r.model !== AI_MODEL ? 1 : Date.parse(r.made_at) >= since ? 0 : 2);
   const first = new Map();
   for (const r of found) {
     const id = Number(r.fixture_id), have = first.get(id);
-    if (have?.model === AI_MODEL) continue;
-    const earlier = !have || r.model === AI_MODEL || new Date(r.made_at) < new Date(have.made_at) || (+new Date(r.made_at) === +new Date(have.made_at) && (r.model || MODEL_VERSION) === MODEL_VERSION && (have.model || MODEL_VERSION) !== MODEL_VERSION);
-    if (earlier) first.set(id, r);
+    const better = !have || rank(r) > rank(have) || (rank(r) === rank(have) && (new Date(r.made_at) < new Date(have.made_at) || (+new Date(r.made_at) === +new Date(have.made_at) && (r.model || MODEL_VERSION) === MODEL_VERSION && (have.model || MODEL_VERSION) !== MODEL_VERSION)));
+    if (better) first.set(id, r);
   }
   return [...first.values()];
 }

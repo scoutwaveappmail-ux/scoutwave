@@ -1,3 +1,13 @@
+# Changes: High scoring tab
+- VIP has a High scoring tab: unlocked matches with a 60% or higher chance of over 2.5 goals.
+
+# Changes: Top picks tab
+- VIP has a Top picks tab fed by `select.js` (up to 6 upcoming matches per UTC day, unlocked matches only). Other tabs are unchanged.
+
+# Changes: statistical-first option and tip selection
+- Set `PREDICT_STATISTICAL_SINCE` (for example `2027-01-01T00:00:00Z`) and DeepSeek rows made from then on are shown only when no statistical row exists. Unset keeps DeepSeek first.
+- New `src/predictions/select.js`: publish filter and score hit rates. Not wired to any screen or endpoint yet.
+
 # Changes: predictions stay after kick-off
 - The match page Predictions tab now shows the saved prediction during and after the match too. It is still the pick recorded before kick-off.
 

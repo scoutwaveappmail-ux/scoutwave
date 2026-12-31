@@ -8,6 +8,7 @@ import { withCrests } from "../api/_crests.js";
 import { ALL_NAMES, AI_MODEL } from "../api/_models.js";
 import { matchBackup } from "../api/_jobs/grade.js";
 import { q } from "../api/_query.js";
+import { selectTips } from "../src/predictions/select.js";
 import { entitlementCheck, firstRows, shownPrediction } from "./predictions.js";
 
 const START_BUFFER_MS = 5 * 60000; // a match about to start is no longer offered
@@ -52,9 +53,13 @@ export default async function handler(req, res) {
     }
     const rows = onePerMatch(firstRows(found));
     const order = new Map([...rows].sort((a, b) => (b.prediction?.pickProb ?? 0) - (a.prediction?.pickProb ?? 0)).map((r, i) => [Number(r.fixture_id), i]));
+    // Top picks: the filter runs per UTC day, over upcoming matches only.
+    const days_ = new Map();
+    for (const r of rows) if (new Date(r.kickoff) > now) { const d = new Date(r.kickoff).toISOString().slice(0, 10); days_.set(d, [...(days_.get(d) || []), r]); }
+    const tips = new Map([...days_.values()].flatMap((list) => selectTips(list)).map(({ fixtureId, ...tip }) => [Number(fixtureId), tip]));
     const matches = rows.sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff)).map((r) => {
       const id = Number(r.fixture_id);
-      const match = mayView(id) ? asMatch(r, shownPrediction(r, order.get(id))) : asMatch(r, null, { confidence: confidenceFor(r.prediction), order: order.get(id) });
+      const match = mayView(id) ? asMatch(r, { ...shownPrediction(r, order.get(id)), tip: tips.get(id) || null }) : asMatch(r, null, { confidence: confidenceFor(r.prediction), order: order.get(id) });
       return match;
     });
     if (enforce) { res.setHeader("Cache-Control", "private, no-store"); res.setHeader("Vary", "Authorization"); }

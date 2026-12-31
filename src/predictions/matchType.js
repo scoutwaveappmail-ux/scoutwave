@@ -1,9 +1,12 @@
 // Plain labels for a match, read from the stored percentages. Pure; no new estimate is made.
 // The cut-offs are sensible choices, not fitted: check them against graded results.
+export const HIGH_SCORING_MIN = 60; // over 2.5 goals chance, percent
+export const isHighScoring = (p) => Number(p?.over25) >= HIGH_SCORING_MIN;
+
 export function matchTypes(prediction, fx) {
   const out = [], { probs, over25 } = prediction || {};
   if (Number.isFinite(over25)) {
-    if (over25 >= 60) out.push("High scoring");
+    if (over25 >= HIGH_SCORING_MIN) out.push("High scoring");
     else if (over25 <= 40) out.push("Low scoring");
   }
   if (Number.isFinite(probs?.home) && Number.isFinite(probs?.away)) {
