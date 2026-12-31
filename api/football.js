@@ -12,6 +12,7 @@ import { isKickoffOdds, kickoffOdds } from "./_kickoff.js";
 import { sameLeague } from "./_sameLeague.js";
 import { fillScores, missingResult } from "./_fillScores.js";
 import { saveAnswer, savedAnswer } from "./_stale.js";
+import { rememberCrests, withCrests } from "./_crests.js";
 
 const API_BASE = "https://v3.football.api-sports.io";
 
@@ -154,6 +155,7 @@ async function ask(apiKey, endpoint, params, settled) {
 
   const ttl = ttlFor(endpoint, Object.fromEntries(params), data?.response, Date.now(), settled);
   await saveAnswer(endpoint, params, data?.response);
+  if (endpoint === "fixtures") await rememberCrests(data?.response);
   // Pass `response` through untouched: it is an array for most endpoints but a
   // single object for teams/statistics (flattening it to [] hid team stats).
   return { status: 200, cache: "public, s-maxage=" + ttl + ", stale-while-revalidate=" + Math.min(ttl * 4, 7 * DAY), body: data?.response ?? [] };
@@ -187,7 +189,7 @@ async function otherFor(req, ids, { allowEmpty = true } = {}) {
             if (more) body = fillScores(body, more.body);
           }
         }
-        return { ...answer, body: body.map(sameLeague) };
+        return { ...answer, body: await withCrests(body.map(sameLeague)) };
       }
       empty ||= answer;
     } catch { /* try the next one */ }

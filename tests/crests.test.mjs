@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { rememberCrests, withCrests } from "../api/_crests.js";
+delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+const logo = "https://media.api-sports.io/football/teams/1.png";
+const fx = (home, away, homeLogo, country = "Australia") => ({ league: { name: "A-League", country, logo: "" }, teams: { home: { name: home, logo: homeLogo }, away: { name: away, logo: "x" } } });
+await rememberCrests([fx("Auckland FC", "Adelaide United", logo)]);
+const [a] = await withCrests([fx("Auckland", "Macarthur", "shield")]);
+assert.equal(a.teams.home.logo, logo);
+assert.equal(a.teams.away.logo, "x");
+const [b] = await withCrests([fx("Auckland", "Macarthur", "shield", "England")]);
+assert.equal(b.teams.home.logo, "shield");
+console.log("ok  backup matches get the real crest only on an exact name and country match");

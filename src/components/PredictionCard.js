@@ -121,7 +121,7 @@ export function PredictionCard(prediction, fx, form) {
   const d = prediction.drivers;
   return h("section", { className: "prediction-card-v2 card" }, [
     h("div", { className: "pred-head" }, [
-      modelBadge(prediction.model === "deepseek-v1" ? "DeepSeek AI" : "Scoutwave model"),
+      modelBadge("Scoutwave model"),
       text("span", { className: "pred-conf pred-conf-" + prediction.confidence }, CONFIDENCE[prediction.confidence]),
     ]),
     liveBlock(prediction, fx),
@@ -131,7 +131,7 @@ export function PredictionCard(prediction, fx, form) {
     safeLine(prediction, fx),
     eyeLine(prediction.thirdEye, fx),
     marksOf(prediction, fx).length ? h("div", { className: "pred-marks", "aria-label": "How the prediction did" }, markChips(marksOf(prediction, fx))) : null,
-    section("DeepSeek's analysis", prediction.research?.length ? [
+    section("Scoutwave analysis", prediction.research?.length ? [
       h("ul", { className: "pred-why" }, prediction.research.map((point) => text("li", {}, point))),
       prediction.sources?.length ? text("h4", {}, "Web sources") : null,
       prediction.sources?.length ? h("ul", { className: "pred-why" }, prediction.sources.map((s) => h("li", {}, [text("a", { href: s.url, target: "_blank", rel: "noopener noreferrer nofollow" }, s.title)]))) : null,
@@ -151,7 +151,7 @@ export function PredictionCard(prediction, fx, form) {
         prediction.basis.gamesHome != null && prediction.basis.gamesAway != null ? text("li", {}, `Sample: ${prediction.basis.gamesHome} home and ${prediction.basis.gamesAway} away games.`) : null,
       ].filter(Boolean)),
     ]),
-    text("p", { className: "pred-disclaimer" }, prediction.model === "deepseek-v1" ? "An AI estimate, not a guarantee and not betting advice." : "A statistical estimate from this season's results, not a guarantee and not betting advice."),
+    text("p", { className: "pred-disclaimer" }, "An estimate, not a guarantee and not betting advice."),
   ]);
 }
 
