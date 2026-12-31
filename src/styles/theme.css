@@ -2930,6 +2930,29 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .match-page .prediction-card-v2 .pred-head{margin-bottom:-1px}
 .match-page .prediction-card-v2 .pred-note{margin-top:-3px}
 
+/* Premium rows: one tidy stack of header, teams, pick, three equal-height chances and the safer pick */
+.pred-row{gap:12px;padding:14px}
+.pred-row .pred-league{font-size:12.5px}
+.pred-row .pred-matchup{align-items:start;padding:0}
+.pred-row .pred-time{align-self:center}
+.pred-row .pred-team{font-size:13.5px}
+.pred-row .pred-crest{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--fill)}
+.pred-row .pred-team .pred-crest{overflow:hidden}
+.pred-row .pred-crest::before{content:attr(data-initials);font-size:13px;font-weight:700;color:var(--text-muted)}
+.pred-crest img{position:absolute;inset:4px;width:36px;height:36px;object-fit:contain;background:var(--surface);border-radius:50%}
+.pred-crest img.img-failed{visibility:hidden}
+.pred-row .vip-pick{gap:4px;padding:10px 12px}
+.pred-row .vip-pick strong{font-size:17px}
+.pred-row .pred-facts{margin-top:0}
+.pred-row .pred-fact{font-size:12px}
+.pred-row .pred-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;height:auto;margin-top:8px}
+.pred-row .pred-bar .pred-seg{min-height:54px;border-radius:10px;background:var(--fill);color:var(--text)}
+.pred-row .pred-bar .pred-seg.pred-top{background:var(--accent);color:var(--on-accent)}
+.pred-row .pred-bar .pred-seg span{white-space:normal;line-height:1.2}
+.pred-row .pred-safe{margin-top:8px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
+.pred-row .pred-safe .eyebrow{grid-column:1/-1}
+.pred-row .pred-safe strong{font-size:14px}
+
 /* =====================================================================================================================
    Responsive layout
    The app column is sized by --app-w, which every centred, fixed element reads.

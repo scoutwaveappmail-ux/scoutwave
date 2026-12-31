@@ -56,7 +56,7 @@ await test("someone without Premium gets the matches and a teaser, never a pick,
   const r = await get({}, "tok-free");
   assert.equal(r.body.matches.length, 3);
   for (const m of r.body.matches) {
-    assert.equal(m.prediction, undefined); assert.ok(m.locked && ["high", "low"].includes(m.locked.confidence));
+    assert.equal(m.prediction, undefined); assert.ok(m.locked && m.locked.confidence === "medium");
     const s = JSON.stringify(m); for (const k of ["pick", "probs", "markets", "xg", "over25", "btts", "SECRET", "pickProb"]) assert.ok(!s.includes(k), `a teaser leaks "${k}": ${s}`);
   }
   const anon = await get({}); assert.ok(anon.body.matches.every((m) => m.locked), "signed out is locked too");

@@ -1,3 +1,4 @@
+import { confidenceFor } from "../predictions/level.js";
 import { liveFromScore } from "../predictions/metrics.js";
 import { h, text } from "../utils/h.js";
 import { pickLabel } from "../predictions/engine.js";
@@ -122,7 +123,7 @@ export function PredictionCard(prediction, fx, form) {
   return h("section", { className: "prediction-card-v2 card" }, [
     h("div", { className: "pred-head" }, [
       modelBadge("Scoutwave model"),
-      text("span", { className: "pred-conf pred-conf-" + prediction.confidence }, CONFIDENCE[prediction.confidence]),
+      text("span", { className: "pred-conf pred-conf-" + confidenceFor(prediction) }, CONFIDENCE[confidenceFor(prediction)]),
     ]),
     liveBlock(prediction, fx),
     h("div", { className: "pred-pick" }, [text("strong", {}, pickLabel(prediction, fx) + (prediction.pick === "draw" ? "" : " lean") + " (" + prediction.probs[prediction.pick] + "%)")]),
@@ -175,7 +176,11 @@ export function PredictionLockedCard(prediction, fx) {
 // A compact row for the premium feed: league and confidence, the two teams with their crests around the kick-off time,
 // then either the pick (with its odds in plain words) and the outcome bar, or the lock.
 const LEVEL = { high: 3, medium: 2, low: 1 };
-const crest = (team) => (team?.logo ? h("img", { className: "pred-crest", src: team.logo, alt: "", width: 36, height: 36, loading: "lazy", decoding: "async" }) : h("span", { className: "pred-crest pred-crest-blank", "aria-hidden": "true" }));
+// Initials sit behind the logo, so a logo that is missing or fails to load still shows which club it is.
+const initials = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+const crest = (team) => h("span", { className: team?.logo ? "pred-crest" : "pred-crest pred-crest-blank", "aria-hidden": "true", "data-initials": initials(team?.name) }, [
+  team?.logo ? h("img", { src: team.logo, alt: "", width: 40, height: 40, loading: "lazy", decoding: "async" }) : null,
+]);
 const side = (team, fallback) => h("div", { className: "pred-team" }, [crest(team), text("span", {}, team?.name || fallback)]);
 function confidenceChip(level) {
   if (!CONFIDENCE[level]) return null;
@@ -196,7 +201,7 @@ export function PredictionRow(prediction, fx, { locked = false } = {}) {
   return h("article", { className: "vip-card pred-row " + (locked ? "locked" : "unlocked") }, [
     h("div", { className: "vip-card-top" }, [
       h("span", { className: "pred-league" }, [league.logo ? h("img", { className: "pred-league-logo", src: league.logo, alt: "", width: 16, height: 16, loading: "lazy", decoding: "async" }) : null, text("span", {}, league.name || "")]),
-      confidenceChip(prediction.confidence),
+      confidenceChip(confidenceFor(prediction)),
     ]),
     h("div", { className: "pred-matchup", "aria-label": `${fx.teams?.home?.name} vs ${fx.teams?.away?.name}` }, [
       side(fx.teams?.home, "Home"),
@@ -211,7 +216,7 @@ export function PredictionRow(prediction, fx, { locked = false } = {}) {
             text("strong", {}, pickLabel(prediction, fx)),
             h("div", { className: "pred-facts" }, [
               text("span", { className: "pred-fact" }, prediction.pickProb + "% chance"),
-              text("span", { className: "pred-fact" }, "Expected goals " + prediction.xg.home.toFixed(1) + " to " + prediction.xg.away.toFixed(1)),
+                            text("span", { className: "pred-fact" }, "Expected goals " + prediction.xg.home.toFixed(1) + " to " + prediction.xg.away.toFixed(1)),
             ]),
           ]),
           bar(prediction.probs, fx),

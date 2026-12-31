@@ -3,6 +3,8 @@
 // call to the football data service at all. Who may see a pick is decided exactly as in /api/predictions: a person with
 // Premium (or who unlocked that match) gets the prediction; everyone else gets the match and a teaser, never the pick.
 import { HttpError, readConfig, sb } from "../api/_admin.js";
+import { confidenceFor } from "../src/predictions/level.js";
+import { withCrests } from "../api/_crests.js";
 import { ALL_NAMES, AI_MODEL } from "../api/_models.js";
 import { matchBackup } from "../api/_jobs/grade.js";
 import { q } from "../api/_query.js";
@@ -52,12 +54,12 @@ export default async function handler(req, res) {
     const order = new Map([...rows].sort((a, b) => (b.prediction?.pickProb ?? 0) - (a.prediction?.pickProb ?? 0)).map((r, i) => [Number(r.fixture_id), i]));
     const matches = rows.sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff)).map((r) => {
       const id = Number(r.fixture_id);
-      const match = mayView(id) ? asMatch(r, shownPrediction(r, order.get(id))) : asMatch(r, null, { confidence: r.prediction?.confidence || null, order: order.get(id) });
+      const match = mayView(id) ? asMatch(r, shownPrediction(r, order.get(id))) : asMatch(r, null, { confidence: confidenceFor(r.prediction), order: order.get(id) });
       return match;
     });
     if (enforce) { res.setHeader("Cache-Control", "private, no-store"); res.setHeader("Vary", "Authorization"); }
     else { res.setHeader("Vercel-CDN-Cache-Control", "max-age=60, stale-while-revalidate=300"); res.setHeader("Cache-Control", "public, max-age=0, must-revalidate"); }
-    return res.status(200).json({ matches, enforced: enforce, days });
+    return res.status(200).json({ matches: await withCrests(matches), enforced: enforce, days });
   } catch (error) {
     if (error instanceof HttpError) return res.status(error.status === 503 ? 503 : 502).json({ error: "Predictions are unavailable right now." });
     console.error("predicted failed:", error?.message || error);

@@ -11,6 +11,7 @@
 // Market comparison and stake maths are never included.
 import { HttpError, readConfig, sb } from "../api/_admin.js";
 import { verifyUser, getRow, effective } from "../api/_account.js";
+import { confidenceFor } from "../src/predictions/level.js";
 import { MODEL_VERSION } from "../src/predictions/model.js";
 import { ALL_NAMES, AI_MODEL } from "../api/_models.js";
 import { q } from "../api/_query.js";
@@ -47,7 +48,7 @@ export function firstRows(found) {
 
 // What a person who may see the pick receives. `markets` (exact, from the stored score grid) is added; the grid itself never is.
 export function shownPrediction(r, order) {
-  return { ...alignScore(r.prediction, r.matrix), markets: marketsFromMatrix(r.matrix), detail: detailFromMatrix(r.matrix, r.prediction?.xg), extra: extraMarkets(r.matrix, r.prediction?.xg), model: r.model || MODEL_VERSION, madeAt: r.made_at, note: r.note || null, source: "server", order };
+  return { ...alignScore(r.prediction, r.matrix), markets: marketsFromMatrix(r.matrix), detail: detailFromMatrix(r.matrix, r.prediction?.xg), extra: extraMarkets(r.matrix, r.prediction?.xg), model: r.model || MODEL_VERSION, madeAt: r.made_at, note: r.note || null, source: "server", order, confidence: confidenceFor(r.prediction) };
 }
 
 export default async function handler(req, res) {
@@ -69,7 +70,7 @@ export default async function handler(req, res) {
     for (const r of rows) {
       const id = Number(r.fixture_id);
       if (mayView(id)) predictions[id] = shownPrediction(r, order.get(id));
-      else locked[id] = { confidence: r.prediction?.confidence || null, order: order.get(id) };
+      else locked[id] = { confidence: confidenceFor(r.prediction), order: order.get(id) };
     }
     if (enforce) {
       // The answer depends on who is asking: never share it between people.
