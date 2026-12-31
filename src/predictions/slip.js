@@ -21,7 +21,7 @@ export const RISKS = {
   risky: { label: "Risky", minP: 0.33, rank: (c) => c.odds * Math.sqrt(c.p) },
 };
 export const MIN_GAMES = 2, MAX_GAMES = 7;
-export const ODDS_RANGE = { min: 1.1, max: 3.5, step: 0.05, default: 1.2 };
+export const ODDS_RANGE = { min: 1.1, max: 3.5, step: 0.05, default: 1.1 }; // 1.2 would hide every pick above 78%
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const oddsFor = (p) => Math.max(1.01, r2(MARGIN / p));
@@ -151,6 +151,7 @@ export function relaxSuggestion(pool, options) {
   if (options.minOdds > ODDS_RANGE.min) steps.push({ label: "Lower the minimum odds to " + ODDS_RANGE.min.toFixed(2), patch: { minOdds: ODDS_RANGE.min } });
   if (options.leagues?.length) steps.push({ label: "Use all leagues", patch: { leagues: [] } });
   if ((options.types?.length ?? BET_TYPES.length) < BET_TYPES.length) steps.push({ label: "Use every bet type", patch: { types: BET_TYPES.map((t) => t.id) } });
+  if (Number.isFinite(options.minChance)) steps.push({ label: "Use the risk level's own minimum chance", patch: { minChance: null } });
   if (next) steps.push({ label: "Switch to " + RISKS[next].label, patch: { risk: next } });
   let best = null;
   for (const step of steps) { // the first single change that fills the slip, else the one that adds the most
@@ -162,48 +163,66 @@ export function relaxSuggestion(pool, options) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Build by target odds: "the most likely slip that pays about 10 to 1". A beam search over the matches: every match is
-// skipped or contributes one pick, the best partial slips are kept at each step, and at the end the slip with the highest
-// win chance whose total odds reach the target wins. Odds between 90% and 140% of the target count as reaching it, so a
-// slip is never stretched with a long shot just to land on the exact number.
+// Build by target odds: "the most likely slip of 4 games that pays 5.00". options.count is the exact number of games
+// (left out = any number). Every match is skipped or gives one pick; for each (number of picks, odds step) only the most
+// likely partial slip is kept. Total odds from 95% to 110% of the target count as reaching it. When nothing does, the
+// closest slip with that number of games is returned with hitTarget false.
 export const TARGET_ODDS = [3, 5, 10, 20, 50];
+// options.styled: each style has its own shape (Balanced carries one 48-62% pick, Risky one under 48%), and a style that
+// can't reach the odds moves up to the next one (usedRisk says which). options.jitter varies which near-equal slip wins.
 export function buildForTarget(pool, options = {}) {
+  if (!options.styled || Number.isFinite(options.minChance)) return solveTarget(pool, options);
+  const levels = Object.keys(RISKS), from = Math.max(0, levels.indexOf(options.risk || "safe"));
+  let first = null;
+  for (const risk of levels.slice(from)) {
+    const lead = risk === "balanced" ? (c) => c.p >= RISKS.balanced.minP && c.p < RISKS.safe.minP : risk === "risky" ? (c) => c.p < RISKS.balanced.minP : null;
+    let slip = solveTarget(pool, { ...options, risk, lead });
+    if (!slip.hitTarget && lead) slip = solveTarget(pool, { ...options, risk }); // no match offers this style's pick today
+    if (slip.hitTarget) return risk === levels[from] ? slip : { ...slip, usedRisk: risk };
+    first ||= slip;
+  }
+  return first;
+}
+function solveTarget(pool, options) {
   const target = Math.max(2, Number(options.targetOdds) || 10), now = options.now ?? Date.now();
   const rule = RISKS[options.risk] || RISKS.safe, floor = Number.isFinite(options.minChance) ? options.minChance : rule.minP;
   const types = options.types || BET_TYPES.map((t) => t.id), minOdds = options.minOdds ?? ODDS_RANGE.default;
   const kept = (options.locked || []).filter((c) => startsLater(c, now)).slice(0, MAX_GAMES);
+  const count = Number.isFinite(options.count) ? Math.max(MIN_GAMES, kept.length, Math.min(MAX_GAMES, options.count)) : null;
+  const most = count ?? MAX_GAMES;
   const taken = new Set([...(options.skip || []), ...kept.map((c) => c.fixtureId)]);
-  const logT = Math.log(target), BEAM = 120; // per number of picks
-  const matches = [];
+  const logT = Math.log(target), STEP = 0.004;
+  const states = new Map();
+  const lead = options.lead || null, jitter = options.jitter || 0, rng = options.rng || Math.random;
+  const put = (map, st) => { const k = st.picks.length + "|" + Math.round(st.lo / STEP) + "|" + st.led, have = map.get(k); if (!have || st.w > have.w) map.set(k, st); };
+  put(states, { picks: kept, lo: kept.reduce((t, c) => t + Math.log(c.odds), 0), lp: kept.reduce((t, c) => t + Math.log(c.p), 0), w: 0, led: !lead || kept.some(lead) });
+  const matches = [], atOdds = new Map(); // odds -> the candidates with that price
   for (const { fx, prediction } of pool) {
     if (taken.has(fx.fixture?.id) || (options.leagues?.length && !options.leagues.includes(fx.league?.id)) || Date.parse(fx.fixture?.date) <= now + START_BUFFER_MS) continue;
     const fits = candidatesFor(prediction, fx, types).filter((c) => c.p >= floor && c.odds >= minOdds);
-    if (fits.length) matches.push(fits);
+    matches.push(fits);
+    for (const c of fits) (atOdds.get(c.odds) || atOdds.set(c.odds, []).get(c.odds)).push(c);
   }
-  const start = { picks: kept, lo: kept.reduce((t, c) => t + Math.log(c.odds), 0), lp: kept.reduce((t, c) => t + Math.log(c.p), 0) };
-  let states = [start], bestOk = start.picks.length >= MIN_GAMES && Math.exp(start.lo) >= target * 0.9 && Math.exp(start.lo) <= target * 1.4 ? start : null;
-  const key = (st) => st.lp + Math.min(st.lo, logT); // log-probability so far, less what is still needed to reach the target (a pick costs about as much probability as it adds odds)
-  for (const fits of matches) {
-    const next = [...states];
-    for (const st of states) {
-      if (st.picks.length >= MAX_GAMES || st.lo > logT * 1.4) continue;
-      for (const c of fits) {
-        const made = { picks: [...st.picks, c], lo: st.lo + Math.log(c.odds), lp: st.lp + Math.log(c.p) };
-        next.push(made);
-        // A slip that already reaches the target is noted when it is made, so pruning later can never lose the best one.
-        const odds = Math.exp(made.lo);
-        if (made.picks.length >= MIN_GAMES && odds >= target * 0.9 && odds <= target * 1.4 && (!bestOk || made.lp > bestOk.lp)) bestOk = made;
-      }
+  // Picks at the same price are interchangeable apart from their chance, so only the likeliest few at each are tried.
+  const useful = new Set([...atOdds.values()].flatMap((list) => list.sort((a, b) => b.p - a.p).slice(0, MAX_GAMES * 2)));
+  for (const all of matches) {
+    const fits = all.filter((c) => useful.has(c));
+    if (!fits.length) continue;
+    const noise = new Map(fits.map((c) => [c, jitter ? (rng() - 0.5) * jitter : 0]));
+    for (const st of [...states.values()]) {
+      if (st.picks.length >= most || st.lo > logT + 1) continue;
+      for (const c of fits) put(states, { picks: [...st.picks, c], lo: st.lo + Math.log(c.odds), lp: st.lp + Math.log(c.p), w: st.w + Math.log(c.p) + noise.get(c), led: st.led || lead(c) });
     }
-    // Kept per number of picks, so the deep slips a high target needs are not crowded out by short, safe ones.
-    const byCount = new Map();
-    for (const st of next) { const k = st.picks.length; (byCount.get(k) || byCount.set(k, []).get(k)).push(st); }
-    states = [...byCount.values()].flatMap((list) => list.sort((a, b) => key(b) - key(a)).slice(0, BEAM));
   }
-  const pickFrom = bestOk || states.filter((st) => st.picks.length >= MIN_GAMES).sort((a, b) => Math.abs(Math.log(Math.exp(a.lo) / target)) - Math.abs(Math.log(Math.exp(b.lo) / target)))[0];
+  const all = [...states.values()].filter((st) => st.picks.length >= MIN_GAMES);
+  const ok = all.filter((st) => st.led && (count === null || st.picks.length === count) && Math.exp(st.lo) >= target * 0.95 && Math.exp(st.lo) <= target * 1.1);
+  const gap = (st) => Math.abs(st.lo - logT);
+  const size = count ?? 0;
+  const best = ok.sort((a, b) => b.w - a.w)[0];
+  // Closest: the right number of games first (or as near as the matches allow), then the nearest odds.
+  const pickFrom = best || all.sort((a, b) => (count === null ? 0 : Math.abs(a.picks.length - size) - Math.abs(b.picks.length - size)) || gap(a) - gap(b) || b.lp - a.lp)[0];
   const picks = pickFrom ? [...pickFrom.picks].sort(byKickoff) : [];
-  const slip = summarise(picks);
-  return { ...slip, short: 0, targetOdds: target, hitTarget: Boolean(bestOk) };
+  return { ...summarise(picks), short: count === null ? 0 : count - picks.length, targetOdds: target, hitTarget: Boolean(best) };
 }
 
 // The least likely pick on a slip, or -1 when there is nothing to compare (fewer than three picks).
@@ -224,6 +243,19 @@ export function strengthen(pool, picks, options = {}) {
     }
   }
   return best ? summarise([...picks.slice(0, w), ...picks.slice(w + 1), best].sort(byKickoff)) : null;
+}
+
+// Brings the picks on screen up to date with freshly loaded matches. A pick is never swapped silently (the person may
+// already have placed it): it is marked "started" after kick-off, or "changed" when the model no longer offers it.
+export function refreshPicks(pool, picks, now = Date.now()) {
+  const byId = new Map(pool.map((m) => [m.fx.fixture?.id, m]));
+  return picks.map((c) => {
+    const found = byId.get(c.fixtureId);
+    const fx = found?.fx || c.fx;
+    if (Date.parse(fx.fixture?.date) <= now) return { ...c, fx, status: "started" };
+    const fresh = found && candidatesFor(found.prediction, fx, [c.type]).find((x) => x.pick === c.pick);
+    return fresh ? { ...fresh, status: undefined } : { ...c, fx, status: "changed" };
+  });
 }
 
 export const returnsFor = (stake, totalOdds) => r2(stake * totalOdds);

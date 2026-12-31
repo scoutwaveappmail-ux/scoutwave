@@ -195,10 +195,16 @@ function kickoffDay(date) {
   return d.toDateString() === new Date().toDateString() ? "Today" : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 }
 
-export const VIP_MARKETS = [{ id: "1x2", label: "Winner" }, { id: "ou25", label: "Goals" }, { id: "btts", label: "BTTS" }, { id: "ht", label: "Half time" }];
+// A banker is the safer pick when the model rates it 85% or more and the predicted score agrees. A chance, not a promise.
+export const BANKER_MIN = 85;
+export const isBanker = (p) => Boolean(p?.safe && p.safe.prob >= BANKER_MIN && fitsScore("safe", p.safe.market, p.likelyScore));
+const BANKER_NAME = { "1x": "Home or draw", x2: "Away or draw", over15: "Over 1.5 goals", under35: "Under 3.5 goals" };
+
+export const VIP_MARKETS = [{ id: "banker", label: "Banker" }, { id: "1x2", label: "Winner" }, { id: "ou25", label: "Goals" }, { id: "btts", label: "BTTS" }, { id: "ht", label: "Half time" }];
 
 // The chances under a match and the one-line tip above it, for the chosen tab. Null when there is no number to show.
 function tipFor(prediction, market) {
+  if (market === "banker") return isBanker(prediction) ? { tip: BANKER_NAME[prediction.safe.market], chance: prediction.safe.prob, options: [] } : null;
   if (market === "1x2") {
     const p = prediction.probs;
     if (!p) return null;

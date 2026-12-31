@@ -1,7 +1,7 @@
 import { h, text } from "../utils/h.js";
 import { isFeatureOn } from "../features.js";
 import { listPredicted } from "../predictions/engine.js";
-import { PredictionRow, VIP_MARKETS } from "./PredictionCard.js";
+import { PredictionRow, VIP_MARKETS, BANKER_MIN, isBanker } from "./PredictionCard.js";
 import { SkeletonRow } from "./Skeleton.js";
 import { adSlot } from "./AdSlot.js";
 import { safeMessage } from "../utils/errors.js";
@@ -53,9 +53,11 @@ function modelFeed(isUnlocked, isVip) {
   const isLocked = ({ fx, prediction }) => prediction.locked === true || !isUnlocked(fx.fixture.id);
   const draw = () => {
     if (!items) return;
-    feed.replaceChildren(...(items.length
-      ? leagueGroups(items, market, isLocked, closed)
-      : [h("div", { className: "empty-state" }, "No predicted matches coming up yet. Check back soon.")]));
+    const shown = market === "banker" ? items.filter((i) => !isLocked(i) && isBanker(i.prediction)) : items;
+    const empty = !items.length ? "No predicted matches coming up yet. Check back soon."
+      : !isVip && items.some(isLocked) ? "No banker among your unlocked matches. Premium shows every banker."
+      : `No pick reaches ${BANKER_MIN}% right now. Check back soon.`;
+    feed.replaceChildren(...(shown.length ? leagueGroups(shown, market, isLocked, closed) : [h("div", { className: "empty-state" }, empty)]));
     const locked = items.filter(isLocked).length;
     upsell.hidden = isVip || !locked;
     upsell.replaceChildren(...(upsell.hidden ? [] : [
@@ -107,8 +109,8 @@ export function VipTipsScreen({ isUnlocked, isVip = false, onRequestUpgrade = ()
 
   return h("main", { className: "screen vip-screen" }, [
     h("section", { className: "vip-hero" }, [
-      text("h1", {}, "VIP tips"),
-      text("p", {}, "Scoutwave model estimates. Not guarantees."),
+      h("img", { src: "/src/assets/scoutwave-mark-white.png", alt: "", width: 44, height: 44 }),
+      h("div", {}, [text("span", {}, "SCOUTWAVE"), text("h1", {}, "VIP tips"), text("p", {}, "Our strongest picks, match by match")]),
     ]),
     tabs,
     h("div", { className: "vip-panel-wrap" }, [picksPanel, slip ? slip.slot : null]),

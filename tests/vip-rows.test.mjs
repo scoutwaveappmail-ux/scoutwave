@@ -8,7 +8,7 @@ globalThis.document={createElement:t=>new N(t),createElementNS:(n,t)=>new N(t),c
 const store=()=>{const m=new Map();return{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),key:i=>[...m.keys()][i],get length(){return m.size}}};
 globalThis.window={sessionStorage:store(),localStorage:store(),addEventListener(){},matchMedia:()=>({matches:false,addEventListener(){}}),location:{pathname:"/",hash:"",search:"",origin:"https://x"},history:{pushState(){},replaceState(){}},setTimeout,clearTimeout,innerWidth:390};
 globalThis.localStorage=window.localStorage;globalThis.sessionStorage=window.sessionStorage;
-const { PredictionRow } = await import("../src/components/PredictionCard.js");
+const { PredictionRow, isBanker } = await import("../src/components/PredictionCard.js");
 import assert from "node:assert/strict";
 let passed = 0; const test = (name, fn) => { fn(); passed++; console.log("ok  " + name); };
 const fx = { fixture: { id: 9, date: "2026-10-31T17:30:00Z" }, league: { name: "Premier League", logo: "https://l/1.png" }, teams: { home: { name: "Arsenal", logo: "https://t/1.png" }, away: { name: "Chelsea", logo: "" } } };
@@ -41,5 +41,11 @@ test("a locked row shows a lock and no tip, chances or predicted score", () => {
   const row = PredictionRow({ ...pred, likelyScore: { home: 2, away: 1 } }, fx, { locked: true });
   assert.equal(cls(row, "vt-lock").length, 1);
   assert.ok(!/%|predicted|Home win/.test(words(row)));
+});
+test("a banker needs 85% or more and a predicted score that agrees", () => {
+  const p = { ...pred, likelyScore: { home: 2, away: 1 }, safe: { market: "1x", prob: 88 } };
+  assert.match(words(PredictionRow(p, fx, { market: "banker" })), /^Home or draw 88%/);
+  assert.ok(!isBanker({ ...p, safe: { market: "1x", prob: 84 } }));
+  assert.ok(!isBanker({ ...p, safe: { market: "under35", prob: 90 }, likelyScore: { home: 3, away: 1 } }));
 });
 console.log(`\n${passed} tests passed`);

@@ -2599,6 +2599,7 @@ img.img-failed.venue-image,img.img-failed.stadium-image,img.img-failed.article-h
 .slip-odds-value{padding:6px 18px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text);font-size:22px;font-weight:700}
 /* VIP: a solid header, so form text never shows through the title */
 html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+.slip-target-input { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px 12px; font: inherit; font-size: 16px; color: inherit; background: transparent; border: 1px solid rgba(128, 128, 128, .4); border-radius: 10px; }
 .slip-range{--pos:0;-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;padding:0;border:0;background:transparent;}
 .slip-range::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:linear-gradient(90deg,var(--accent) calc(14px + (100% - 28px) * var(--pos)),var(--border) 0)}
 .slip-range::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.35)}
@@ -2955,6 +2956,11 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 
 /* ---- VIP tips: simple league cards ---- */
 .vip-screen .vip-hero p{font-size:13.5px}
+.vip-screen .vip-hero{display:flex;align-items:center;gap:14px;margin:calc(var(--safe-top) + 10px) 16px 8px;padding:18px;border-radius:22px;background:linear-gradient(135deg,var(--accent-lift),var(--accent) 45%,#6d0000);color:#fff;box-shadow:0 12px 30px var(--accent-glow)}
+.vip-screen .vip-hero img{width:44px;height:44px;object-fit:contain}
+.vip-screen .vip-hero span{font-size:11px;font-weight:800;letter-spacing:.22em;opacity:.85}
+.vip-screen .vip-hero h1{color:#fff;font-size:28px}
+.vip-screen .vip-hero p{margin-top:2px;color:rgba(255,255,255,.88)}
 .vt-markets{display:flex;gap:4px;overflow-x:auto;margin:0 16px 12px;scrollbar-width:none}
 .vt-markets::-webkit-scrollbar{display:none}
 .vt-markets button{flex:1 0 auto;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:none;color:var(--text-muted);font:inherit;font-size:14px;font-weight:700}

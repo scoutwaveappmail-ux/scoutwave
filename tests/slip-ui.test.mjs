@@ -147,10 +147,10 @@ await test("build by target odds: pick a target, get a slip aimed at it, and the
   const radio = (label) => all(gen).find((n) => n.attrs.role === "radio" && words(n) === label);
   radio("Target odds").click();
   assert.ok(all(gen).find((n) => n.tag === "button" && words(n) === "About 3"), "target choices are shown");
-  assert.ok(all(gen).find((n) => n.className === "slip-group" && words(n).startsWith("Number of games 2 3"))?.hidden, "the games choice is hidden in this mode");
+  assert.ok(all(gen).find((n) => n.className === "slip-group" && words(n).startsWith("Number of games 2 3"))?.hidden === false, "the number of games still applies in this mode");
   clickText(gen, /About 3/); clickText(gen, /Generate slip/); await settle(250);
   const t = words(gen);
-  assert.match(t, /Your slip/); assert.ok(/aiming for about 3/.test(t) || /Closest possible|can't be reached|Nothing reaches/.test(t), "a slip aimed at the target, or an honest reason it can't: " + t.slice(0, 300));
+  assert.match(t, /Your slip/); assert.ok(/aiming for 3\.00/.test(t) || /Closest is|can't be built|Nothing reaches/.test(t), "a slip aimed at the target, or an honest reason it can't: " + t.slice(0, 300));
   radio("Number of games").click();
   assert.doesNotMatch(words(gen), /Your slip/, "changing how it is built clears the slip");
 });

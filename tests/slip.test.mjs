@@ -132,13 +132,13 @@ await test("target odds: the most likely slip that reaches the target, checked a
   for (const target of [3, 5, 10]) {
     const got = buildForTarget(bigPool, { ...opts, targetOdds: target });
     assert.ok(got.picks.length >= 2 && got.picks.length <= 7);
-    assert.ok(got.totalOdds >= target * 0.9 - 0.02 && got.totalOdds <= target * 1.4 + 0.02, `odds ${got.totalOdds} for target ${target}`);
+    assert.ok(got.totalOdds >= target * 0.95 - 0.02 && got.totalOdds <= target * 1.1 + 0.02, `odds ${got.totalOdds} for target ${target}`);
     assert.equal(new Set(got.picks.map((c) => c.fixtureId)).size, got.picks.length, "one pick per match");
     // brute force: every subset of matches, every candidate for each
     const per = bigPool.map((m) => candidatesFor(m.prediction, m.fx, all).filter((c) => c.p >= 0.3 && c.odds >= 1.1));
     let best = 0;
     const walk = (i, n, odds, p) => {
-      if (i === per.length) { if (n >= 2 && odds >= target * 0.9 && odds <= target * 1.4 && p > best) best = p; return; }
+      if (i === per.length) { if (n >= 2 && odds >= target * 0.95 && odds <= target * 1.1 && p > best) best = p; return; }
       walk(i + 1, n, odds, p);
       if (n < 7) for (const c of per[i]) walk(i + 1, n + 1, odds * c.odds, p * c.p);
     };
@@ -179,3 +179,50 @@ await test("weakest pick and strengthen: swaps the least likely pick for a likel
   assert.equal(strengthen([], best.picks, {}), null, "nothing else to bring in");
 });
 console.log(`\n${passed} passed`);
+
+{
+  const assert = (await import("node:assert/strict")).default;
+  const { refreshPicks, buildSlip } = await import("../src/predictions/slip.js");
+  const fx = { fixture: { id: 1, date: new Date(Date.now() + 36e5).toISOString() } }, other = { fixture: { id: 2, date: fx.fixture.date } };
+  const prediction = { probs: { home: 80, draw: 12, away: 8 } };
+  const pool = [{ fx, prediction }, { fx: other, prediction }];
+  const picks = buildSlip(pool, { games: 2, types: ["winner"] }).picks;
+  assert.equal(picks.length, 2, "default settings keep an 80% pick");
+  assert.ok(refreshPicks(pool, picks).every((c) => !c.status));
+  assert.ok(refreshPicks(pool, picks, Date.now() + 72e5).every((c) => c.status === "started"));
+  assert.ok(refreshPicks([], picks).every((c) => c.status === "changed"));
+  console.log("ok  slip: default keeps likely picks, and live refresh marks outdated ones");
+}
+
+{
+  const assert = (await import("node:assert/strict")).default;
+  const { buildForTarget } = await import("../src/predictions/slip.js");
+  const pool = Array.from({ length: 40 }, (_, i) => { const p = 62 + (i % 16); return { fx: { fixture: { id: i + 1, date: new Date(Date.now() + 36e5).toISOString() } }, prediction: { probs: { home: p, draw: (100 - p) / 2, away: (100 - p) / 2 } } }; });
+  for (const [count, targetOdds] of [[4, 5], [3, 3], [6, 10]]) {
+    const s = buildForTarget(pool, { count, targetOdds, types: ["winner"] });
+    assert.equal(s.picks.length, count);
+    assert.ok(s.hitTarget && s.totalOdds >= targetOdds * 0.94 && s.totalOdds <= targetOdds * 1.11, count + " games " + s.totalOdds);
+  }
+  const no = buildForTarget(pool, { count: 2, targetOdds: 50, types: ["winner"] });
+  assert.ok(!no.hitTarget && no.picks.length === 2, "says it can't, keeps the game count");
+  console.log("ok  slip: chosen number of games and total odds are both honoured");
+}
+
+{
+  const assert = (await import("node:assert/strict")).default;
+  const { buildForTarget } = await import("../src/predictions/slip.js");
+  const pool = Array.from({ length: 60 }, (_, i) => { const p = 35 + (i % 45); return { fx: { fixture: { id: i + 1, date: new Date(Date.now() + 36e5).toISOString() } }, prediction: { probs: { home: p, draw: (100 - p) / 2, away: (100 - p) / 2 } } }; });
+  let missed = [];
+  for (let count = 2; count <= 7; count++) for (const targetOdds of [3, 5, 10, 20]) for (const risk of ["safe", "balanced", "risky"]) {
+    const s = buildForTarget(pool, { count, targetOdds, risk, types: ["winner"], styled: true, jitter: 0.08 });
+    if (s.hitTarget) assert.ok(s.picks.length === count && s.totalOdds >= targetOdds * 0.94 && s.totalOdds <= targetOdds * 1.11);
+    else missed.push(count + "x" + targetOdds + " " + risk);
+  }
+  console.log("unreachable:", missed.join(", "));
+  const run = (risk) => buildForTarget(pool, { count: 4, targetOdds: 5, risk, types: ["winner"], styled: true });
+  assert.ok(run("safe").picks.every((c) => c.p >= 0.62));
+  assert.ok(run("risky").picks.some((c) => c.p < 0.48));
+  const seen = new Set(Array.from({ length: 20 }, () => buildForTarget(pool, { count: 4, targetOdds: 3, types: ["winner"], styled: true, jitter: 0.08 }).picks.map((c) => c.fixtureId).join()));
+  assert.ok(seen.size > 1, "users don't all get the same slip");
+  console.log("ok  slip: every size and odds, distinct styles, varied slips");
+}
