@@ -100,7 +100,7 @@ function timingSection(prediction) {
     meter("A goal in the 1st half", x.halfGoal.first),
     meter("A goal in the 2nd half", x.halfGoal.second),
     ...(x.goalTiming || []).map((t) => meter("Minutes " + t.minutes, t.goal)),
-  ], "Estimates. They assume a typical spread of goals through a match, not these teams\u2019 own timing.");
+  ], "Scoutwave goal-timing estimates follow a typical match pattern, not these teams\u2019 own timing.");
 }
 
 const liveBlock = (prediction, fx) => {
@@ -151,7 +151,7 @@ export function PredictionCard(prediction, fx, form) {
         prediction.basis.gamesHome != null && prediction.basis.gamesAway != null ? text("li", {}, `Sample: ${prediction.basis.gamesHome} home and ${prediction.basis.gamesAway} away games.`) : null,
       ].filter(Boolean)),
     ]),
-    text("p", { className: "pred-disclaimer" }, "An estimate, not a guarantee and not betting advice."),
+    text("p", { className: "pred-disclaimer" }, "Scoutwave predictions are estimates, not guarantees or betting advice."),
   ]);
 }
 
