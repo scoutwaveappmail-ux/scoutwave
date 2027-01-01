@@ -24,6 +24,12 @@ export const asMatch = (r, shown, locked) => ({
   ...(locked ? { locked } : { prediction: shown }),
 });
 
+// A "Correct score" tip must name the same score the card shows.
+export function withTip(shown, tip) {
+  const s = shown.likelyScore;
+  return { ...shown, tip: tip && !(tip.tier === "score" && tip.market !== `${s?.home}-${s?.away}`) ? tip : null };
+}
+
 // Two providers give one match two ids. Where DeepSeek has a row, drop the other provider's copy.
 export function onePerMatch(rows) {
   const ai = rows.filter((r) => r.model === AI_MODEL).map((r) => ({ fixture: { date: r.kickoff }, teams: { home: { name: r.home_name }, away: { name: r.away_name } } }));
@@ -59,7 +65,7 @@ export default async function handler(req, res) {
     const tips = new Map([...days_.values()].flatMap((list) => selectTips(list)).map(({ fixtureId, ...tip }) => [Number(fixtureId), tip]));
     const matches = rows.sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff)).map((r) => {
       const id = Number(r.fixture_id);
-      const match = mayView(id) ? asMatch(r, { ...shownPrediction(r, order.get(id)), tip: tips.get(id) || null }) : asMatch(r, null, { confidence: confidenceFor(r.prediction), order: order.get(id) });
+      const match = mayView(id) ? asMatch(r, withTip(shownPrediction(r, order.get(id)), tips.get(id))) : asMatch(r, null, { confidence: confidenceFor(r.prediction), order: order.get(id) });
       return match;
     });
     if (enforce) { res.setHeader("Cache-Control", "private, no-store"); res.setHeader("Vary", "Authorization"); }

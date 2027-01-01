@@ -3,7 +3,7 @@ import { liveFromScore, fitsScore } from "../predictions/metrics.js";
 import { h, text } from "../utils/h.js";
 import { pickLabel } from "../predictions/engine.js";
 import { marksOf, markChips } from "./PredictionStrip.js";
-import { matchTypes, isHighScoring } from "../predictions/matchType.js";
+import { matchTypes } from "../predictions/matchType.js";
 import { marketView } from "../predictions/markets.js";
 import { predictionLock } from "./PredictionLock.js";
 import { kickoffTime } from "../utils/fixtures.js";
@@ -203,11 +203,10 @@ export const BANKER_MIN = 85;
 export const isBanker = (p) => Boolean(p?.safe && p.safe.prob >= BANKER_MIN && fitsScore("safe", p.safe.market, p.likelyScore));
 const BANKER_NAME = { "1x": "Home or draw", x2: "Away or draw", over15: "Over 1.5 goals", under35: "Under 3.5 goals" };
 
-export const VIP_MARKETS = [{ id: "high", label: "High scoring" }, { id: "top", label: "Top picks" }, { id: "banker", label: "Banker" }, { id: "1x2", label: "Winner" }, { id: "ou25", label: "Goals" }, { id: "btts", label: "BTTS" }, { id: "ht", label: "Half time" }];
+export const VIP_MARKETS = [{ id: "top", label: "Top picks" }, { id: "banker", label: "Banker" }, { id: "1x2", label: "Winner" }, { id: "ou25", label: "Goals" }, { id: "btts", label: "BTTS" }, { id: "ht", label: "Half time" }];
 
 // The chances under a match and the one-line tip above it, for the chosen tab. Null when there is no number to show.
 function tipFor(prediction, market) {
-  if (market === "high") return isHighScoring(prediction) ? { tip: "Over 2.5 goals", chance: prediction.over25, options: [] } : null;
   if (market === "top") {
     const t = prediction.tip;
     return t ? { tip: t.tier === "score" ? "Correct score " + t.market : BANKER_NAME[t.market], chance: Math.round(t.prob * 100), options: [] } : null;
