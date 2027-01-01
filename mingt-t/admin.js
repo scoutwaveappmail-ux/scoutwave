@@ -1300,6 +1300,21 @@ async function viewPredictions(main) {
     ]), el("p", { class: "sub", text: "Judge by log loss over a few hundred matches. A few dozen is mostly luck." })]);
   };
 
+  // Half time: recorded settings against the fixed 45% split, on the same matches.
+  const halfCard = (d) => {
+    if (!d?.current?.n) return el("div", { class: "card" }, [el("h2", { text: "Half time and HT/FT" }), el("p", { class: "sub", text: "Needs graded matches with a half-time score." })]);
+    const row = (label, key, fmt) => el("tr", {}, [el("td", { text: label }), el("td", { text: fmt(d.current[key]) }), el("td", { text: fmt(d.baseline[key]) })]);
+    return el("div", { class: "card tablewrap" }, [el("h2", { text: `Half time and HT/FT, ${d.current.n} matches` }), el("table", {}, [
+      el("thead", {}, [el("tr", {}, ["", "Recorded", "Fixed 45%"].map((x) => el("th", { text: x })))]),
+      el("tbody", {}, [
+        row("Half-time RPS, lower is better", "rps", dec), row("Half-time log loss, lower is better", "logLoss", dec),
+        row("Likeliest half-time result right", "pickCorrect", pc), row("HT/FT log loss, lower is better", "htftLogLoss", dec),
+        row("Likeliest HT/FT right", "htftCorrect", pc), row("Real HT/FT in top 3", "htftTop3", pc),
+      ]),
+    ]), el("p", { class: "sub", text: `Picks as shown in the app: half time ${pc(d.shownPick.ht)}, HT/FT ${pc(d.shownPick.htft)}.` }),
+    ...(d.external.sources.map((s) => el("p", { class: "sub", text: `${s.source}, ${s.n} half-time tips: right ${pc(s.pick)}, Scoutwave on the same matches ${pc(s.ours)}.` })))]);
+  };
+
   // Four sections by job: run it, browse the matches, judge the model, manage what the AI reads.
   const latestGraded = el("div", { class: "card tablewrap" }, [el("h2", { text: "Latest graded" }), r.recent?.length ? stackTable(el("table", {}, [
         el("thead", {}, [el("tr", {}, ["Kick-off", "Match", "Our pick", "Result", "Real score ranked", "Correct score", "O/U 2.5", "BTTS", "Safer pick"].map((x) => el("th", { text: x })))]),
@@ -1341,6 +1356,7 @@ async function viewPredictions(main) {
       group("Exact scores", "How often the real score was among our likeliest.", el("div", { class: "grid three" }, [
         stat(pc(h.exactScore), "Exact score"), stat(pc(h.top3Score), "In top 3"), stat(pc(h.top5Score), "In top 5"),
       ])),
+      group("Half time", "Measured from matches graded since half-time scores started being kept.", el("div", { class: "grid wide" }, [halfCard(r.halves), calTable("Half-time result", r.halves?.calibration || [])])),
       group("Calibration", "When we give a chance, does it happen that often?", el("div", { class: "grid wide" }, [calTable("Match result", r.calibration?.outcome || []), calTable("Over 2.5 goals", r.calibration?.over25 || []), calTable("Both teams score", r.calibration?.btts || [])])),
       group("Comparisons", "Against other model versions and the bookmakers.", ...(r.modelCompare || []).map((m) => modelCard(r.model, m)), versus("the bookmaker market", r.versus?.market)),
       latestGraded,

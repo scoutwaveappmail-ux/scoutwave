@@ -5,6 +5,7 @@ import { providerSettings, providerOrder, SECONDARY } from "./_providers.js";
 import { ALL_MODELS } from "./_models.js";
 import { MODEL_VERSION } from "../src/predictions/model.js";
 import { q } from "./_query.js";
+import { stampHalf } from "./_halves.js";
 
 const DAY = 86400000;
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -98,6 +99,7 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
       }
     }
     try {
+      await stampHalf(rows);
       if (rows.length) await sb("/rest/v1/predictions?on_conflict=fixture_id,model", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: rows });
       const primary = rows.filter((r) => r.model === MODEL_VERSION).length;
       out.predicted += primary;

@@ -49,7 +49,8 @@ export function firstRows(found, since = Date.parse(process.env.PREDICT_STATISTI
 
 // What a person who may see the pick receives. `markets` (exact, from the stored score grid) is added; the grid itself never is.
 export function shownPrediction(r, order) {
-  return { ...alignScore(r.prediction, r.matrix, r.kickoff), markets: marketsFromMatrix(r.matrix), detail: detailFromMatrix(r.matrix, r.prediction?.xg), extra: extraMarkets(r.matrix, r.prediction?.xg), model: r.model || MODEL_VERSION, madeAt: r.made_at, note: r.note || null, source: "server", order, confidence: confidenceFor(r.prediction) };
+  const { half, ...stored } = r.prediction || {}; // settings for the half markets: used here, not sent
+  return { ...alignScore(stored, r.matrix, r.kickoff), markets: marketsFromMatrix(r.matrix), detail: detailFromMatrix(r.matrix, stored.xg, half), extra: extraMarkets(r.matrix, stored.xg, half), model: r.model || MODEL_VERSION, madeAt: r.made_at, note: r.note || null, source: "server", order, confidence: confidenceFor(r.prediction) };
 }
 
 export default async function handler(req, res) {

@@ -11,6 +11,7 @@ import { makeBudget, storedGet, storedPut, football, rowsFromPredictions } from 
 import { parseOdds, marketProbs, valueAnalysis } from "./odds.js";
 import { explain, aiLog } from "./notes.js";
 import { matchBackup } from "./grade.js";
+import { stampHalf } from "../_halves.js";
 
 const FINISHED = "FT-AET-PEN";
 const DAY = 86400000;
@@ -224,6 +225,7 @@ async function predictFromApiFootball({ now }) {
   // Never overwrite: the first prediction for a fixture and model is the one that is graded. Saved as soon as it is made.
   const saveRows = async (rows, benchmarks, covers) => {
     try {
+      await stampHalf(rows);
       for (let i = 0; i < rows.length; i += 100) {
         await sb("/rest/v1/predictions?on_conflict=fixture_id,model", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: rows.slice(i, i + 100) });
       }

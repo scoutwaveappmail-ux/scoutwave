@@ -1,5 +1,6 @@
 // Scoring for predictions. Pure functions (no network, no DOM) shared by the
 // server job and the tests. Lower is better for Brier and log loss.
+import { halfJoint, halfParams, DEFAULT_HALF } from "./halves.js";
 const EPS = 1e-4;
 const clampP = (p) => Math.min(1 - EPS, Math.max(EPS, p));
 const round = (v, d = 3) => (Number.isFinite(v) ? Math.round(v * 10 ** d) / 10 ** d : null);
@@ -105,9 +106,9 @@ export function marketsFromMatrix(matrix) {
 export const safeHit = (market, h, a) => (market === "1x" ? h >= a : market === "x2" ? a >= h : market === "over15" ? h + a >= 2 : h + a <= 3);
 
 // Half time, half time / full time and handicap, in percent, for the Games list markets.
-// Handicap is exact from the score grid: one goal against the favourite. The half markets use the same assumed
-// 45/55 goal split as above (not fitted), then are scaled so each full-time result matches the grid's own chance.
-export function extraMarkets(matrix, xg) {
+// Handicap is exact from the score grid: one goal against the favourite. The half markets split each final score
+// of the same grid into halves (halves.js); `half` is the { share, level } saved with the prediction.
+export function extraMarkets(matrix, xg, half) {
   if (!Array.isArray(matrix) || !matrix.length) return null;
   const sign = (h, a) => (h > a ? "1" : h < a ? "2" : "X");
   const cells = gridScores(matrix);
@@ -123,20 +124,8 @@ export function extraMarkets(matrix, xg) {
 
   const lh = Number(xg?.home), la = Number(xg?.away);
   if (!(lh > 0 && la > 0)) return out;
-  const pmf = (l) => { const p = [Math.exp(-l)]; for (let k = 1; k <= 8; k++) p.push((p[k - 1] * l) / k); return p; };
-  const h1 = pmf(lh * FIRST_HALF_SHARE), a1 = pmf(la * FIRST_HALF_SHARE);
-  const h2 = pmf(lh * (1 - FIRST_HALF_SHARE)), a2 = pmf(la * (1 - FIRST_HALF_SHARE));
-  const joint = {}, sums = { 1: 0, X: 0, 2: 0 };
-  h1.forEach((p, i) => a1.forEach((q, j) => h2.forEach((r, k) => a2.forEach((s, l) => {
-    const ft = sign(i + k, j + l), key = sign(i, j) + "/" + ft, v = p * q * r * s;
-    joint[key] = (joint[key] || 0) + v; sums[ft] += v;
-  }))));
-  const ht = { 1: 0, X: 0, 2: 0 };
-  for (const key of Object.keys(joint)) {
-    joint[key] *= full[key[2]] / sums[key[2]];
-    ht[key[0]] += joint[key];
-  }
-  return { ...out, ht: pct(ht), htft: pct(joint) };
+  const halves = halfJoint(matrix, half);
+  return { ...out, ht: pct(halves.ht), htft: pct(halves.htft) };
 }
 
 // matrix[i][j] = P(home scores i, away scores j). 1-based rank of the real score (null if outside the grid).
@@ -244,7 +233,7 @@ export function gradeBenchmark(bench, h, a) {
 // Extra figures for the match card. Goal counts, clean sheets and first scorer come from the score grid.
 // First scorer assumes both sides' scoring rates keep the same ratio all match. The half split is an
 // assumption (about 45% of goals before half time), not something fitted to Scoutwave's data.
-const FIRST_HALF_SHARE = 0.45;
+const FIRST_HALF_SHARE = DEFAULT_HALF.share;
 // Assumed share of goals per 15 minutes (first three add up to FIRST_HALF_SHARE). Not fitted.
 const INTERVALS = [["0-15", 0.13], ["16-30", 0.15], ["31-45", 0.17], ["46-60", 0.17], ["61-75", 0.18], ["76-90", 0.20]];
 // Percent chance of 0, 1 and 2+ goals for a Poisson mean.
@@ -252,7 +241,8 @@ function goalSpread(mean) {
   const none = Math.round(Math.exp(-mean) * 100), one = Math.round(mean * Math.exp(-mean) * 100);
   return [none, one, 100 - none - one];
 }
-export function detailFromMatrix(matrix, xg) {
+export function detailFromMatrix(matrix, xg, halfSettings) {
+  const firstShare = halfParams(halfSettings).share;
   if (!Array.isArray(matrix) || !matrix.length) return null;
   const goals = [0, 0, 0, 0, 0]; // 0, 1, 2, 3, 4+
   let total = 0, csHome = 0, csAway = 0;
@@ -275,8 +265,8 @@ export function detailFromMatrix(matrix, xg) {
     cleanSheet: { home: pct(csHome / total), away: pct(csAway / total) },
     firstGoal: rates ? { home: pct((1 - none) * lh / (lh + la)), away: pct((1 - none) * la / (lh + la)), none: pct(none) } : null,
     goalTiming: rates ? INTERVALS.map(([minutes, share]) => ({ minutes, goal: pct(1 - Math.exp(-(lh + la) * share)) })) : null,
-    halfGoals: rates ? { first: goalSpread((lh + la) * FIRST_HALF_SHARE), second: goalSpread((lh + la) * (1 - FIRST_HALF_SHARE)) } : null,
-    halfGoal: rates ? { first: half(FIRST_HALF_SHARE), second: half(1 - FIRST_HALF_SHARE) } : null,
+    halfGoals: rates ? { first: goalSpread((lh + la) * firstShare), second: goalSpread((lh + la) * (1 - firstShare)) } : null,
+    halfGoal: rates ? { first: half(firstShare), second: half(1 - firstShare) } : null,
   };
 }
 

@@ -6,6 +6,9 @@ import { MODEL_VERSION } from "../src/predictions/model.js";
 import { summarizeGrades, calibration, gradeBenchmark, alignScore, fitsScore } from "../src/predictions/metrics.js";
 import { q } from "./_query.js";
 import { SHADOW_NAMES } from "./_models.js";
+import { halfJoint, gradeHalf, summarizeHalves, DEFAULT_HALF } from "../src/predictions/halves.js";
+import { marketView, marketHit } from "../src/predictions/markets.js";
+import { parseTips, matchTips, consensus } from "../src/predictions/external.js";
 
 const PAGE = 1000;
 
@@ -103,11 +106,93 @@ export async function adminReport() {
     });
   }
 
+  const tips = await all(`/rest/v1/prediction_benchmarks?late=eq.false&source=like.ht:*&select=fixture_id,source,probs`);
+  const halves = halfReport(rows, tips);
+
   return {
+    halves,
     model: MODEL_VERSION, counts: count, headline, calibration: calib, versus, modelCompare,
     publishNeeds: minToPublish(), publishReady: rows.length >= minToPublish(),
     recent: rows.slice(0, 15).map((r) => ({ fixtureId: r.fixture_id, kickoff: r.kickoff, league: r.league_name, home: r.home_name, away: r.away_name, score: `${r.home_goals}-${r.away_goals}`, pick: r.grade?.pick, pickCorrect: r.grade?.pickCorrect, topScoreRank: r.grade?.scoreRank, exact: r.grade?.exact, overCorrect: r.grade?.overCorrect, bttsCorrect: r.grade?.bttsCorrect, safeHit: r.grade?.safe?.hit })),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Half time and HT/FT: what was recorded ("current") against the fixed 45% split ("baseline") on the same
+// matches, then each outside source against ours on the matches both cover.
+// ---------------------------------------------------------------------------
+export function halfReport(rows, tips = []) {
+  const graded = rows.filter((r) => r.grade?.half?.score);
+  const current = [], baseline = [], shown = { ht: [], htft: [] }, htPoints = [];
+  for (const r of graded) {
+    const [hh, ha] = r.grade.half.score;
+    current.push(r.grade.half);
+    baseline.push(gradeHalf(r.matrix, DEFAULT_HALF, hh, ha, r.home_goals, r.away_goals));
+    // The pick people saw: limited to what the predicted score allows (markets.js).
+    const j = halfJoint(r.matrix, r.grade.half.params);
+    if (!j) continue;
+    const pct = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 100)]));
+    const prediction = { likelyScore: alignScore(r.prediction, r.matrix, r.kickoff)?.likelyScore, extra: { ht: pct(j.ht), htft: pct(j.htft) } };
+    const fx = { score: { halftime: { home: hh, away: ha }, fulltime: { home: r.home_goals, away: r.away_goals } } };
+    for (const market of ["ht", "htft"]) {
+      const view = marketView(prediction, market);
+      if (view) shown[market].push(marketHit(market, view.pick, fx));
+    }
+    for (const k of ["1", "X", "2"]) htPoints.push({ p: j.ht[k], hit: marketHit("ht", k, fx) });
+  }
+  return {
+    current: summarizeHalves(current), baseline: summarizeHalves(baseline),
+    shownPick: { ht: share(shown.ht), htft: share(shown.htft) },
+    calibration: calibration(htPoints),
+    external: externalReport(graded, tips),
+  };
+}
+
+function externalReport(graded, tips) {
+  const byId = new Map(graded.map((r) => [Number(r.fixture_id), r]));
+  const sources = new Map(), perMatch = new Map();
+  for (const t of tips) {
+    const id = Number(t.fixture_id);
+    if (!byId.has(id)) continue;
+    const name = t.source.slice(3);
+    sources.set(name, [...(sources.get(name) || []), t]);
+    perMatch.set(id, [...(perMatch.get(id) || []), t.probs]);
+  }
+  const agreed = [...perMatch].map(([id, list]) => [consensus(list, "ht"), byId.get(id).grade.half.score]).filter(([c]) => c && c.votes >= 2);
+  const outcome = ([h, a]) => (h > a ? "1" : h < a ? "2" : "X");
+  return {
+    // "pick" is each source's own half-time tip; "ours" is our likeliest half-time result on those same matches.
+    sources: [...sources].map(([source, list]) => {
+      const seen = list.filter((t) => t.probs?.htPick);
+      return {
+        source, n: seen.length,
+        pick: share(seen.map((t) => t.probs.htPick === outcome(byId.get(Number(t.fixture_id)).grade.half.score))),
+        ours: share(seen.map((t) => byId.get(Number(t.fixture_id)).grade.half.pickCorrect)),
+      };
+    }),
+    allAgree: { n: agreed.filter(([c]) => c.agreement === 1).length, hit: share(agreed.filter(([c]) => c.agreement === 1).map(([c, s]) => c.pick === outcome(s))) },
+  };
+}
+
+// Outside half-time tips, typed or pasted in (see src/predictions/external.js for the line format).
+export async function importHalfTips(text, { now = Date.now() } = {}) {
+  const { tips, problems } = parseTips(text);
+  const result = { saved: 0, late: 0, problems };
+  if (!tips.length) return result;
+  const times = tips.map((t) => Date.parse(t.date));
+  const stored = await all(`/rest/v1/predictions?kickoff=gte.${q.iso(Math.min(...times) - 86400000)}&kickoff=lt.${q.iso(Math.max(...times) + 2 * 86400000)}&select=fixture_id,kickoff,home_name,away_name&order=fixture_id.asc,model.asc`);
+  const { matched, unmatched } = matchTips(tips, stored);
+  result.problems.push(...unmatched);
+  const toSave = matched.map(({ tip, fixture_id, kickoff }) => {
+    const late = Date.parse(kickoff) <= now;
+    if (late) result.late++;
+    return { fixture_id, source: `ht:${tip.source}`, made_at: new Date(now).toISOString(), late, probs: tip.markets };
+  });
+  if (toSave.length) {
+    await sb("/rest/v1/prediction_benchmarks?on_conflict=fixture_id,source", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: toSave });
+    result.saved = toSave.length;
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------

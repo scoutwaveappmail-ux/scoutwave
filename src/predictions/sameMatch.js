@@ -4,7 +4,7 @@ const EXTRA = new Set(["fc", "cf", "sc", "afc", "fk", "club"]);
 const words = (name) => String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w && !EXTRA.has(w));
 const squad = (w) => w.filter((x) => /^(u\d\d|w|women|ladies|ii|iii|b|reserves)$/.test(x)).join();
 
-function sameTeam(a, b) {
+export function sameTeam(a, b) {
   const x = words(a), y = words(b);
   if (!x.length || !y.length || squad(x) !== squad(y)) return false; // a youth or women's side is a different team
   const [few, many] = x.length <= y.length ? [x, y] : [y, x];

@@ -3,6 +3,7 @@
 // Each batch is saved as soon as it is answered. A match not reached in this run is picked up by the next one.
 import { env, sb } from "../_admin.js";
 import { q } from "../_query.js";
+import { stampHalf } from "../_halves.js";
 import { providerSettings, providerOrder, SECONDARY } from "../_providers.js";
 import { AI_MODEL } from "../_models.js";
 import { scoreMatrix, summarize } from "../../src/predictions/model.js";
@@ -152,7 +153,7 @@ async function storedRows(now, days) {
   return out;
 }
 // merge-duplicates: a row made without statistics is replaced once they exist. Only matches not yet started get here.
-const saveRows = (rows) => sb("/rest/v1/predictions?on_conflict=fixture_id,model", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: rows });
+const saveRows = async (rows) => sb("/rest/v1/predictions?on_conflict=fixture_id,model", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: await stampHalf(rows) });
 
 export async function runAiPredict({ now = Date.now(), list = listMatches, stored = storedRows, save = saveRows, ask = askDeepSeek, stats = loadStats, timeLimit = 285000, range = null, since = null } = {}) {
   const started = Date.now(), left = () => timeLimit - (Date.now() - started);

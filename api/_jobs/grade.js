@@ -3,6 +3,7 @@ import { providerSettings, providerOrder, SECONDARY } from "../_providers.js";
 import { sb } from "../_admin.js";
 import { gradeOne } from "../../src/predictions/metrics.js";
 import { q } from "../_query.js";
+import { gradeHalf } from "../../src/predictions/halves.js";
 import { makeBudget, football } from "./football.js";
 import { inBatches } from "./predict.js";
 
@@ -48,9 +49,9 @@ async function gradeFromBackups(byDate, done, save, summary) {
       const finished = (list || []).filter((fx) => fx.fixture?.status?.short === "FT");
       // Ten at a time: one by one, a few hundred rows can outlast the function's 60 seconds.
       await inBatches(open, 10, async (row) => {
-        const ft = matchBackup(row, finished)?.score?.fulltime;
+        const score = matchBackup(row, finished)?.score, ft = score?.fulltime;
         if (!Number.isFinite(ft?.home) || !Number.isFinite(ft?.away)) return;
-        await save(row, ft.home, ft.away);
+        await save(row, ft.home, ft.away, score.halftime);
         summary.fromBackup = (summary.fromBackup || 0) + 1;
       });
     }
@@ -62,7 +63,7 @@ async function gradeFromBackups(byDate, done, save, summary) {
 // ---------------------------------------------------------------------------
 export async function runGrade({ now = Date.now() } = {}) {
   const summary = { job: "grade", pending: 0, graded: 0, voided: 0, callsUsed: 0 };
-  const pending = await sb(`/rest/v1/predictions?status=eq.pending&kickoff=lt.${q.iso(now - 2 * 3600000)}&select=fixture_id,model,kickoff,home_name,away_name,probs,matrix&order=kickoff.desc&limit=1000`);
+  const pending = await sb(`/rest/v1/predictions?status=eq.pending&kickoff=lt.${q.iso(now - 2 * 3600000)}&select=fixture_id,model,kickoff,home_name,away_name,probs,matrix,prediction&order=kickoff.desc&limit=1000`);
   summary.pending = pending?.length || 0;
   summary.matches = new Set((pending || []).map((r) => Number(r.fixture_id))).size; // one row per model, several rows per match
   summary.gradedMatches = 0;
@@ -81,8 +82,11 @@ export async function runGrade({ now = Date.now() } = {}) {
     sb(`/rest/v1/predictions?fixture_id=eq.${q.int(row.fixture_id)}&model=eq.${q.word(row.model)}&status=eq.pending`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body });
 
   const done = new Set(); // fixture ids settled in this run
-  const save = async (row, h, a) => {
-    await patch(row, { status: "graded", home_goals: h, away_goals: a, graded_at: new Date(now).toISOString(), grade: gradeOne({ probs: row.probs, matrix: row.matrix }, h, a) });
+  const save = async (row, h, a, ht) => {
+    // Half time is kept inside `grade`, so no new column is needed. A match without it is graded as before.
+    const half = gradeHalf(row.matrix, row.prediction?.half, ht?.home, ht?.away, h, a);
+    await patch(row, { status: "graded", home_goals: h, away_goals: a, graded_at: new Date(now).toISOString(), grade: { ...gradeOne({ probs: row.probs, matrix: row.matrix }, h, a), ...(half && { half }) } });
+    if (half) summary.gradedHalves = (summary.gradedHalves || 0) + 1;
     summary.graded++;
     if (!done.has(Number(row.fixture_id))) summary.gradedMatches++;
     done.add(Number(row.fixture_id));
@@ -116,7 +120,7 @@ export async function runGrade({ now = Date.now() } = {}) {
       const ft = fx?.score?.fulltime;
       const h = ft?.home ?? fx?.goals?.home, a = ft?.away ?? fx?.goals?.away;
       if (fx && Number.isFinite(h) && Number.isFinite(a)) {
-        await save(row, h, a);
+        await save(row, h, a, fx.score?.halftime);
       } else if ((!answered || answered.has(Number(row.fixture_id))) && now - new Date(row.kickoff).getTime() > 7 * DAY) {
         // Postponed or abandoned and still unplayed after a week: leave it out of the accuracy figures.
         await patch(row, { status: "void", graded_at: new Date(now).toISOString() });
