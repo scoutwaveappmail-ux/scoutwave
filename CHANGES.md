@@ -1,3 +1,7 @@
+# Changes: Scoutwave Confidence
+- The match page shows a branded "Scoutwave Confidence" call beside the predicted score: the model's real chance for a market that agrees with the score (the strongest one, 56% or higher).
+- The exact score chance stays, as a small line under the predicted score.
+
 # Changes: corners and cards
 - Corners (over/under 9.5) and Cards (over/under 3.5, yellow and red) appear on the Games list by themselves once both teams have 5 or more past matches with statistics.
 - The grade and predict cron runs fill them in. They use extra API-Football requests within the existing budget.

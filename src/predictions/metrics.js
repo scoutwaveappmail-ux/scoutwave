@@ -301,3 +301,20 @@ export function liveFromScore(xg, score, status, minute) {
   const pct = (v) => Math.round(v / total * 100);
   return { home: pct(home), draw: pct(draw), away: pct(away), score: { home: best.home, away: best.away }, scoreProb: pct(best.p), moreGoal: pct(total - ph[0] * pa[0]) };
 }
+
+// The call shown beside the predicted score: a real market chance from the model, never a raised one. It must agree with
+// the predicted score. The strongest call is used. Null when none reaches 56%.
+export function confidencePick(prediction) {
+  const m = prediction?.markets || marketsFromMatrix(prediction?.matrix);
+  const p = prediction?.probs || {};
+  const over25 = m ? m.over25 * 100 : prediction?.over25, btts = m ? m.btts * 100 : prediction?.btts;
+  const all = [
+    ["winner", "home", p.home], ["winner", "away", p.away],
+    ["dc", "1X", m ? m.dc1x * 100 : p.home + p.draw], ["dc", "X2", m ? m.dcx2 * 100 : p.draw + p.away], ["dc", "12", m ? m.dc12 * 100 : p.home + p.away],
+    ["ou15", "over", m?.over15 * 100], ["ou35", "under", (1 - m?.over35) * 100],
+    ["ou25", "over", over25], ["ou25", "under", 100 - over25],
+    ["btts", "yes", btts], ["btts", "no", 100 - btts],
+  ].map(([market, key, v]) => ({ market, key, prob: Math.round(v) }))
+    .filter((c) => c.prob >= 56 && c.prob <= 100 && fitsScore(c.market, c.key, prediction?.likelyScore));
+  return all.sort((a, b) => b.prob - a.prob)[0] || null;
+}

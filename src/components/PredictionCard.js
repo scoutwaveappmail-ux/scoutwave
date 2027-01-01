@@ -1,6 +1,6 @@
 import { isHighScoring } from "../predictions/matchType.js";
 import { confidenceFor } from "../predictions/level.js";
-import { liveFromScore, fitsScore } from "../predictions/metrics.js";
+import { liveFromScore, fitsScore, confidencePick } from "../predictions/metrics.js";
 import { h, text } from "../utils/h.js";
 import { pickLabel } from "../predictions/engine.js";
 import { marksOf, markChips } from "./PredictionStrip.js";
@@ -35,6 +35,20 @@ function safeLine(prediction, fx) {
 const stat = (label, value, extra) => h("div", { className: "pred-stat" }, [text("span", {}, label), text("strong", { className: "mono" }, value), extra || null]);
 const modelBadge = (label) => h("span", { className: "section-kicker pred-badge" }, [h("i", { "data-lucide": "activity" }), text("span", {}, label)]);
 const ring = (pct) => h("span", { className: "pred-ring", "aria-hidden": "true", style: { "--pct": String(Math.round(pct)) } });
+
+// Scoutwave Confidence: the model's chance for a market that agrees with the predicted score.
+function confidenceTile(prediction, fx) {
+  const c = confidencePick(prediction);
+  if (!c) return null;
+  const home = fx.teams?.home?.name || "Home", away = fx.teams?.away?.name || "Away";
+  const label = {
+    "winner:home": `${home} to win`, "winner:away": `${away} to win`,
+    "dc:1X": `${home} or draw`, "dc:X2": `${away} or draw`, "dc:12": "No draw",
+    "ou15:over": "Over 1.5 goals", "ou35:under": "Under 3.5 goals", "ou25:over": "Over 2.5 goals", "ou25:under": "Under 2.5 goals",
+    "btts:yes": "Both teams score", "btts:no": "Not both teams score",
+  }[c.market + ":" + c.key];
+  return h("div", { className: "pred-stat pred-brand" }, [text("span", {}, "Scoutwave Confidence"), text("strong", { className: "mono" }, c.prob + "%"), text("small", {}, label), ring(c.prob)]);
+}
 
 const EYE = { backs: "Backs the pick", mixed: "Mixed signals", caution: "Caution: signals point elsewhere" };
 const eyeLine = (eye, fx) => {
@@ -142,8 +156,12 @@ export function PredictionCard(prediction, fx, form) {
       prediction.sources?.length ? h("ul", { className: "pred-why" }, prediction.sources.map((s) => h("li", {}, [text("a", { href: s.url, target: "_blank", rel: "noopener noreferrer nofollow" }, s.title)]))) : null,
     ] : []),
     h("div", { className: "pred-tiles pred-score-tiles" }, [
-      stat("Predicted score", likelyScore.home + " - " + likelyScore.away, h("i", { "data-lucide": "stadium", "aria-hidden": "true" })),
-      prediction.likelyScoreProb != null ? stat("Chance of that score", Math.round(prediction.likelyScoreProb) + "%", ring(prediction.likelyScoreProb)) : null,
+      h("div", { className: "pred-stat" }, [
+        text("span", {}, "Predicted score"), text("strong", { className: "mono" }, likelyScore.home + " - " + likelyScore.away),
+        prediction.likelyScoreProb != null ? text("small", {}, "Exact score chance: " + Math.round(prediction.likelyScoreProb) + "%") : null,
+        h("i", { "data-lucide": "stadium", "aria-hidden": "true" }),
+      ]),
+      confidenceTile(prediction, fx),
     ]),
     prediction.top5?.length ? section("Most likely scores", [h("div", { className: "pred-tiles pred-tiles-5" }, prediction.top5.map((t) => stat(t.home + " - " + t.away, t.p + "%")))]) : null,
     compareSection(prediction, fx, form),

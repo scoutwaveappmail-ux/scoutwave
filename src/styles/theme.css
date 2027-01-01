@@ -2223,6 +2223,11 @@ html[data-fx] .pred-badge{color:var(--text)}
 .pred-score-tiles .pred-stat strong{font-size:22px}
 .pred-score-tiles .pred-stat svg{position:absolute;top:12px;right:14px;width:24px;height:24px;color:var(--text-muted)}
 .pred-score-tiles .pred-ring{--pct:0;position:absolute;top:12px;right:14px;width:24px;height:24px;padding:0;border-radius:50%;background:conic-gradient(var(--accent) calc(var(--pct)*1%),var(--fill-strong) 0);-webkit-mask:radial-gradient(circle,transparent 8px,#000 9px);mask:radial-gradient(circle,transparent 8px,#000 9px)}
+/* Scoutwave Confidence tile */
+.pred-score-tiles .pred-stat small{font-size:11px;color:var(--text-muted)}
+.pred-score-tiles .pred-stat.pred-brand,.match-page .pred-score-tiles .pred-stat.pred-brand{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.pred-score-tiles .pred-stat.pred-brand>span:first-child{color:var(--accent);font-weight:700}
+.pred-score-tiles .pred-stat.pred-brand small{color:inherit;font-weight:600}
 .prediction-card-v2 .pred-split{height:10px;gap:6px;border-radius:0;background:none}
 .prediction-card-v2 .pred-split i{border-radius:999px}
 .prediction-card-v2 .pred-split:empty{background:var(--fill);border-radius:999px}
