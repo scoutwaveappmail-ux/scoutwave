@@ -1,3 +1,4 @@
+import { isHighScoring } from "../predictions/matchType.js";
 import { h, text } from "../utils/h.js";
 import { isFeatureOn } from "../features.js";
 import { listPredicted } from "../predictions/engine.js";
@@ -53,8 +54,9 @@ function modelFeed(isUnlocked, isVip) {
   const isLocked = ({ fx, prediction }) => prediction.locked === true || !isUnlocked(fx.fixture.id);
   const draw = () => {
     if (!items) return;
-    const shown = market === "banker" ? items.filter((i) => !isLocked(i) && isBanker(i.prediction)) : market === "top" ? items.filter((i) => !isLocked(i) && i.prediction.tip) : items;
+    const shown = market === "banker" ? items.filter((i) => !isLocked(i) && isBanker(i.prediction)) : market === "high" ? items.filter((i) => !isLocked(i) && isHighScoring(i.prediction)) : market === "top" ? items.filter((i) => !isLocked(i) && i.prediction.tip) : items;
     const empty = !items.length ? "No predicted matches coming up yet. Check back soon."
+      : market === "high" ? (!isVip && items.some(isLocked) ? "No high-scoring match among your unlocked matches. Premium shows them all." : "No upcoming match has a 60% chance of over 2.5 goals right now.")
       : market === "top" ? (!isVip && items.some(isLocked) ? "No top pick among your unlocked matches. Premium shows them all." : "No match passes the top-pick filter right now.")
       : !isVip && items.some(isLocked) ? "No banker among your unlocked matches. Premium shows every banker."
       : `No pick reaches ${BANKER_MIN}% right now. Check back soon.`;

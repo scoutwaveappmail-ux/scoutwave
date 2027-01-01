@@ -1,3 +1,13 @@
+# Changes: corners and cards
+- Corners (over/under 9.5) and Cards (over/under 3.5, yellow and red) appear on the Games list by themselves once both teams have 5 or more past matches with statistics.
+- The grade and predict cron runs fill them in. They use extra API-Football requests within the existing budget.
+- Competitions from the backup sources have none. The method is a simple average with a Poisson curve, not back-tested and not graded.
+
+# Changes: finish-up
+- Added the missing High scoring tab to VIP (unlocked matches, 60% or higher over 2.5 goals).
+- Rebuilt the offline cache stamp so installed apps pick up the latest files.
+- Removed the leftover deeper-prediction.patch (its changes are already in the code).
+
 # Changes: High scoring tab
 - VIP has a High scoring tab: unlocked matches with a 60% or higher chance of over 2.5 goals.
 

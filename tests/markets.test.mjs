@@ -21,7 +21,7 @@ test("handicap takes one goal from the favourite, whichever side that is", () =>
   const other = extraMarkets(scoreMatrix(0.8, 2), { home: 0.8, away: 2 });
   assert.equal(other.handicap.line, 1);
 });
-test("every market with a model shows options and picks the likeliest; corners and cards show none", () => {
+test("every market with a model shows options and picks the likeliest; corners and cards show none without statistics", () => {
   for (const { id, none } of MARKETS.slice(1)) {
     const view = marketView(prediction, id);
     if (none) { assert.equal(view, null, id); continue; }

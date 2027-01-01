@@ -6,7 +6,7 @@
 //   /api/cron?task=grade     grade matches that have finished
 //   /api/cron?task=all       grade, then predict
 import { HttpError, safeEqual, env } from "./_admin.js";
-import { runScheduledPredict, runGrade, runAiPredict } from "./_predict.js";
+import { runScheduledPredict, runGrade, runAiPredict, runTallies } from "./_predict.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -17,12 +17,16 @@ export default async function handler(req, res) {
   const task = String(req.query?.task || "all");
   if (!["ai", "predict", "grade", "all"].includes(task)) return res.status(400).json({ error: "Unknown task" });
   try {
-    const out = [];
+    const out = [], started = Date.now();
     let failed = null; // one job failing must not stop the other
     for (const [name, run] of [["grade", runGrade], ["ai", runAiPredict], ["predict", runScheduledPredict]]) {
       // "all" leaves out DeepSeek, which needs a whole 60-second run to itself.
       if (task !== name && !(task === "all" && name !== "ai")) continue;
       try { out.push(await run()); } catch (e) { failed ||= e; console.error("cron", name, "failed:", e?.message || e); }
+    }
+    // Corners and cards go on after the predictions exist. An extra: its failure never fails the run.
+    if (task !== "ai" && Date.now() - started < 240000) {
+      try { out.push(await runTallies({ deadline: started + 270000 })); } catch (e) { console.error("cron tallies failed:", e?.message || e); }
     }
     if (failed) throw failed;
     console.log("cron", JSON.stringify(out));

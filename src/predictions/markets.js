@@ -1,6 +1,6 @@
 // The markets the Games list can be sorted by, and what each one shows for a stored prediction. Pure functions.
-// Numbers come from the server (markets and extra, both worked out from the stored score grid). Nothing is made up:
-// a market with no model behind it (corners, cards) says so.
+// Numbers come from the server: markets and extra from the stored score grid, corners and cards from past match
+// statistics (tallies.js). Nothing is made up: a match without them says so.
 import { fitsScore } from "./metrics.js";
 
 export const MARKETS = [
@@ -11,8 +11,8 @@ export const MARKETS = [
   { id: "btts", label: "BTTS" },
   { id: "dc", label: "Double chance" },
   { id: "hcp", label: "Handicap" },
-  { id: "corners", label: "Corners", none: "Corner predictions are not available yet." },
-  { id: "cards", label: "Cards", none: "Card predictions are not available yet." },
+  { id: "corners", label: "Corners", none: "Corner picks show on matches with enough past statistics." },
+  { id: "cards", label: "Cards", none: "Card picks show on matches with enough past statistics." },
 ];
 
 const pct = (v) => Math.round(v * 100);
@@ -35,6 +35,10 @@ export function marketView(prediction, market) {
   if (market === "btts") {
     const yes = Number.isFinite(m?.btts) ? pct(m.btts) : prediction?.btts;
     return done([["yes", "Yes", yes], ["no", "No", 100 - yes]]);
+  }
+  if (market === "corners" || market === "cards") {
+    const t = prediction?.[market];
+    return t ? done([["over", `Over ${t.total}`, t.over], ["under", `Under ${t.total}`, 100 - t.over]]) : null;
   }
   if (market === "dc") return m ? done([["1X", "1X", pct(m.dc1x)], ["12", "12", pct(m.dc12)], ["X2", "X2", pct(m.dcx2)]]) : null;
   if (market === "ht") return x?.ht ? done(["1", "X", "2"].map((k) => [k, k, x.ht[k]])) : null;
