@@ -6,7 +6,7 @@ import { sb, env, HttpError, readConfig } from "./_admin.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const COIN_THEMES = ["fire", "ice", "bubbles"];
-export const STARTING_COINS = 8;
+export const STARTING_COINS = 0;
 
 // ---------------------------------------------------------------------------
 // Who is calling? Ask Supabase to validate the person's access token.
@@ -134,6 +134,9 @@ export async function spend(userId, item) {
     const fixtureId = Number(rawId);
     if (!Number.isInteger(fixtureId) || fixtureId < 1) throw new HttpError(400, "Bad match.");
     const cost = config.tipCost;
+    // A played match's pick is free, so coins are never taken for it (a screen opened earlier may still offer it).
+    const played = await sb(`/rest/v1/predictions?fixture_id=eq.${q.int(fixtureId)}&status=eq.graded&select=fixture_id&limit=1`).catch(() => null);
+    if (played?.[0] && !(await getRow(userId)).unlocked_tips?.map(Number).includes(fixtureId)) throw new HttpError(400, "This match has been played, so its prediction is free. Refresh to see it.");
     return mutate(userId, (row) => {
       if ((row.unlocked_tips || []).map(Number).includes(fixtureId)) return { patch: {} };
       if (effective(row).isVip) throw new HttpError(400, "Premium already includes every tip.");

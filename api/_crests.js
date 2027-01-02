@@ -60,7 +60,7 @@ export async function rememberBackupCrests(rows) {
   let added = 0;
   for (const fx of rows) {
     for (const item of [fx?.league, fx?.teams?.home, fx?.teams?.away]) {
-      const key = "i:" + item?.id, logo = item?.logo;
+      const key = "i:" + item?.id, logo = String(item?.logo || "").replace(/^http:\/\//i, "https://");
       if (!isBackupId(item?.id) || !/^https:\/\//.test(logo || "") || known.get(key) === logo || (known.size >= MAX && !known.has(key))) continue;
       known.set(key, logo); added++;
     }

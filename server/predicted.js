@@ -9,7 +9,7 @@ import { ALL_NAMES, AI_MODEL } from "../api/_models.js";
 import { matchBackup } from "../api/_jobs/grade.js";
 import { q } from "../api/_query.js";
 import { selectTips } from "../src/predictions/select.js";
-import { entitlementCheck, firstRows, shownPrediction } from "./predictions.js";
+import { entitlementCheck, firstRows, playedIds, shownPrediction } from "./predictions.js";
 
 const START_BUFFER_MS = 5 * 60000; // a match about to start is no longer offered
 const MAX_DAYS = 7, DEFAULT_DAYS = 3;
@@ -17,7 +17,25 @@ const CREST = "https://media.api-sports.io/football/";
 
 // API-Football's image address only works for its own ids; a backup provider's logo is filled in by withCrests().
 const crestUrl = (kind, id) => (id && !isBackupId(id) ? CREST + kind + "/" + id + ".png" : "");
-const logoOf = (r, kind, id, side) => crestUrl(kind, id) || (/^https:\/\//.test(r.prediction?.logos?.[side] || "") ? r.prediction.logos[side] : "");
+// A plain http address is asked for over https, so it is not thrown away.
+const secure = (url) => String(url || "").replace(/^http:\/\//i, "https://");
+const logoOf = (r, kind, id, side) => crestUrl(kind, id) || (/^https:\/\//.test(secure(r.prediction?.logos?.[side])) ? secure(r.prediction.logos[side]) : "");
+
+// A match has one row per model and only some of them keep logos. The row that is shown takes any it is missing
+// from the others for the same fixture.
+export function shareLogos(rows, found) {
+  const kept = new Map();
+  for (const r of found) {
+    const logos = kept.get(Number(r.fixture_id)) || {};
+    for (const [side, url] of Object.entries(r.prediction?.logos || {})) if (url && !logos[side]) logos[side] = url;
+    kept.set(Number(r.fixture_id), logos);
+  }
+  return rows.map((r) => {
+    const logos = { ...kept.get(Number(r.fixture_id)) };
+    for (const [side, url] of Object.entries(r.prediction?.logos || {})) if (url) logos[side] = url;
+    return { ...r, prediction: { ...r.prediction, logos } };
+  });
+}
 
 export const asMatch = (r, shown, locked) => ({
   id: Number(r.fixture_id),
@@ -39,7 +57,8 @@ export function borrowLogos(rows, found) {
     if (at < 0) return r;
     const twin = real[at];
     const logos = { league: crestUrl("leagues", twin.league_id), home: crestUrl("teams", twin.home_id), away: crestUrl("teams", twin.away_id) };
-    return { ...r, prediction: { ...r.prediction, logos } };
+    const own = r.prediction?.logos || {};
+    return { ...r, prediction: { ...r.prediction, logos: { league: logos.league || own.league, home: logos.home || own.home, away: logos.away || own.away } } };
   });
 }
 
@@ -73,7 +92,7 @@ export default async function handler(req, res) {
     const mayView = await entitlementCheck(req, enforce);
     const now = Date.now();
     const past = String(req.query?.past || "") === "1"; // also matches from the last two days, started or graded
-    let path = `/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&kickoff=gte.${q.iso(past ? now - 2 * 86400000 : now + START_BUFFER_MS)}&kickoff=lt.${q.iso(now + days * 86400000)}&status=eq.pending&select=fixture_id,model,made_at,kickoff,league_id,league_name,home_id,home_name,away_id,away_name,prediction,note,matrix&order=kickoff.asc,fixture_id.asc,model.asc`;
+    let path = `/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&kickoff=gte.${q.iso(past ? now - 2 * 86400000 : now + START_BUFFER_MS)}&kickoff=lt.${q.iso(now + days * 86400000)}&status=eq.pending&select=fixture_id,model,made_at,kickoff,status,league_id,league_name,home_id,home_name,away_id,away_name,prediction,note,matrix&order=kickoff.asc,fixture_id.asc,model.asc`;
     if (past) path = path.replace("status=eq.pending", "status=in.(pending,graded)");
     // Each match has a row per model, so one page is not enough for a busy week.
     const found = [];
@@ -82,7 +101,8 @@ export default async function handler(req, res) {
       found.push(...page);
       if (page.length < 1000) break;
     }
-    const rows = borrowLogos(onePerMatch(firstRows(found)), found);
+    const rows = borrowLogos(shareLogos(onePerMatch(firstRows(found)), found), found);
+    const played = playedIds(found);
     const order = new Map([...rows].sort((a, b) => (b.prediction?.pickProb ?? 0) - (a.prediction?.pickProb ?? 0)).map((r, i) => [Number(r.fixture_id), i]));
     // Top picks: the filter runs per UTC day, over upcoming matches only.
     const days_ = new Map();
@@ -90,7 +110,7 @@ export default async function handler(req, res) {
     const tips = new Map([...days_.values()].flatMap((list) => selectTips(list)).map(({ fixtureId, ...tip }) => [Number(fixtureId), tip]));
     const matches = rows.sort((a, b) => new Date(a.kickoff) - new Date(b.kickoff)).map((r) => {
       const id = Number(r.fixture_id);
-      const match = mayView(id) ? asMatch(r, withTip(shownPrediction(r, order.get(id)), tips.get(id))) : asMatch(r, null, { confidence: confidenceFor(r.prediction), order: order.get(id) });
+      const match = mayView(id) || played.has(id) ? asMatch(r, withTip(shownPrediction(r, order.get(id)), tips.get(id))) : asMatch(r, null, { confidence: confidenceFor(r.prediction), order: order.get(id) });
       return match;
     });
     if (enforce) { res.setHeader("Cache-Control", "private, no-store"); res.setHeader("Vary", "Authorization"); }

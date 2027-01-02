@@ -133,6 +133,8 @@ async function triggerRefresh() {
 function onTouchStart(event) {
   pulling = false;
   topAtStart = false;
+  // A drawer is open: pulling down belongs to it, and must not refresh the page underneath.
+  if (document.documentElement.classList?.contains("sheet-open")) return;
   if (event.touches.length !== 1 || pageScrollTop() > 0 || insideOwnScroller(event.target)) return;
   topAtStart = true;
   onRow = insideSideScroller(event.target);

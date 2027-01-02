@@ -19,7 +19,7 @@ function loadModelFeed() {
     const todays = ahead.filter(({ fx }) => new Date(fx.fixture.date).toDateString() === today);
     return todays
     // Top leagues first. Inside a league, by kick-off time, then the server's confidence rank.
-    .sort((a, b) => leaguePriority(a.fx.league) - leaguePriority(b.fx.league) || Date.parse(a.fx.fixture.date) - Date.parse(b.fx.fixture.date) || (a.prediction.order ?? 999) - (b.prediction.order ?? 999) || (b.prediction.pickProb ?? 0) - (a.prediction.pickProb ?? 0)).slice(0, MAX_PICKS);
+    .sort((a, b) => leaguePriority(a.fx.league) - leaguePriority(b.fx.league) || Date.parse(a.fx.fixture.date) - Date.parse(b.fx.fixture.date) || (a.prediction.order ?? 999) - (b.prediction.order ?? 999) || (b.prediction.pickProb ?? 0) - (a.prediction.pickProb ?? 0));
   });
 }
 
@@ -54,9 +54,13 @@ function modelFeed(isUnlocked, isVip) {
   const summary = h("div", { className: "vt-summary" }, []);
   let items = null, market = "1x2";
   const isLocked = ({ fx, prediction }) => prediction.locked === true || !isUnlocked(fx.fixture.id);
+  const started = ({ fx }) => Date.parse(fx.fixture.date) <= Date.now();
   const draw = () => {
     if (!items) return;
-    const shown = market === "banker" ? items.filter((i) => !isLocked(i) && isBanker(i.prediction)) : market === "high" ? items.filter((i) => !isLocked(i) && isHighScoring(i.prediction)) : market === "top" ? items.filter((i) => !isLocked(i) && i.prediction.tip) : items;
+    items = items.filter((i) => !started(i)); // a match that has kicked off is no longer a tip
+    // Filter first, then cap, so a banker or top pick further down the day's list is not lost.
+    const matching = market === "banker" ? items.filter((i) => !isLocked(i) && isBanker(i.prediction)) : market === "high" ? items.filter((i) => !isLocked(i) && isHighScoring(i.prediction)) : market === "top" ? items.filter((i) => !isLocked(i) && i.prediction.tip) : items;
+    const shown = matching.slice(0, MAX_PICKS);
     const empty = !items.length ? "No more tips for today's matches. Check back tomorrow."
       : market === "high" ? (!isVip && items.some(isLocked) ? "No high-scoring match among your unlocked matches. Premium shows them all." : "No upcoming match has a 60% chance of over 2.5 goals right now.")
       : market === "top" ? (!isVip && items.some(isLocked) ? "No top pick among your unlocked matches. Premium shows them all." : "No match passes the top-pick filter right now.")
@@ -88,6 +92,15 @@ function modelFeed(isUnlocked, isVip) {
       h("button", { type: "button", className: "secondary-button", onClick: () => { feed.replaceChildren(...loading()); load(); } }, "Try again")]));
   });
   load();
+  // Checked every minute, and redrawn only when a match has kicked off. Stops once the screen has been left.
+  let seen = false, missed = 0;
+  const watch = () => setTimeout(() => {
+    if (feed.isConnected) seen = true;
+    else if (seen || ++missed > 1) return;
+    if (items?.some(started)) draw();
+    watch();
+  }, 60_000)?.unref?.();
+  watch();
   return { summary, feed, tabs, upsell };
 }
 

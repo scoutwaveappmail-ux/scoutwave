@@ -149,7 +149,7 @@ export const store = createStore({
   isProPlus: false,
   isPro: false,
   modal: null,
-  coins: 8,
+  coins: 0,
   unlockedMatchIds: [],
   favorites: emptyFavorites(),
   selectedDayOffset: 0,

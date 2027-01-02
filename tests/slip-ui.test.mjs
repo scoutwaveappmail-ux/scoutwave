@@ -47,7 +47,7 @@ await test("a Premium account builds a slip, then keeps, swaps, removes and rebu
     throw new Error("only our own predictions server should be asked: " + url);
   };
   let upgrades = 0;
-  const gen = withDrawer(SlipGenerator({ isVip: true, onRequestUpgrade: () => upgrades++ }));
+  const gen = withDrawer(SlipGenerator({ revealMs: 600, isVip: true, onRequestUpgrade: () => upgrades++ }));
   const press = (re) => all(gen).find((n) => n.tag === "button" && re.test(words(n)) && !n.disabled);
   await new Promise((r) => setTimeout(r, 150));
   all(gen).find((n) => n.tag === "button" && /Generate slip/.test(words(n))).click();
@@ -76,8 +76,9 @@ await test("a Premium account builds a slip, then keeps, swaps, removes and rebu
 await test("the slip generator: options as in the design, and building a slip needs Premium", () => {
   globalThis.fetch = async () => { throw new Error("offline"); };
   let upgrades = 0;
-  const gen = withDrawer(SlipGenerator({ isVip: false, onRequestUpgrade: () => upgrades++ }));
-  const t = words(gen);
+  const gen = withDrawer(SlipGenerator({ revealMs: 600, isVip: false, onRequestUpgrade: () => upgrades++ }));
+  const open = (re) => { all(gen).find((n) => n.tag === "button" && re.test(words(n))).click(); return words(gen); };
+  const t = [words(gen), open(/^Leagues and bet types/), open(/^Advanced/)].join(" ");
   for (const label of ["Number of games", "Risk level", "Safe", "Balanced", "Risky", "Match day", "Select", "Bet types", "Winner", "Minimum odds per match", "Generate slip", "Premium members"].filter((x) => x !== "Select")) assert.ok(t.includes(label), label + " is on the screen: " + t);
   const count = all(gen).find((n) => n.tag === "input" && n.attrs["aria-label"] === "Number of games");
   assert.deepEqual([count.attrs.min, count.attrs.max], ["0", "8"], "one stop for each of 2 to 10 games");
@@ -103,15 +104,16 @@ const toggleToday = (gen, on) => all(gen).find((n) => n.attrs["data-day"] === (o
 
 await test("a free account still sees the leagues that have predicted matches (the matches are only locked)", async () => {
   stubPredicted("locked"); fresh(); let upgrades = 0;
-  const gen = withDrawer(SlipGenerator({ isVip: false, onRequestUpgrade: () => upgrades++ }));
+  const gen = withDrawer(SlipGenerator({ revealMs: 600, isVip: false, onRequestUpgrade: () => upgrades++ }));
   await settle(900);
+  clickText(gen, /^Leagues and bet types/);
   const t = words(gen);
   assert.match(t, /League 7/); assert.match(t, /League 8/); assert.doesNotMatch(t, /No predicted matches yet/);
   clickText(gen, /Generate slip/); assert.equal(upgrades, 1);
 });
 await test("the slip says how many games it was built for, even after the number is changed", async () => {
   stubPredicted("open"); fresh();
-  const gen = withDrawer(SlipGenerator({ isVip: true }));
+  const gen = withDrawer(SlipGenerator({ revealMs: 600, isVip: true }));
   await settle();
   slide(gen, "Number of games", 7);
   clickText(gen, /Generate slip/); await settle(900);
@@ -121,7 +123,7 @@ await test("the slip says how many games it was built for, even after the number
 });
 await test("removing a pick is your choice: no \"short\" warning and no fix button afterwards", async () => {
   stubPredicted("open"); fresh();
-  const gen = withDrawer(SlipGenerator({ isVip: true }));
+  const gen = withDrawer(SlipGenerator({ revealMs: 600, isVip: true }));
   await settle();
   slide(gen, "Number of games", 4);
   clickText(gen, /Generate slip/); await settle(900);
@@ -131,7 +133,7 @@ await test("removing a pick is your choice: no \"short\" warning and no fix butt
 });
 await test("changing \"Today's matches only\" clears a slip that no longer fits, and a build still loading is dropped", async () => {
   stubPredicted("open"); fresh();
-  const gen = withDrawer(SlipGenerator({ isVip: true }));
+  const gen = withDrawer(SlipGenerator({ revealMs: 600, isVip: true }));
   await settle();
   clickText(gen, /Generate slip/); await settle(900);
   assert.match(words(gen), /Your slip/);
@@ -145,8 +147,9 @@ await test("changing \"Today's matches only\" clears a slip that no longer fits,
 
 await test("build by target odds: pick a target, get a slip aimed at it, and the advanced options are there", async () => {
   stubPredicted("open"); fresh();
-  const gen = withDrawer(SlipGenerator({ isVip: true }));
+  const gen = withDrawer(SlipGenerator({ revealMs: 600, isVip: true }));
   await settle();
+  clickText(gen, /^Advanced/);
   const t0 = words(gen);
   for (const label of ["Build by", "Target odds", "Advanced", "Minimum chance per pick", "Spread bet types"]) assert.ok(t0.includes(label), label + " is on the screen");
   const radio = (label) => all(gen).find((n) => n.attrs.role === "radio" && words(n) === label);
@@ -161,7 +164,7 @@ await test("build by target odds: pick a target, get a slip aimed at it, and the
 });
 await test("strengthen replaces the weakest pick with a likelier one and keeps the slip's size", async () => {
   stubPredicted("open"); fresh();
-  const gen = withDrawer(SlipGenerator({ isVip: true }));
+  const gen = withDrawer(SlipGenerator({ revealMs: 600, isVip: true }));
   await settle();
   slide(gen, "Number of games", 3);
   clickText(gen, /Generate slip/); await settle(900);
@@ -174,7 +177,7 @@ console.log(`\n${passed} passed`);
 
 await test("no \"null\" text is printed on a slip", async () => {
   stubPredicted("open"); fresh();
-  const gen = withDrawer(SlipGenerator({ isVip: true }));
+  const gen = withDrawer(SlipGenerator({ revealMs: 600, isVip: true }));
   await settle();
   clickText(gen, /Generate slip/); await settle(900);
   assert.doesNotMatch(words(gen), /null/);

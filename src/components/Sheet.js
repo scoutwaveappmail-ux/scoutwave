@@ -133,6 +133,17 @@ export function createSheet({ title = "", label, onClose } = {}) {
   content.addEventListener("touchend", () => { touchY = null; release(); });
   content.addEventListener("touchcancel", () => { touchY = null; release(); });
 
+  // iPhone Safari scrolls the page behind a drawer despite overflow:hidden, so a swipe that has nothing to
+  // scroll inside the drawer is stopped here. Sideways rows and sliders still move.
+  wrap.addEventListener?.("touchmove", (event) => {
+    for (let el = event.target; el && el !== wrap; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return;
+      if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return;
+      if (el.type === "range") return;
+    }
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false });
+
   backdrop.addEventListener("click", () => close());
   closeButton.addEventListener("click", () => close());
   document.addEventListener("keydown", onKey, true);

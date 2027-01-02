@@ -11,8 +11,8 @@ import { sameMatch } from "./sameMatch.js";
 //
 // When accounts are switched on (flag "serverEntitlements") the server decides who may see a pick: the answer is
 // either the full prediction or the locked teaser, never the pick itself.
-const serverCache = new Map(); // fixtureId -> { full } | { locked, at } | null
-const LOCKED_REMEMBERED_MS = 30_000; // a lock may just be a hiccup (or a purchase); ask again soon
+const serverCache = new Map(); // fixtureId -> { full } | { locked, at } | { missing, at }
+const LOCKED_REMEMBERED_MS = 30_000; // a lock (or no pick yet) may have changed; ask again soon
 let queue = null;
 
 // Unlocking a tip or becoming Premium changes the answers: forget the old ones.
@@ -27,7 +27,7 @@ async function authHeader() {
 
 function fromServer(id) {
   const have = serverCache.get(id);
-  if (serverCache.has(id) && !(have?.locked && Date.now() - have.at > LOCKED_REMEMBERED_MS)) return Promise.resolve(have);
+  if (have && !((have.locked || have.missing) && Date.now() - have.at > LOCKED_REMEMBERED_MS)) return Promise.resolve(have);
   if (!queue) {
     const batch = { ids: new Set(), waiters: [] };
     queue = batch;
@@ -46,7 +46,7 @@ function fromServer(id) {
         } catch { data = null; } // offline or no server tracking yet: shown as no prediction for now, asked again next time
         for (const fid of ids) {
           if (!data) continue; // not cached: try again next time
-          serverCache.set(fid, data.predictions?.[fid] ? { full: data.predictions[fid] } : data.locked?.[fid] ? { locked: data.locked[fid], at: Date.now() } : null);
+          serverCache.set(fid, data.predictions?.[fid] ? { full: data.predictions[fid] } : data.locked?.[fid] ? { locked: data.locked[fid], at: Date.now() } : { missing: true, at: Date.now() });
         }
       }
       batch.waiters.forEach((w) => w());

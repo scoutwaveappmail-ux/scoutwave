@@ -1,5 +1,4 @@
 import { h, text } from "../utils/h.js";
-import { leaguePriority } from "../predictions/tiers.js";
 import { getFixturesByDate, peekFixturesByDate } from "../api/footballApi.js";
 import { localDateISO, groupByLeague, isLive, statusLabel } from "../utils/fixtures.js";
 import { observeFixtures } from "../liveAlerts.js";
@@ -34,8 +33,6 @@ function leagueSection(group, props) {
   ]);
 }
 
-// All matches, or only the matches with a stored prediction. Kept here so it survives a redraw or a change of day.
-let matchFilter = "all";
 let statusFilter = "all";
 let marketFilter = "1x2";
 const currentMarket = () => marketFilter;
@@ -70,18 +67,14 @@ export function HomeScreen(props) {
     content,
   ]);
 
-  // One row: "Predicted" is its own on/off switch, so it combines with any status chip.
   function statusBar() {
-    const canPredict = isFeatureOn("predictions");
-    if (!canPredict) matchFilter = "all";
     const bar = h("div", { className: "status-chips", role: "group", "aria-label": "Filter matches" });
     const redraw = () => { paint(); if (loaded) showRows(lastRows); };
     const chip = (label, pressed, onClick) => text("button", { type: "button", "aria-pressed": String(pressed), onClick }, label);
     // Chips are updated in place after the first draw, so a swiped row never jumps back when one is tapped.
     const paint = () => { const next = [
-      canPredict ? chip("Predicted", matchFilter === "predicted", () => { matchFilter = matchFilter === "predicted" ? "all" : "predicted"; redraw(); }) : null,
       ...STATUS_VIEWS.map(([id, label]) => chip(label, statusFilter === id, () => { statusFilter = id; redraw(); })),
-    ].filter(Boolean);
+    ];
       if (!bar.children.length) bar.append(...next);
       else next.forEach((b, i) => bar.children[i].setAttribute("aria-pressed", b.getAttribute("aria-pressed")));
     };
@@ -130,7 +123,7 @@ export function HomeScreen(props) {
         // list, a match that only changed status has just its own row replaced.
         const ids = (list) => list.map((fx) => fx.fixture?.id).sort().join(",");
         const changed = shape(rows) !== shape(lastRows);
-        if (changed && (ids(rows) !== ids(lastRows) || statusFilter !== "all" || matchFilter !== "all")) return void showRows(rows);
+        if (changed && (ids(rows) !== ids(lastRows) || statusFilter !== "all")) return void showRows(rows);
         const before = new Map(lastRows.map((fx) => [fx.fixture?.id, fx.fixture?.status?.short]));
         const fresh = new Map(rows.map((fx) => [fx.fixture?.id, fx]));
         // The same objects are kept and updated, so rows still waiting to be drawn get the new numbers too.
@@ -192,24 +185,12 @@ export function HomeScreen(props) {
       }
       return node;
     };
-    const draw = (list, rankOf) => {
-      appendInPieces(content, groupByLeague(list, rankOf), section, { first: 10, isStale: () => mine !== drawn });
+    const draw = (list) => {
+      appendInPieces(content, groupByLeague(list), section, { first: 10, isStale: () => mine !== drawn });
     };
     const none = (message) => content.appendChild(h("div", { className: "empty-state" }, message));
     if (!wanted.length) return void none(`No ${label.toLowerCase()} matches on this day.`);
-    if (matchFilter !== "predicted") return void draw(wanted);
-    content.setAttribute("aria-busy", "true");
-    content.append(SkeletonMatchList({ leagues: 2, rows: 3 }));
-    // Locked (Premium) predictions count too: the match has one, even if the pick is hidden.
-    import("../predictions/engine.js").then(async (engine) => {
-      const found = await Promise.all(wanted.map((fx) => engine.predictFixture(fx)));
-      if (mine !== drawn) return;
-      content.replaceChildren();
-      content.removeAttribute("aria-busy");
-      const list = wanted.filter((_, i) => found[i]);
-      if (list.length) draw(list, leaguePriority);
-      else content.appendChild(h("div", { className: "empty-state" }, "No predicted matches for this day."));
-    }).catch((error) => { if (mine === drawn) showError(error); });
+    draw(wanted);
   }
 
   function showError(error) {

@@ -10,7 +10,7 @@ create table if not exists public.entitlements (
   user_id         uuid primary key references auth.users(id) on delete cascade,
   is_vip          boolean     not null default false,
   vip_until       timestamptz,                       -- null while is_vip = true means "no end date"
-  coins           integer     not null default 8 check (coins >= 0),
+  coins           integer     not null default 0 check (coins >= 0),
   unlocked_themes text[]      not null default '{}',
   unlocked_tips   bigint[]    not null default '{}',
   version         bigint      not null default 0,    -- optimistic concurrency: a write only lands if nobody else wrote first

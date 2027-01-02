@@ -67,7 +67,7 @@ await test("ads are on by default, switchable from the admin, and hidden for Pre
   const { validateConfig, KNOWN_FLAGS } = await import("../api/_admin.js");
   assert.ok(KNOWN_FLAGS.includes("ads"));
   assert.equal(validateConfig({ flags: { ads: false } }).flags.ads, false);
-  assert.ok(/!store\.getState\(\)\.isVip/.test(read("src/components/AdSlot.js")));
+  assert.ok(/!\(isVip && \(isPro \|\| isProPlus\)\)/.test(read("src/components/AdSlot.js")));
 });
 await test("the privacy policy tells people about the ad network", async () => {
   const { PRIVACY_SECTIONS } = await import("../src/legalContent.js");

@@ -1,3 +1,38 @@
+# Changes: new logo and two fixes
+- Pro and Pro Plus cards show the ChatGPT, Claude, Gemini and Cursor logos beside MCP access.
+- New app icon, favicon, logo mark and link preview image.
+- A match with no prediction yet is asked about again after 30 seconds, not only after a reload.
+- The VIP tips timer stops when the screen is left within its first minute.
+
+# Changes: clearer prediction line
+- Match cards show the tip in words with its chance, then the predicted score, or Correct / Missed after the match.
+
+# Changes: coins and filters
+- New accounts start with 0 coins (run supabase/migrations/009_zero_starting_coins.sql). Existing balances are unchanged.
+- Removed the "Predicted" filter from the Games list.
+
+# Changes: no coins for played matches
+- Spending coins on a match whose pick is already free is refused, and nothing is charged.
+
+# Changes: VIP list after kick-off
+- A match leaves VIP tips within a minute of kicking off, even if the screen stays open.
+
+# Changes: picks open after the match
+- Free users see a match's pre-match prediction once its result is recorded. Upcoming and live matches stay locked.
+
+# Changes: bottom ad
+- A 320x50 banner is fixed above the tab bar, with a close button. Hidden on sign-in, Premium and coins, and for Pro and Pro Plus.
+
+# Changes: VIP and slip fixes
+- Top picks, Banker and High scoring search all of today's matches, not only the first 12.
+- A pick close to kick-off is no longer marked "Prediction changed".
+- The minute-by-minute check no longer redraws over a slip being built.
+
+# Changes: VIP logos
+- The match list keeps logos stored on any model's row for a match, and accepts http logo addresses as https.
+- Slip Generator shows club initials when a logo is missing or fails.
+- VIP and slip crests sit on a white plate so dark logos show in dark mode.
+
 # Changes: 1X2 and correct score
 - New ratings-v4 model (shadow) and blend-v1 (model + market + outside tips), outside full-time tip import, RPS and shown-score grading.
 - Off until set: PREDICT_SERVE_MODEL, PREDICT_PICK_SCORE_SINCE. Details and backtest: docs/MODEL_V4.md.

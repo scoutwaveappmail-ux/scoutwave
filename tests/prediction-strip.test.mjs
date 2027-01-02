@@ -17,18 +17,16 @@ const fx = (short = "NS", goals = {}, ft) => ({ fixture: { id: 9, date: "2026-11
 const pred = { confidence: "high", pick: "home", pickProb: 52, probs: { home: 52, draw: 26, away: 22 }, likelyScore: { home: 2, away: 1 } };
 const { PredictionStrip, predictionSummary, outcomeOf } = await import("../src/components/PredictionStrip.js");
 
-await test("an upcoming match shows the three chances, the pick filled in, and the likely score", () => {
+await test("an upcoming match reads: the tip in words, its chance, then the predicted score", () => {
   const s = PredictionStrip(pred, fx());
-  assert.equal(words(s), "1 52% X 26% 2 22% Pred 2\u20131");
-  const chips = all(s).filter((n) => /ps-chip/.test(n.className));
-  assert.deepEqual(chips.map((c) => c.className), ["ps-chip is-pick", "ps-chip", "ps-chip"]);
+  assert.equal(words(s).replace(/ /g, ""), "Arsenaltowin52%Predicted2\u20131");
   assert.equal(s.attrs["aria-hidden"], "true", "the row is one button: its label carries the words");
 });
 await test("a finished match says whether the pick was right (90-minute result)", () => {
   const hit = PredictionStrip(pred, fx("FT", { home: 2, away: 1 }, { home: 2, away: 1 }));
-  assert.ok(all(hit).some((n) => n.className === "ps-chip is-pick hit")); assert.ok(all(hit).some((n) => n.className === "ps-result hit"));
+  assert.ok(all(hit).some((n) => n.className === "ps-result hit"));
   const miss = PredictionStrip(pred, fx("FT", { home: 0, away: 1 }, { home: 0, away: 1 }));
-  assert.ok(all(miss).some((n) => n.className === "ps-chip is-pick miss")); assert.ok(all(miss).some((n) => n.className === "ps-result miss"));
+  assert.ok(all(miss).some((n) => n.className === "ps-result miss"));
   // went to extra time: the 90-minute score (a draw) counts, not the final goals
   assert.equal(outcomeOf(fx("AET", { home: 2, away: 1 }, { home: 1, away: 1 })), "draw");
   assert.ok(!all(PredictionStrip(pred, fx("1H", { home: 1, away: 0 }))).some((n) => /hit|miss/.test(n.className)), "no verdict while it is being played");
@@ -44,7 +42,7 @@ await test("nothing to show, nothing drawn; the screen-reader sentence says what
   assert.equal(PredictionStrip(null, fx()), null); assert.equal(PredictionStrip({ confidence: "low" }, fx()), null);
   assert.equal(predictionSummary(pred, fx()), "Prediction: Arsenal, 52 percent");
   assert.equal(predictionSummary({ ...pred, pick: "draw" }, fx()), "Prediction: a draw, 26 percent");
-  assert.equal(predictionSummary(pred, fx("FT", { home: 2, away: 0 })), "Prediction: Arsenal, 52 percent, correct, Score missed");
+  assert.equal(predictionSummary(pred, fx("FT", { home: 2, away: 0 })), "Prediction: Arsenal, 52 percent, correct");
   assert.equal(predictionSummary({ locked: true, confidence: "high" }, fx()), "Premium prediction, high confidence");
 });
 

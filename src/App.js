@@ -347,6 +347,9 @@ function render() {
     lastRenderError = null;
     window.__scoutwaveBooted = true;
     syncNavBars();
+    // The fixed bottom banner. Not on sign-in, Premium or coins.
+    const noAds = state.tab === "auth" || state.tab === "premium" || state.tab === "coins";
+    import("./components/AdSlot.js").then((m) => m.syncAdDock(noAds)).catch(() => {});
     // Tall ads beside the column (wide screens only), kept outside #root so a re-render never reloads them. Not on sign-in, Premium or coins.
     if (window.matchMedia?.("(min-width:1360px)").matches) {
       const quiet = state.tab === "auth" || state.tab === "premium" || state.tab === "coins";

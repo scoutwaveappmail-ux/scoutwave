@@ -72,9 +72,9 @@ const marked = () => { try { return window.localStorage.getItem(MARK) === "1"; }
 // Signed out: account Premium and coins must not linger on the device. (Premium only ever comes from an account.)
 export function clearIfSignedOut() {
   const state = store.getState();
-  if (state.authUser || !(marked() || (state.isVip && isFeatureOn("serverEntitlements")))) return;
+  if (state.authUser || !(marked() || ((state.isVip || state.coins > 0) && isFeatureOn("serverEntitlements")))) return;
   mark(false);
-  store.setState({ isVip: false, isProPlus: false, isPro: false, coins: 8, unlockedThemes: [], unlockedMatchIds: [], fxTheme: null });
+  store.setState({ isVip: false, isProPlus: false, isPro: false, coins: 0, unlockedThemes: [], unlockedMatchIds: [], fxTheme: null });
 }
 
 export async function syncEntitlements() {

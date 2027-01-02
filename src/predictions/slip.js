@@ -99,7 +99,7 @@ export function summarise(picks) {
 // locked (picks to keep: they stay whatever the filters say, unless the match has started), skip (match ids to avoid), now }.
 // Returns { picks, totalOdds, winChance, short } where short is how many of the wanted games could not be filled.
 export function buildSlip(pool, options = {}) {
-  const wanted = Math.max(MIN_GAMES, Math.min(MAX_GAMES, Math.round(options.games ?? 2)));
+  const wanted = Math.max(MIN_GAMES, Math.round(options.games ?? 2));
   const now = options.now ?? Date.now();
   const kept = (options.locked || []).filter((c) => startsLater(c, now)).slice(0, wanted);
   const taken = new Set([...(options.skip || []), ...kept.map((c) => c.fixtureId)]);
@@ -144,7 +144,7 @@ export function swapPick(pool, picks, index, options = {}) {
 // When a slip can't be filled, the smallest change that would fill it: { label, patch } (patch is merged into the
 // settings), or null if nothing helps. Tried in order: lower the minimum odds, all leagues, all bet types, a riskier level.
 export function relaxSuggestion(pool, options) {
-  const wanted = Math.max(MIN_GAMES, Math.min(MAX_GAMES, Math.round(options.games ?? 2)));
+  const wanted = Math.max(MIN_GAMES, Math.round(options.games ?? 2));
   const have = buildSlip(pool, options).picks.length;
   if (have >= wanted) return null;
   const order = Object.keys(RISKS), next = order[order.indexOf(options.risk || "safe") + 1];
@@ -256,6 +256,8 @@ export function refreshPicks(pool, picks, now = Date.now()) {
     const found = byId.get(c.fixtureId);
     const fx = found?.fx || c.fx;
     if (Date.parse(fx.fixture?.date) <= now) return { ...c, fx, status: "started" };
+    // The server stops listing a match 5 minutes before kick-off. That is not a changed prediction.
+    if (!found && Date.parse(fx.fixture?.date) <= now + START_BUFFER_MS) return c;
     const fresh = found && candidatesFor(found.prediction, fx, [c.type]).find((x) => x.pick === c.pick);
     return fresh ? { ...fresh, status: undefined } : { ...c, fx, status: "changed" };
   });

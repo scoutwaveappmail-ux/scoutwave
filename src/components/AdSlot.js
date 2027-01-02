@@ -2,7 +2,7 @@
 //  - allow-same-origin is safe only because the frame is on ads.myscoutwave.com, a different origin from the app;
 //  - allow-popups(-to-escape-sandbox): so a tap on an ad can open the advertiser's page normally;
 //  - no top navigation is granted, which stops ordinary redirect ads.
-// An ad never shows for Premium members, or when the "ads" switch is off in the admin dashboard
+// An ad never shows for Pro and Pro Plus members (Lite members and free users see ads), or when the "ads" switch is off in the admin dashboard
 // (Remote config > Flags). It is always labelled, and its height is reserved so nothing jumps when it loads.
 import { h, text } from "../utils/h.js";
 import { store } from "../store.js";
@@ -11,14 +11,17 @@ import { pickUnit, frameUrl, AD_UNITS, AD_ORIGIN } from "../ads.js";
 
 const SANDBOX = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox";
 
-export const adsAllowed = () => isFeatureOn("ads") && !store.getState().isVip;
+export const adsAllowed = () => {
+  const { isVip, isPro, isProPlus } = store.getState();
+  return isFeatureOn("ads") && !(isVip && (isPro || isProPlus));
+};
 
 // An ad frame that could not load its ad asks for its space to be removed. Only a sandboxed ad frame of ours is believed.
 window.addEventListener?.("message", (event) => {
   if (event.origin !== AD_ORIGIN) return;
   const sender = [...document.querySelectorAll("iframe.ad-frame")].find((node) => node.contentWindow === event.source);
   if (event.data === "scoutwave-ad-ready") sender?.setAttribute("data-ready", "");
-  if (event.data === "scoutwave-ad-failed") sender?.closest(".ad-slot, .ad-rail")?.remove();
+  if (event.data === "scoutwave-ad-failed") sender?.closest(".ad-slot, .ad-rail, .ad-dock")?.remove();
 });
 
 // A frame that loaded without saying it is ready is showing something else (a "page not found"): close the space.
@@ -37,7 +40,7 @@ function frame(unit) {
     referrerpolicy: "strict-origin-when-cross-origin",
   });
   node.addEventListener("load", () => window.setTimeout(() => {
-    if (!node.hasAttribute("data-ready")) node.closest(".ad-slot, .ad-rail")?.remove();
+    if (!node.hasAttribute("data-ready")) node.closest(".ad-slot, .ad-rail, .ad-dock")?.remove();
   }, READY_WAIT_MS));
   return node;
 }
@@ -77,4 +80,23 @@ export function syncAdRails(quiet = false) {
     document.body.appendChild(railHost);
   }
   railHost.hidden = !!quiet;
+}
+
+// One banner fixed above the tab bar, with a close button. Kept outside #root so a re-draw never reloads the ad.
+// Closing it hides it until the app is opened again.
+let dock = null, dockClosed = false;
+
+export function syncAdDock(quiet = false) {
+  if (!adsAllowed() || dockClosed) { dock?.remove(); dock = null; return; }
+  if (!dock) {
+    if (quiet) return; // nothing is loaded on a screen that wouldn't show it
+    const unit = AD_UNITS.banner320;
+    dock = h("aside", { className: "ad-dock", "aria-label": "Advertisement" }, [
+      text("span", { className: "ad-label" }, "Ad"),
+      h("button", { type: "button", className: "ad-dock-close", "aria-label": "Close ad", onClick: () => { dockClosed = true; dock?.remove(); dock = null; } }, "\u00d7"),
+      h("div", { className: "ad-box", style: { width: unit.w + "px", height: unit.h + "px" } }, [frame(unit)]),
+    ]);
+    document.body.appendChild(dock);
+  }
+  dock.hidden = !!quiet;
 }

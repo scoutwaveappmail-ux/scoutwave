@@ -403,7 +403,7 @@ function shell({ meta, heading, body, jsonLd, origin, path, status = 200 }) {
   meta = { ...meta, title: fitTitle(meta.title) };
   const url = origin + (path === "/" ? "/" : path);
   const hasImage = meta.image && /^https:\/\//.test(meta.image);
-  const image = hasImage ? meta.image : origin + "/icons/og-image.png";
+  const image = hasImage ? meta.image : origin + "/icons/og-image.png?v=2";
   const noindex = meta.noindex || status === 404;
   const verify = [["google-site-verification", env("GOOGLE_SITE_VERIFICATION")], ["msvalidate.01", env("BING_SITE_VERIFICATION")]].filter(([, v]) => v);
   const twitter = env("TWITTER_SITE").replace(/^@?/, "@");

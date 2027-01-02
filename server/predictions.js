@@ -57,6 +57,9 @@ export function firstRows(found, since = Date.parse(process.env.PREDICT_STATISTI
   return [...first.values()];
 }
 
+// Matches that have been played (a final result is recorded): their pre-match pick is open to everyone.
+export const playedIds = (found) => new Set(found.filter((r) => r.status === "graded").map((r) => Number(r.fixture_id)));
+
 // What a person who may see the pick receives. `markets` (exact, from the stored score grid) is added; the grid itself never is.
 export function shownPrediction(r, order) {
   const { half, ...stored } = r.prediction || {}; // settings for the half markets: used here, not sent
@@ -73,15 +76,16 @@ export default async function handler(req, res) {
   try {
     const enforce = (await readConfig({ fresh: true })).flags.serverEntitlements === true; // fresh: turning the gate on must not wait for a cache
     const mayView = await entitlementCheck(req, enforce);
-    const found = (await sb(`/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&fixture_id=in.(${q.ints(ids)})&select=fixture_id,model,made_at,kickoff,prediction,note,matrix`)) || [];
+    const found = (await sb(`/rest/v1/predictions?model=in.(${q.words(ALL_NAMES)})&fixture_id=in.(${q.ints(ids)})&select=fixture_id,model,made_at,kickoff,status,prediction,note,matrix`)) || [];
     const rows = firstRows(found);
+    const played = playedIds(found);
 
     // Rank among what was asked for, strongest first: lets the app order a feed without revealing a number.
     const order = new Map([...rows].sort((a, b) => (b.prediction?.pickProb ?? 0) - (a.prediction?.pickProb ?? 0)).map((r, i) => [Number(r.fixture_id), i]));
     const predictions = {}, locked = {};
     for (const r of rows) {
       const id = Number(r.fixture_id);
-      if (mayView(id)) predictions[id] = shownPrediction(r, order.get(id));
+      if (mayView(id) || played.has(id)) predictions[id] = shownPrediction(r, order.get(id));
       else locked[id] = { confidence: confidenceFor(r.prediction), order: order.get(id) };
     }
     if (enforce) {

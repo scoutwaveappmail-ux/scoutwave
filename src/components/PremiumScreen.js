@@ -9,6 +9,9 @@ const PLAN_BADGE={lite:["blue","Blue"],pro:["red","Red"],plus:["gold","Gold"]};
 const FEATURES=["Every match prediction","Slip Generator","Full odds comparison"];
 const PRO_FEATURES=["Water theme","AI assistant access (MCP)"]; // not in Lite
 const PRO_PLANS=["pro","plus"];
+// The assistants the MCP link works in, shown as a stack beside that feature.
+const AI_APPS=[["chatgpt","ChatGPT"],["claude","Claude"],["gemini","Gemini"],["cursor","Cursor"]];
+const mcpLine=f=>h("li",{className:"plan-mcp-line"},[text("span",{},f),h("span",{className:"plan-ai-stack",role:"img","aria-label":"Works with "+AI_APPS.map(a=>a[1]).join(", ")},AI_APPS.map(([id])=>h("img",{src:"/src/assets/ai/"+id+".png",alt:"",width:18,height:18,decoding:"async"})))]);
 const badgeLine=p=>{const[tier,colour]=PLAN_BADGE[p.id];return h("li",{className:"plan-badge-line"},[text("span",{},colour+" verification tick"),h("span",{className:"plan-badge"},[VerifiedBadge({size:18,tier})])]);};
 export function PremiumScreen({isVip,isPro,isProPlus,live,onSubscribe,onOpenThemes,onBack}){
  if(isVip)return h("main",{className:"screen premium-screen"},[
@@ -41,7 +44,7 @@ export function PremiumScreen({isVip,isPro,isProPlus,live,onSubscribe,onOpenThem
   text("h2",{className:"plan-name"},p.name),
   h("div",{className:"plan-price"},[text("strong",{},naira(p[period])),text("small",{},"per "+period)]),
   period==="year"?text("small",{className:"plan-save"},"Save "+naira(YEARLY_DISCOUNT)+", about "+naira(Math.round(p.year/12))+" a month"):null,
-  h("ul",{className:"plan-features"},[...FEATURES.map(f=>text("li",{},f)),...(PRO_PLANS.includes(p.id)?PRO_FEATURES.map(f=>text("li",{},f)):[]),badgeLine(p)]),
+  h("ul",{className:"plan-features"},[...FEATURES.map(f=>text("li",{},f)),...(PRO_PLANS.includes(p.id)?["No ads",...PRO_FEATURES].map(f=>f.endsWith("(MCP)")?mcpLine(f):text("li",{},f)):[text("li",{className:"plan-ads"},"Includes ads")]),badgeLine(p)]),
   h("button",{type:"button",className:"plan-choose",onClick:()=>onSubscribe(p.id+({week:":1w",month:":1m",year:":1y"})[period])},[document.createTextNode("Choose "+p.name.replace("Scoutwave ",""))])
  ])));list.scrollLeft=left;};
  const tabs=["week","month","year"].map(id=>h("button",{type:"button",role:"radio","aria-checked":String(id===period),className:id===period?"active":"",onClick:()=>{period=id;tabs.forEach((b,i)=>{const on=["week","month","year"][i]===id;b.className=on?"active":"";b.setAttribute("aria-checked",String(on));});paint();}},({week:"Weekly",month:"Monthly",year:"Yearly"})[id]));
