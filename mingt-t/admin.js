@@ -672,7 +672,7 @@ async function viewConfig(main) {
         el("div", { class: "field" }, [el("label", { for: "tip-cost", text: "Unlock one tip (coins)" }), input({ id: "tip-cost", type: "number", min: "0", max: "500", step: "1" }, () => draft.tipCost, (v) => { draft.tipCost = v === "" ? "" : Number(v); })]),
         el("h2", { text: "Theme prices (coins)" }),
         el("div", { class: "grid" }, ["fire", "ice", "bubbles"].map((k) => el("div", { class: "field" }, [el("label", { for: "px-" + k, text: k[0].toUpperCase() + k.slice(1) }), input({ id: "px-" + k, type: "number", min: "0", max: "5000", step: "1" }, () => draft.fxPrices[k], (v) => { draft.fxPrices[k] = v === "" ? "" : Number(v); })]))),
-        el("p", { class: "sub", text: "Water is part of Premium and cannot be bought with coins." }),
+        el("p", { class: "sub", text: "Water is part of Pro and Pro Plus and cannot be bought with coins." }),
       ]),
       el("div", { class: "savebar" }, [save, revert, status]),
     ])

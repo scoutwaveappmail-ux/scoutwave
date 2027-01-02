@@ -75,20 +75,32 @@ function eventsCard(events, fx) {
   const items = [...events].sort((a, b) => when(a) - when(b)).map((e) => {
     const type = String(e.type || "").toLowerCase();
     const goal = isScoredGoal(e);
-    if (!goal && type !== "card") return null;
+    const sub = type === "subst";
+    if (!goal && !sub && type !== "card") return null;
     let away = e.team?.id === fx.teams?.away?.id;
     if (goal) {
       away = sides.get(e) === "away";
       score[away ? "away" : "home"]++;
     }
-    return { goal, node: h("li", { className: "mo-event" + (away ? " away" : "") + (goal ? " goal" : "") }, [
+    return { goal, first: (e.time?.elapsed ?? 0) <= 45, node: h("li", { className: "mo-event" + (away ? " away" : "") + (goal ? " goal" : "") }, sub ? [
+      text("span", { className: "mo-minute mono" }, (e.time?.elapsed ?? "\u2013") + (e.time?.extra ? "+" + e.time.extra : "") + "'"),
+      // Provider convention: "player" is leaving, "assist" is coming on.
+      h("span", { className: "mo-subs" }, [[e.assist?.name, "on", "\u2192", "On: "], [e.player?.name, "off", "\u2190", "Off: "]].filter(([name]) => name).map(([name, kind, arrow, say]) => h("span", { className: "mo-sub " + kind, "aria-label": say + name }, [text("i", { "aria-hidden": "true" }, arrow), text("span", {}, name)]))),
+    ] : [
       text("span", { className: "mo-minute mono" }, (e.time?.elapsed ?? "\u2013") + (e.time?.extra ? "+" + e.time.extra : "") + "'"),
       goal ? text("strong", { className: "mo-score mono" }, `${score.home}-${score.away}`) : h("span", { className: "mo-cardmark" + (isRedCard(e) ? " red" : ""), role: "img", "aria-label": e.detail || "Card" }),
       text("span", { className: "mo-player" }, e.player?.name || ""),
     ]) };
   }).filter(Boolean).reverse();
   if (!items.length) return null;
-  const list = h("ul", { className: "mo-events" }, items.map((i) => i.node));
+  const nodes = items.map((i) => i.node);
+  // Newest first, so the half-time line sits just above the first half's events.
+  const ht = fx.score?.halftime;
+  if (Number.isFinite(ht?.home) && !["1H", "HT"].includes(fx.fixture?.status?.short)) {
+    const at = items.findIndex((i) => i.first);
+    nodes.splice(at < 0 ? nodes.length : at, 0, h("li", { className: "mo-break goal" }, [text("span", {}, `HT ${ht.home}-${ht.away}`)]));
+  }
+  const list = h("ul", { className: "mo-events" }, nodes);
   const only = h("button", { type: "button", className: "mo-toggle", "aria-pressed": "false", onClick: () => {
     const on = only.getAttribute("aria-pressed") !== "true";
     only.setAttribute("aria-pressed", String(on));

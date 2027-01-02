@@ -6,7 +6,7 @@ import { fxPriceOverride, REMOTE_EVENT } from "./remoteConfig.js";
 
 export const FX_THEMES = [
   { id: "fire", name: "Fire", icon: "flame", price: 50, blurb: "Embers drift up from a molten glass bar." },
-  { id: "water", name: "Water", icon: "droplet", vip: true, blurb: "Ripples and droplets over rolling waves. Included with Premium." },
+  { id: "water", name: "Water", icon: "droplet", vip: true, blurb: "Ripples and droplets over rolling waves. Included with Pro and Pro Plus." },
   { id: "ice", name: "Ice", icon: "snowflake", price: 40, blurb: "Frosted glass with a cold shimmer and falling crystals." },
   { id: "bubbles", name: "Bubbles", icon: "bubbles", price: 30, blurb: "Iridescent bubbles float up as you glide across the bar." },
 ];
@@ -16,11 +16,11 @@ export const fxPriceOf = (theme) => (theme?.vip ? null : fxPriceOverride(theme?.
 
 export const fxThemeById = (id) => FX_THEMES.find((t) => t.id === id) || null;
 
-// Water belongs to Premium; the rest are bought once with coins.
+// Water belongs to active Pro and Pro Plus members (not Lite); the rest are bought once with coins.
 export function fxEntitled(state, id) {
   const theme = fxThemeById(id);
   if (!theme) return false;
-  return theme.vip ? !!state.isVip : (state.unlockedThemes || []).includes(id);
+  return theme.vip ? !!(state.isVip && (state.isPro || state.isProPlus)) : (state.unlockedThemes || []).includes(id);
 }
 
 // The theme that is actually on screen (a saved choice stops applying if its

@@ -2290,6 +2290,10 @@ html[data-fx] .pred-badge{color:var(--text)}
 .ios-match-row .ios-score{min-width:24px;text-align:center;font-size:15px;font-weight:800}
 .ios-match-row .pred-strip:not(.is-locked){gap:6px;margin-top:11px;padding-right:0;flex-wrap:nowrap}
 .ios-match-row .pred-strip .ps-chip,.ios-match-row .pred-strip .ps-sk{flex:1 1 0;min-width:0;justify-content:center;border-radius:8px;padding-inline:4px}
+/* A chip is never narrower than its own text: whatever doesn't fit moves to the next line instead of overlapping. */
+.ios-match-row .pred-strip:not(.is-locked){flex-wrap:wrap}
+.ios-match-row .pred-strip .ps-chip{flex:1 0 auto;min-width:max-content;padding-inline:6px}
+.ios-match-row .pred-strip:has(.ps-result) .ps-score small{display:none}
 .ios-match-row .pred-strip .ps-score{margin-left:2px}
 .ios-match-row .pred-strip:has(.ps-mark){flex-wrap:wrap}
 
@@ -2316,6 +2320,8 @@ html[data-fx] .pred-badge{color:var(--text)}
 .slip-steps-names button{width:24px;min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit}
 .slip-steps-names button.on{color:var(--accent-text);font-weight:800}
 .slip-steps-names{padding:0 2px;margin-top:-6px}
+.slip-odds-names{padding:0}
+.slip-steps-names.slip-odds-names button{width:28px}
 .slip-steps-input:active::-webkit-slider-thumb{box-shadow:0 0 0 8px var(--accent-glow)}
 .slip-steps-input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:999px}
 @media (prefers-reduced-motion:no-preference){.slip-steps-rail::after{transition:width .15s}.slip-steps-input::-webkit-slider-thumb{transition:box-shadow .15s}}
@@ -2685,7 +2691,6 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .slip-filter-summary{display:block;font-size:13px;font-weight:400;color:var(--text-muted)}
 .slip-summary{border-left:6px solid var(--accent)}
 .slip-running{display:block;font-size:12px;color:var(--text-muted)}
-.slip-record{margin:12px 16px 0;font-size:13px;color:var(--text-muted)}
 .slip-range{--pos:0;-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;padding:0;border:0;background:transparent;}
 .slip-range::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:linear-gradient(90deg,var(--accent) calc(14px + (100% - 28px) * var(--pos)),var(--border) 0)}
 .slip-range::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.35)}
@@ -2761,11 +2766,48 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .slip-chance-value{padding:6px 16px;border-radius:12px;background:var(--accent-soft);color:var(--accent-text);font-size:17px;font-weight:700}
 .slip-link{justify-self:start;min-height:44px;color:var(--accent-text);font-size:15px;font-weight:600}
 .slip-link[hidden],.slip-group[hidden]{display:none}
-.slip-advanced{border-block:1px solid var(--border-soft)}
-.slip-advanced>summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0;font-size:16px;font-weight:600;list-style:none}
+/* Slip drawer and the bar that reopens it */
+.slip-drawer .share-sheet-card{background:var(--bg)}
+.slip-drawer .slip-result{padding:16px 16px calc(24px + var(--safe-bottom))}
+.slip-drawer .slip-result>*{min-width:0}
+.slip-drawer .slip-head h2{display:none}
+.slip-drawer .slip-summary{border-left:0}
+.slip-drawer .slip-pick.is-locked{box-shadow:none;background:var(--accent-soft)}
+.slip-bar{position:fixed;z-index:60;left:calc(var(--rail-w) + 12px);right:12px;bottom:calc(var(--tabbar-h) + var(--safe-bottom) + 10px);max-width:calc(var(--app-w,480px) - 24px);margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 14px 10px 10px;border-radius:18px;background:var(--surface);box-shadow:0 0 0 1px var(--border-soft),0 10px 30px rgba(0,0,0,.35);text-align:left}
+.slip-bar[hidden]{display:none}
+.slip-bar-icon{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:12px;background:var(--accent);color:var(--on-accent)}
+.slip-bar-copy{display:grid;flex:1;min-width:0}
+.slip-bar-copy strong{font-size:15px}
+.slip-bar-copy small{font-size:13px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.slip-generator:has(.slip-bar:not([hidden])){padding-bottom:96px}
+/* Small phones: a smaller wordmark, so the header buttons don't sit on top of it. */
+@media (max-width:374px){.home-logo,.home-title-wrap .wordmark-club{height:22px}}
+/* Slip tabs show their whole label on narrow phones, on two lines if needed. */
+.slip-generator .slip-risk button{white-space:normal;line-height:1.2;padding-inline:6px}
+/* Match page: underlined tabs, half time under the score, crest-score-crest header, substitutions in the feed. */
+html .match-page .detail-tabs.detail-tabs{margin:0 0 12px;padding:0 6px;gap:0;border:0;border-bottom:1px solid var(--border-soft);border-radius:0;background:var(--surface)}
+html .match-page .detail-tabs .detail-tab{flex:1 0 auto;min-height:46px;padding:10px 12px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;box-shadow:none}
+html .match-page .detail-tabs .detail-tab.active{background:none;color:var(--accent-text);border-bottom-color:var(--accent)}
+html .match-page .detail-tabs .detail-tab.active::before{display:none}
+.match-score-stack{display:grid;justify-items:center;gap:2px}
+.match-ht{font-size:13px;color:var(--text-muted)}
+.match-mini-crest{display:inline-block;vertical-align:middle;object-fit:contain}
+.match-mini-score{display:inline-block;vertical-align:middle;margin:0 18px;font-size:22px}
+.mo-subs{display:grid;gap:3px;min-width:0}
+.mo-sub{display:flex;align-items:center;gap:8px;font-size:14px}
+.mo-event.away .mo-sub{flex-direction:row-reverse}
+.mo-sub i{display:grid;place-items:center;flex:0 0 18px;height:18px;border-radius:50%;font-style:normal;font-size:12px;color:#fff;background:#1f9d48}
+.mo-sub.off i{background:#d93a3a}
+.mo-sub.on{color:#2fb35a}
+.mo-sub.off{color:#e5534b}
+.mo-break{display:flex;align-items:center;gap:12px;font-size:13px;font-weight:700}
+.mo-break::before,.mo-break::after{content:"";flex:1;height:1px;background:var(--border-soft)}
+.slip-advanced{border-radius:16px;background:var(--fill)}
+.slip-advanced>summary{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 14px;font-size:16px;list-style:none;cursor:pointer}
 .slip-advanced>summary::-webkit-details-marker{display:none}
-.slip-advanced>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--text-muted);border-bottom:2px solid var(--text-muted);transform:rotate(45deg);transition:transform .2s}
-.slip-advanced[open]>summary::after{transform:rotate(-135deg)}
+.slip-chevron{flex:0 0 20px;color:var(--text-muted);transition:transform .2s}
+.slip-advanced[open] .slip-chevron{transform:rotate(180deg)}
+.slip-advanced[open]>.slip-advanced-body{padding:4px 14px 14px}
 .slip-advanced-body{display:grid;gap:14px;padding:4px 0 14px}
 .slip-advice{display:grid;gap:8px;padding:14px 16px;border-radius:14px;background:rgba(255,159,10,.14)}
 .slip-advice p{margin:0;font-size:15px}
@@ -3073,7 +3115,7 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .vt-score{display:grid;justify-items:center}
 .vt-score strong{font-size:22px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
 .vt-score small{font-size:10px;color:var(--text-muted)}
-.vt-lock{display:grid;place-items:center;width:52px;height:44px;border:1px solid var(--accent);border-radius:12px;background:var(--accent-soft);color:var(--accent-text)}
+.vt-lock{display:grid;place-items:center;width:52px;height:44px;border:0;border-radius:12px;background:var(--accent-soft);color:var(--accent-text)}
 .vt-lock svg{width:20px;height:20px}
 .vt-odds{display:flex;justify-content:center;gap:8px;margin-top:10px}
 .vt-odds>span{flex:1;max-width:104px;display:flex;justify-content:space-between;padding:8px 12px;border-radius:10px;background:var(--fill);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -3092,8 +3134,32 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .vip-screen .vip-tabs button.active{background:linear-gradient(135deg,var(--accent),var(--accent-strong));color:var(--on-accent,#fff);box-shadow:0 4px 14px var(--accent-glow)}
 .vip-screen .vip-panel .vt-markets{gap:8px;margin:0 0 14px;padding:2px 16px;scroll-padding:0 16px}
 .vip-screen .vip-panel .vt-markets button{min-height:40px;padding:0 16px;border-radius:999px;background:var(--surface);color:var(--text-muted);font-size:14px;font-weight:600;box-shadow:inset 0 0 0 1px var(--separator);transition:background .18s,color .18s}
-.vip-screen .vip-panel .vt-markets button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-text);font-weight:700;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.vip-screen .vip-panel .vt-markets button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-text);font-weight:700;box-shadow:none}
 .vip-screen :is(.vip-tabs,.vt-markets) button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.mcp-card{display:grid;gap:10px;margin:14px 16px;padding:16px}
+.mcp-card p{margin:0;font-size:14px;line-height:1.45;color:var(--text-muted)}
+.mcp-link{width:100%;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:var(--fill);color:var(--text);font:inherit;font-size:16px}
+.mcp-link[hidden]{display:none}
+
+/* VIP page: no red glow under anything, in any theme. */
+.vip-screen{--accent-glow:transparent;--fx-app-glow:transparent}
+
+/* VIP tips: no red outlines. A selected or locked item is shown by its tint alone; keyboard focus rings stay. */
+.vip-screen :is(.slip-chip[aria-pressed="true"],.slip-pick.is-locked,.mode-card.selected){box-shadow:none;background:var(--accent-soft)}
+.vip-screen .slip-summary{border-left:0}
+
+/* VIP tips fixes: the day line lines up with the cards, and long club names get room instead of splitting or being cut. */
+.vip-screen .vt-summary{margin:0 16px;padding:2px 4px}
+.vip-screen .vt-match{padding-inline:6px}
+.vip-screen .vt-match .pred-matchup{align-items:start;grid-template-columns:minmax(0,1fr) minmax(88px,auto) minmax(0,1fr);gap:4px}
+.vip-screen .vt-match .vt-mid{align-self:center}
+.vip-screen .vt-match .pred-team span{-webkit-line-clamp:3;hyphens:auto}
+@media (max-width:359px){
+  .vip-screen .vt-match .pred-team{font-size:11.5px}
+  .vip-screen .vt-upsell{gap:8px}
+  .vip-screen .vt-upsell button{padding:0 12px}
+}
 
 /* =====================================================================================================================
    Responsive layout

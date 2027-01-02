@@ -36,6 +36,8 @@ function actionFor(theme, owned, isActive, props) {
   if (isActive) return h("span", { className: "fx-status" }, [h("i", { "data-lucide": "check" }), text("span", {}, "Active")]);
   if (owned) return h("button", { type: "button", className: "primary-button fx-action", onClick: () => props.onApply(theme.id) }, "Apply");
   if (theme.vip) {
+    // A Lite member already has Premium, so there is no "Get Premium" step to offer.
+    if (props.isVip) return h("span", { className: "fx-status" }, [h("i", { "data-lucide": "lock" }), text("span", {}, "Pro and Pro Plus")]);
     return h("button", { type: "button", className: "primary-button fx-action", onClick: props.onOpenPremium }, [h("i", { "data-lucide": "gem" }), text("span", {}, "Get Premium")]);
   }
   return h("button", { type: "button", className: "primary-button fx-action", onClick: () => props.onUnlock(theme.id) }, [
@@ -46,7 +48,7 @@ function actionFor(theme, owned, isActive, props) {
 }
 
 function card(theme, props) {
-  const owned = fxEntitled({ isVip: props.isVip, unlockedThemes: props.unlocked }, theme.id);
+  const owned = fxEntitled({ isVip: props.isVip, isPro: props.isPro, isProPlus: props.isProPlus, unlockedThemes: props.unlocked }, theme.id);
   const isActive = owned && props.active === theme.id;
   const price = fxPriceOf(theme);
   const short = !owned && !theme.vip && props.coins < price;
@@ -57,7 +59,7 @@ function card(theme, props) {
         h("div", { className: "fx-card-title" }, [
           h("i", { "data-lucide": theme.icon, "aria-hidden": "true" }),
           text("strong", {}, theme.name),
-          theme.vip ? text("span", { className: "fx-chip" }, "Premium") : owned ? null : text("span", { className: "fx-chip" }, "Locked"),
+          theme.vip ? text("span", { className: "fx-chip" }, "Pro") : owned ? null : text("span", { className: "fx-chip" }, "Locked"),
         ]),
         text("p", {}, theme.blurb),
         short ? text("small", { className: "fx-need" }, "You have " + props.coins + " coins. " + (price - props.coins) + " more needed.") : null,
@@ -88,6 +90,6 @@ export function ThemesScreen(props) {
       ]),
     ]),
     h("div", { className: "fx-list" }, FX_THEMES.map((theme) => card(theme, props))),
-    text("p", { className: "screen-note" }, "Coin themes are yours once unlocked. Water comes with Premium, along with the verified badge. Animations pause if your device is set to reduce motion, and they use more battery than the standard look."),
+    text("p", { className: "screen-note" }, "Coin themes are yours once unlocked. Water comes with Pro and Pro Plus. Animations pause if your device is set to reduce motion, and they use more battery than the standard look."),
   ]);
 }

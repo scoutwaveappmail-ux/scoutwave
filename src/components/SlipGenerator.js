@@ -1,8 +1,9 @@
 import { leaguePriority } from "../predictions/tiers.js";
 import { h, text } from "../utils/h.js";
 import { kickoffTime } from "../utils/fixtures.js";
-import { listPredicted, serverAccuracy } from "../predictions/engine.js";
+import { listPredicted } from "../predictions/engine.js";
 import { BET_TYPES, RISKS, MIN_GAMES, MAX_GAMES, ODDS_RANGE, buildSlip, buildDifferent, buildForTarget, strengthen, weakestIndex, swapPick, relaxSuggestion, summarise, refreshPicks, returnsFor, slipTier } from "../predictions/slip.js";
+import { createSheet } from "./Sheet.js";
 import { SkeletonRow } from "./Skeleton.js";
 import { showToast } from "../toast.js";
 import { safeMessage } from "../utils/errors.js";
@@ -39,6 +40,8 @@ const crest = (team) => (team?.logo ? h("img", { className: "pred-crest", src: t
 const fmt = (n) => n.toFixed(2);
 // The Generate button's own sparkle icon.
 const sparkles = () => h("svg", { viewBox: "0 0 24 24", width: "20", height: "20", "aria-hidden": "true" }, [h("path", { fill: "currentColor", d: "m14.04 9.137l-.886-3.099c-.332-1.16-1.976-1.16-2.308 0l-.885 3.099a1.2 1.2 0 0 1-.824.824l-3.099.885c-1.16.332-1.16 1.976 0 2.308l3.099.885a1.2 1.2 0 0 1 .824.824l.885 3.099c.332 1.16 1.976 1.16 2.308 0l.885-3.099a1.2 1.2 0 0 1 .824-.824l3.099-.885c1.16-.332 1.16-1.976 0-2.308l-3.099-.885a1.2 1.2 0 0 1-.824-.824m-8.143 7.37c-.289-.844-1.504-.844-1.792 0l-.025.087l-.297 1.188l-1.188.296c-.959.24-.96 1.603 0 1.843l1.188.297l.297 1.188c.24.959 1.602.959 1.842 0l.297-1.188l1.188-.297c.96-.24.96-1.603 0-1.843l-1.188-.296l-.297-1.188zM5 18.797a1 1 0 0 0 .204.202a1 1 0 0 0-.204.204a1 1 0 0 0-.203-.204A1 1 0 0 0 5 18.796m14.896-16.29c-.298-.871-1.585-.842-1.817.087l-.297 1.188l-1.188.297c-.959.24-.96 1.602 0 1.842l1.188.297l.297 1.188c.24.959 1.602.959 1.842 0l.297-1.188l1.188-.297c.96-.24.96-1.603 0-1.842l-1.188-.297l-.297-1.188zM19 4.797a1 1 0 0 0 .204.202a1 1 0 0 0-.204.204a1 1 0 0 0-.203-.204A1 1 0 0 0 19 4.796" })]);
+// A thin chevron for the rows that open, and the slip bar.
+const chevron = (up = false) => h("svg", { className: "slip-chevron", viewBox: "0 0 24 24", width: "20", height: "20", fill: "none", stroke: "currentColor", "stroke-width": "1.5", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }, [h("path", { d: up ? "m7 14.5 5-5 5 5" : "m7 9.5 5 5 5-5" })]);
 const TARGET_STOPS = [2, 3, 5, 7, 10, 15, 20, 30, 50, 100];
 
 // A slider that snaps to fixed stops, drawn as a line with a dot on each one.
@@ -103,7 +106,6 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
   const riskButtons = Object.entries(RISKS).map(([id, r]) => h("button", { type: "button", role: "radio", onClick: () => { state.risk = id; paintControls(); } }, r.label));
   const dayCounts = DAYS.map(() => text("small", {}, " "));
   const dayButtons = DAYS.map(([id, label], i) => h("button", { type: "button", role: "radio", "data-day": id, onClick: () => { if (state.day === id) return; state.day = id; state.leagues.clear(); clearSlip(); paintControls(); refreshLeagues(); } }, [text("strong", {}, label), dayCounts[i]]));
-  const riskRule = text("p", { className: "slip-hint" }, "");
   const filterSummary = text("span", { className: "slip-filter-summary" }, "");
   let leagueChips = [];
   const leagueRow = h("div", { className: "slip-chips", role: "group", "aria-label": "Leagues" }, [h("span", { className: "slip-chips-note" }, "Loading leagues")]);
@@ -117,13 +119,41 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
   const spreadInput = h("input", { type: "checkbox", role: "switch", className: "slip-switch-input", "aria-label": "Spread bet types", onChange: (e) => { state.spread = e.target.checked; paintControls(); } });
   const gamesGroup = h("div", { className: "slip-group" }, [h("div", { className: "slip-steps-head" }, [text("h3", { className: "slip-label" }, "Number of games"), gameSlider.value]), gameSlider.node, gameInput]);
   const targetGroup = h("div", { className: "slip-group" }, [h("div", { className: "slip-steps-head" }, [text("h3", { className: "slip-label" }, "Target total odds"), targetSlider.value]), targetSlider.node, targetInput, text("p", { className: "slip-hint" }, "Finds the most likely slip with your number of games and close to these total odds.")]);
-  const oddsValue = h("output", { className: "slip-odds-value" }, fmt(state.minOdds));
-  const slider = h("input", { type: "range", className: "slip-range", min: String(ODDS_RANGE.min), max: String(ODDS_RANGE.max), step: String(ODDS_RANGE.step), value: String(state.minOdds), "aria-label": "Minimum odds per match", onInput: (e) => { state.minOdds = Number(e.target.value); oddsValue.textContent = fmt(state.minOdds); paintRange(e.target); }, onChange: () => saveSettings(state) });
-  const oddsGroup = h("div", { className: "slip-group" }, [text("h3", { className: "slip-label" }, "Minimum odds per match"), h("div", { className: "slip-odds-row" }, [text("span", { className: "slip-bound" }, fmt(ODDS_RANGE.min)), oddsValue, text("span", { className: "slip-bound" }, fmt(ODDS_RANGE.max))])]);
+  // Same look as the other range controls (value in the heading, numbers under the line), but with no dots on the line.
+  const oddsValue = text("output", { className: "slip-steps-value" }, fmt(state.minOdds));
+  const slider = h("input", { type: "range", className: "slip-steps-input", min: String(ODDS_RANGE.min), max: String(ODDS_RANGE.max), step: String(ODDS_RANGE.step), value: String(state.minOdds), "aria-label": "Minimum odds per match", onInput: (e) => { state.minOdds = Number(e.target.value); paintOdds(); }, onChange: () => saveSettings(state) });
+  const oddsMarks = [0, 1, 2, 3, 4].map((i) => Number((ODDS_RANGE.min + (i * (ODDS_RANGE.max - ODDS_RANGE.min)) / 4).toFixed(2)));
+  const oddsNames = oddsMarks.map((n) => h("button", { type: "button", tabIndex: -1, onClick: () => { state.minOdds = n; paintControls(); } }, n.toFixed(1))); // tap a number to jump to it
+  const oddsSteps = h("div", { className: "slip-steps" }, [
+    h("div", { className: "slip-steps-rail" }, [slider]),
+    h("div", { className: "slip-steps-names slip-odds-names", "aria-hidden": "true" }, oddsNames),
+  ]);
+  const oddsGroup = h("div", { className: "slip-group" }, [h("div", { className: "slip-steps-head" }, [text("h3", { className: "slip-label" }, "Minimum odds per match"), oddsValue]), oddsSteps]);
+  function paintOdds() {
+    slider.value = String(state.minOdds);
+    oddsValue.textContent = fmt(state.minOdds);
+    oddsSteps.style?.setProperty?.("--pos", String((state.minOdds - ODDS_RANGE.min) / (ODDS_RANGE.max - ODDS_RANGE.min)));
+    oddsNames.forEach((el, i) => { el.className = Math.abs(oddsMarks[i] - state.minOdds) < 0.001 ? "on" : ""; });
+  }
   const buttonLabel = text("span", {}, "Generate slip");
   const busy = (on) => { button.disabled = on; button.classList[on ? "add" : "remove"]("is-loading"); buttonLabel.textContent = on ? "Generating\u2026" : "Generate slip"; };
   const button = h("button", { type: "button", className: "primary-button slip-generate", onClick: () => generate(false) }, [sparkles(), h("span", { className: "ios-spinner", "aria-hidden": "true" }, Array.from({ length: 8 }, () => h("i", {}))), buttonLabel]);
   const result = h("div", { className: "slip-result", "aria-live": "polite" });
+
+  // The slip lives in a drawer. Closing it leaves a bar above the tabs that brings it back.
+  let drawer = null;
+  const barTitle = text("strong", {}, ""), barDetail = text("small", {}, "");
+  const bar = h("button", { type: "button", className: "slip-bar", "aria-haspopup": "dialog", onClick: () => openDrawer() }, [h("span", { className: "slip-bar-icon" }, [sparkles()]), h("span", { className: "slip-bar-copy", "aria-live": "polite" }, [barTitle, barDetail]), chevron(true)]);
+  bar.hidden = true;
+  const setBar = (title, detail) => { barTitle.textContent = title; barDetail.textContent = detail; };
+  function openDrawer() {
+    if (drawer && !drawer.closed) return;
+    const sheet = createSheet({ title: "Your slip", onClose: () => { if (drawer !== sheet) return; drawer = null; bar.hidden = !barTitle.textContent; } });
+    drawer = sheet;
+    sheet.el.classList.add("slip-drawer");
+    sheet.setBody(result);
+    bar.hidden = true;
+  }
 
   // The filled part of a slider's track follows its value.
   const paintRange = (el) => el.style?.setProperty?.("--pos", String((Number(el.value) - Number(el.min)) / (Number(el.max) - Number(el.min))));
@@ -131,16 +161,15 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
   function paintControls() {
     saveSettings(state);
     modeButtons.forEach((b, i) => { const on = ["games", "target"][i] === state.mode; b.className = on ? "active" : ""; b.setAttribute("aria-checked", String(on)); });
-    targetInput.value = String(state.target); for (const el of [oddsGroup, slider]) el.hidden = state.mode === "target"; targetGroup.hidden = state.mode !== "target";
+    targetInput.value = String(state.target); oddsGroup.hidden = state.mode === "target"; targetGroup.hidden = state.mode !== "target";
     targetSlider.set(state.target);
     const floor = state.minChance ?? RISKS[state.risk].minP;
     chanceSlider.value = String(Math.round(floor * 100)); chanceValue.textContent = state.minChance === null ? "Auto, " + Math.round(floor * 100) + "%" : Math.round(floor * 100) + "%";
-    chanceAuto.hidden = state.minChance === null; paintRange(chanceSlider); paintRange(slider); spreadInput.checked = state.spread;
+    chanceAuto.hidden = state.minChance === null; paintRange(chanceSlider); paintOdds(); spreadInput.checked = state.spread;
     gameSlider.set(state.games); gameInput.value = String(state.games);
     riskButtons.forEach((b, i) => b.className = Object.keys(RISKS)[i] === state.risk ? "active" : "");
     riskButtons.forEach((b, i) => b.setAttribute("aria-checked", String(Object.keys(RISKS)[i] === state.risk)));
     dayButtons.forEach((b, i) => { const on = DAYS[i][0] === state.day; b.className = on ? "active" : ""; b.setAttribute("aria-checked", String(on)); });
-    riskRule.textContent = "Each pick has at least a " + Math.round(floor * 100) + "% model chance" + (state.mode === "target" ? ", unless your total needs longer shots." : ".");
     filterSummary.textContent = (state.leagues.size ? state.leagues.size + " leagues" : "All leagues") + ", " + state.types.size + " of " + BET_TYPES.length + " bet types";
     typeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(state.types.has(BET_TYPES[i].id))));
     for (const chip of leagueChips) chip.setAttribute("aria-pressed", String(chip.dataset.league === "all" ? state.leagues.size === 0 : state.leagues.has(Number(chip.dataset.league))));
@@ -171,6 +200,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
     buildAsk++; current = null; currentPool.length = 0; locked.clear(); rejected.clear(); // a build still loading is dropped
     busy(false);
     result.replaceChildren();
+    setBar("", ""); bar.hidden = true; drawer?.close(true);
   }
   function show(picks, wanted, target = null) { // target: { odds, hit } when the slip was built by target odds
     current = { picks, wanted, short: Math.max(0, wanted - picks.length), target };
@@ -195,7 +225,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
     const fix = relaxSuggestion(currentPool, { ...settings(), locked: (current?.picks || []).filter((c) => locked.has(pickKey(c))) });
     if (!fix) return null;
     return h("button", { type: "button", className: "slip-fix", onClick: () => {
-      if ("minOdds" in fix.patch) { state.minOdds = fix.patch.minOdds; slider.value = String(state.minOdds); oddsValue.textContent = fmt(state.minOdds); }
+      if ("minOdds" in fix.patch) { state.minOdds = fix.patch.minOdds; }
       if ("risk" in fix.patch) state.risk = fix.patch.risk;
       if ("types" in fix.patch) state.types = new Set(fix.patch.types);
       if ("minChance" in fix.patch) state.minChance = fix.patch.minChance;
@@ -208,6 +238,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
   function renderSlip() {
     const slip = summarise(current.picks);
     if (slip.picks.length < MIN_GAMES) {
+      setBar("No slip fits those settings", "Tap to see what to change");
       result.replaceChildren(h("div", { className: "empty-state slip-empty" }, [
         text("strong", {}, "No slip fits those settings"),
         text("p", {}, state.mode === "target" ? "No slip reaches about " + state.target + " with these settings. Try a lower target, a riskier level or a lower minimum chance." : slip.picks.length
@@ -219,6 +250,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
       return;
     }
     const tier = slipTier(slip.winChance);
+    setBar("Your slip, " + slip.picks.length + " picks" + (slip.picks.some((c) => c.status) ? " (needs a check)" : ""), "Odds " + fmt(slip.totalOdds) + ", win chance " + (slip.winChance * 100).toFixed(1) + "%");
     const copy = () => {
       const lines = slip.picks.map((c, i) => `${i + 1}. ${c.fx.teams?.home?.name} v ${c.fx.teams?.away?.name} (${dayLabel(c.fx.fixture.date)} ${kickoffTime(c.fx.fixture.date)}): ${c.label} @ ${fmt(c.odds)}`);
       const body = [`Scoutwave slip, ${slip.picks.length} selections`, ...lines, `Total odds ${fmt(slip.totalOdds)} (model odds), win chance ${(slip.winChance * 100).toFixed(1)}%`].join("\n");
@@ -321,8 +353,11 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
     const mine = ++buildAsk;
     busy(true);
     result.replaceChildren(SkeletonRow({ lines: 2 }), SkeletonRow({ lines: 2 }));
+    setBar("Building your slip", "Tap to watch");
+    openDrawer();
     try {
-      const pool = (await poolFor()).usable;
+      // The matches are often already loaded, so hold the loader long enough to be seen.
+      const [{ usable: pool }] = await Promise.all([poolFor(), new Promise((resolve) => setTimeout(resolve, 600))]);
       if (mine !== buildAsk) return; // the scope changed while this was loading
       currentPool.splice(0, currentPool.length, ...pool);
       if (!again) { locked.clear(); rejected.clear(); }
@@ -345,18 +380,11 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
       watch();
     } catch (error) {
       if (mine !== buildAsk) return;
+      setBar("Your slip couldn't be built", "Tap for details");
       result.replaceChildren(h("div", { className: "error-state", role: "alert" }, [text("p", {}, safeMessage(error, "Matches couldn't be loaded. Try again shortly."))]));
     } finally { if (mine === buildAsk) busy(false); }
   }
 
-  const record = h("p", { className: "slip-record" }, []);
-  record.hidden = true;
-  serverAccuracy().then((a) => { // real graded results only; nothing is shown until the server has enough of them
-    if (!a || !Number.isFinite(a.winnerAccuracy) || !Number.isFinite(a.n)) return;
-    const pc = (v) => Math.round(v <= 1 ? v * 100 : v) + "%";
-    record.textContent = "Tracked record over " + a.n + " graded matches: winner picks right " + pc(a.winnerAccuracy) + ", over/under 2.5 right " + pc(a.overUnderAccuracy) + ".";
-    record.hidden = false;
-  });
   const group = (title, body) => h("div", { className: "slip-group" }, [text("h3", { className: "slip-label" }, title), body]);
   paintControls();
   refreshLeagues();
@@ -367,15 +395,14 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
       gamesGroup,
       targetGroup,
       group("Match day", h("div", { className: "seg slip-days", role: "radiogroup", "aria-label": "Match day" }, dayButtons)),
-      group("Risk level", h("div", {}, [h("div", { className: "seg slip-risk", role: "radiogroup", "aria-label": "Risk level" }, riskButtons), riskRule])),
+      group("Risk level", h("div", { className: "seg slip-risk", role: "radiogroup", "aria-label": "Risk level" }, riskButtons)),
       h("details", { className: "slip-advanced" }, [
-        h("summary", {}, [h("span", { className: "slip-today-copy" }, [text("strong", {}, "Leagues and bet types"), filterSummary])]),
+        h("summary", {}, [h("span", { className: "slip-today-copy" }, [text("strong", {}, "Leagues and bet types"), filterSummary]), chevron()]),
         h("div", { className: "slip-advanced-body" }, [group("Leagues", leagueRow), group("Bet types", h("div", { className: "slip-chips slip-wrap" }, typeButtons))]),
       ]),
       oddsGroup,
-      slider,
       h("details", { className: "slip-advanced" }, [
-        text("summary", {}, "Advanced"),
+        h("summary", {}, [h("span", { className: "slip-today-copy" }, [text("strong", {}, "Advanced"), text("span", { className: "slip-filter-summary" }, "Pick chance and bet type spread")]), chevron()]),
         h("div", { className: "slip-advanced-body" }, [
           group("Minimum chance per pick", h("div", { className: "slip-odds-row" }, [text("span", { className: "slip-bound" }, "35%"), chanceValue, text("span", { className: "slip-bound" }, "85%")])),
           chanceSlider,
@@ -385,7 +412,6 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
       ]),
       button,
     ]),
-    record,
-    result,
+    bar,
   ]));
 }

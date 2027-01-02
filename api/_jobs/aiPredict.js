@@ -130,6 +130,7 @@ export function toRow(fx, answer, now) {
       // Without statistics there is nothing to research, so say that and show none of the model's claims.
       research: fx.stats || answer.sources?.length ? answer.research || [] : ["No match statistics or web results were available, so this is a general estimate."],
       sources: answer.sources || [],
+      logos: { league: fx.league?.logo || "", home: fx.teams.home.logo || "", away: fx.teams.away.logo || "" },
       model: AI_MODEL, fixtureId: fx.fixture.id, safe: safePickFromMatrix(matrix),
       probs: { home: probs.home, draw: probs.draw, away: probs.away }, pick, pickProb,
       // "high" needs a clear favourite and at least 8 games behind each team.

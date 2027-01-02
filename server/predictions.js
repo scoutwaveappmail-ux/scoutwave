@@ -15,12 +15,20 @@ import { confidenceFor } from "../src/predictions/level.js";
 import { MODEL_VERSION } from "../src/predictions/model.js";
 import { ALL_NAMES, AI_MODEL } from "../api/_models.js";
 import { q } from "../api/_query.js";
+import { mcpKeyUser, hasMcpAccess } from "../api/_mcpKey.js";
 import { alignScore, marketsFromMatrix, detailFromMatrix, extraMarkets } from "../src/predictions/metrics.js";
 
 // -> (fixtureId) => boolean
 export async function entitlementCheck(req, enforce) {
   if (!enforce) return () => true;
   if (!req.headers?.authorization) return () => false; // not signed in
+  // The MCP server passes on a member's MCP key: Pro and Pro Plus see every pick.
+  const bearer = String(req.headers.authorization).replace(/^Bearer /, "");
+  if (bearer.startsWith("swm_")) {
+    const id = mcpKeyUser(bearer);
+    const allowed = id ? await hasMcpAccess(id) : false;
+    return () => allowed;
+  }
   let user;
   try { user = await verifyUser(req); }
   catch (error) {

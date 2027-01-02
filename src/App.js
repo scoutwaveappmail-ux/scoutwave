@@ -264,6 +264,8 @@ function App(state) {
     content = lazyScreen("ThemesScreen", () => import("./components/ThemesScreen.js"), {
       coins: state.coins,
       isVip: state.isVip,
+      isPro: state.isPro,
+      isProPlus: state.isProPlus,
       unlocked: state.unlockedThemes,
       active: activeFxTheme(state),
       onApply: actions.applyFxTheme,

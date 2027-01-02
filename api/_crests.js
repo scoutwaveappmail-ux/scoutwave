@@ -19,15 +19,17 @@ const quickly = (promise) => Promise.race([promise.catch(() => null), new Promis
 const database = () => !!env("SUPABASE_SERVICE_ROLE_KEY");
 
 async function load() {
-  if (!database() || Date.now() - loadedAt < RELOAD_MS) return;
-  loadedAt = Date.now();
+  if (!database() || Date.now() - loadedAt < RELOAD_MS) return true;
   const rows = await quickly(sb(`/rest/v1/api_cache?key=eq.${q.text(ROW)}&select=data`));
-  for (const [key, logo] of Object.entries(rows?.[0]?.data || {})) if (!known.has(key)) known.set(key, logo);
+  if (!Array.isArray(rows)) return false;
+  loadedAt = Date.now();
+  for (const [key, logo] of Object.entries(rows[0]?.data || {})) if (!known.has(key)) known.set(key, logo);
+  return true;
 }
 
 export async function rememberCrests(rows) {
   if (!Array.isArray(rows)) return;
-  await load();
+  const loaded = await load();
   let added = 0;
   const keep = (key, logo) => {
     if (!key || !/^https:\/\/media\.api-sports\.io\//.test(logo || "") || known.get(key) === logo || (known.size >= MAX && !known.has(key))) return;
@@ -37,7 +39,7 @@ export async function rememberCrests(rows) {
     keep(leagueKey(fx?.league), fx?.league?.logo);
     for (const side of ["home", "away"]) keep(teamKey(fx?.teams?.[side], fx?.league?.country), fx?.teams?.[side]?.logo);
   }
-  if (added) await save();
+  if (added && loaded) await save();
 }
 
 async function save() {
@@ -54,7 +56,7 @@ export const isBackupId = (id) => Number(id) >= GOAL_ID_BASE;
 
 export async function rememberBackupCrests(rows) {
   if (!Array.isArray(rows) || !rows.length) return;
-  await load();
+  const loaded = await load();
   let added = 0;
   for (const fx of rows) {
     for (const item of [fx?.league, fx?.teams?.home, fx?.teams?.away]) {
@@ -63,7 +65,7 @@ export async function rememberBackupCrests(rows) {
       known.set(key, logo); added++;
     }
   }
-  if (added) await save();
+  if (added && loaded) await save();
 }
 
 export async function withCrests(rows) {

@@ -17,15 +17,31 @@ const CREST = "https://media.api-sports.io/football/";
 
 // API-Football's image address only works for its own ids; a backup provider's logo is filled in by withCrests().
 const crestUrl = (kind, id) => (id && !isBackupId(id) ? CREST + kind + "/" + id + ".png" : "");
+const logoOf = (r, kind, id, side) => crestUrl(kind, id) || (/^https:\/\//.test(r.prediction?.logos?.[side] || "") ? r.prediction.logos[side] : "");
 
 export const asMatch = (r, shown, locked) => ({
   id: Number(r.fixture_id),
   kickoff: new Date(r.kickoff).toISOString(),
-  league: { id: r.league_id, name: r.league_name || "", logo: crestUrl("leagues", r.league_id) },
-  home: { id: r.home_id, name: r.home_name || "", logo: crestUrl("teams", r.home_id) },
-  away: { id: r.away_id, name: r.away_name || "", logo: crestUrl("teams", r.away_id) },
+  league: { id: r.league_id, name: r.league_name || "", logo: logoOf(r, "leagues", r.league_id, "league") },
+  home: { id: r.home_id, name: r.home_name || "", logo: logoOf(r, "teams", r.home_id, "home") },
+  away: { id: r.away_id, name: r.away_name || "", logo: logoOf(r, "teams", r.away_id, "away") },
   ...(locked ? { locked } : { prediction: shown }),
 });
+
+// A match kept from a backup source may also be stored under API-Football's ids. Its logos are borrowed from that copy.
+export function borrowLogos(rows, found) {
+  const real = found.filter((r) => r.home_id && r.away_id && !isBackupId(r.home_id) && !isBackupId(r.away_id));
+  const asFixture = (r) => ({ fixture: { id: r.fixture_id, date: r.kickoff }, teams: { home: { name: r.home_name }, away: { name: r.away_name } } });
+  const fixtures = real.map(asFixture);
+  return rows.map((r) => {
+    if (!isBackupId(r.home_id) && !isBackupId(r.away_id)) return r;
+    const at = fixtures.findIndex((fx) => matchBackup(r, [fx]));
+    if (at < 0) return r;
+    const twin = real[at];
+    const logos = { league: crestUrl("leagues", twin.league_id), home: crestUrl("teams", twin.home_id), away: crestUrl("teams", twin.away_id) };
+    return { ...r, prediction: { ...r.prediction, logos } };
+  });
+}
 
 // withCrests() works on fixtures ({ league, teams }), so the matches are handed to it in that shape.
 export async function crested(matches) {
@@ -66,7 +82,7 @@ export default async function handler(req, res) {
       found.push(...page);
       if (page.length < 1000) break;
     }
-    const rows = onePerMatch(firstRows(found));
+    const rows = borrowLogos(onePerMatch(firstRows(found)), found);
     const order = new Map([...rows].sort((a, b) => (b.prediction?.pickProb ?? 0) - (a.prediction?.pickProb ?? 0)).map((r, i) => [Number(r.fixture_id), i]));
     // Top picks: the filter runs per UTC day, over upcoming matches only.
     const days_ = new Map();

@@ -11,6 +11,7 @@
 // No dependencies: the protocol is plain JSON-RPC 2.0 and the small part of it that a stateless tool server needs is
 // written out here. There is no session, no server-sent events stream and nothing stored.
 import { NEWS_TAGS } from "../src/newsTags.js";
+import { mcpKeyUser, hasMcpAccess } from "../api/_mcpKey.js";
 
 export const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"]; // newest first
 const SERVER_INFO = { name: "scoutwave", title: "Scoutwave football data", version: "1.0.0" };
@@ -22,7 +23,7 @@ const INSTRUCTIONS =
   "Football data is limited by a daily allowance, so ask for what you need rather than sweeping many matches.";
 
 // Tests replace these; nothing else touches them.
-export const _deps = { fetch: (...a) => fetch(...a), now: () => Date.now() };
+export const _deps = { fetch: (...a) => fetch(...a), now: () => Date.now(), access: hasMcpAccess };
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Errors. `Fail` is a problem the model can read and act on (bad argument, no data, rate limit): it becomes a tool
@@ -503,6 +504,19 @@ export default async function handler(req, res) {
   const messages = Array.isArray(body) ? body : [body];
   if (!messages.length || messages.length > 20) return res.status(400).json(fail(null, -32600, "Send 1 to 20 messages."));
 
+  // Pro and Pro Plus only. The key comes as a header, or in the address for apps that can't send one.
+  const header = String(req.headers?.authorization || "");
+  const key = header.startsWith("Bearer ") ? header.slice(7).trim() : String(req.query?.key || "");
+  const userId = mcpKeyUser(key);
+  if (!userId) return res.status(401).json(fail(null, -32001, "Scoutwave's MCP is for Pro and Pro Plus members. Get your connector link in the app under Premium."));
+  let allowed;
+  try { allowed = await _deps.access(userId); }
+  catch (error) {
+    console.error("mcp access check failed:", error?.message || error);
+    return res.status(503).json(fail(null, -32603, "Your plan couldn't be checked. Try again shortly."));
+  }
+  if (!allowed) return res.status(403).json(fail(null, -32001, "Your account doesn't have an active Scoutwave Pro or Pro Plus plan."));
+
   if (messages.some((m) => m?.method === "tools/call")) {
     const ip = String(req.headers?.["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
     if (limited(ip)) {
@@ -511,7 +525,7 @@ export default async function handler(req, res) {
     }
   }
 
-  const ctx = { req };
+  const ctx = { req: { ...req, headers: { ...req.headers, authorization: "Bearer " + key } } };
   const answers = (await Promise.all(messages.map((m) => handleMessage(m, ctx)))).filter(Boolean);
   if (!answers.length) return res.status(202).end();
   return res.status(200).json(Array.isArray(body) ? answers : answers[0]);

@@ -22,11 +22,13 @@ function boot(saved) {
 await test("boot: an owned advanced theme is on before first paint, and brings its own colours instead of the club's", () => {
   assert.equal(boot({ fxTheme: "fire", unlockedThemes: ["fire"], clubTheme: { id: "chelsea", primary: "#034694" } }).dataset.fx, "fire");
   assert.equal(boot({ fxTheme: "fire", unlockedThemes: ["fire"], clubTheme: { id: "chelsea", primary: "#034694" } }).style.props["--accent"], undefined);
-  assert.equal(boot({ fxTheme: "water", isVip: true }).dataset.fx, "water");
+  assert.equal(boot({ fxTheme: "water", isVip: true, isPro: true }).dataset.fx, "water");
+  assert.equal(boot({ fxTheme: "water", isVip: true, isProPlus: true }).dataset.fx, "water");
 });
 await test("boot: a theme that isn't owned is never switched on early; nothing else is changed", () => {
   assert.equal(boot({ fxTheme: "ice", unlockedThemes: ["fire"] }).dataset.fx, undefined);
-  assert.equal(boot({ fxTheme: "water", isVip: false }).dataset.fx, undefined);
+  assert.equal(boot({ fxTheme: "water", isVip: false, isPro: true }).dataset.fx, undefined);
+  assert.equal(boot({ fxTheme: "water", isVip: true }).dataset.fx, undefined); // Lite
   assert.equal(boot({ fxTheme: "bubbles" }).dataset.fx, undefined);
   assert.equal(boot({ clubTheme: { id: "chelsea", primary: "#034694" } }).style.props["--accent"], undefined);
   assert.equal(boot({ fxTheme: "nonsense", unlockedThemes: ["nonsense"] }).dataset.fx, undefined);

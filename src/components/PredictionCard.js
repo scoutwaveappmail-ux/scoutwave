@@ -200,7 +200,7 @@ export function PredictionLockedCard(prediction, fx) {
 // chances underneath. A locked match keeps the same shape with a lock in the middle; tapping it shows how to unlock.
 const LEVEL = { high: 3, medium: 2, low: 1 };
 // Initials sit behind the logo, so a logo that is missing or fails to load still shows which club it is.
-const initials = (name) => String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+const initials = (name) => String(name || "?").split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w)).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const crest = (team) => h("span", { className: team?.logo ? "pred-crest" : "pred-crest pred-crest-blank", "aria-hidden": "true", "data-initials": initials(team?.name) }, [
   team?.logo ? h("img", { src: team.logo, alt: "", width: 34, height: 34, loading: "lazy", decoding: "async" }) : null,
 ]);

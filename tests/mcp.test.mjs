@@ -8,6 +8,9 @@ const root = path.resolve(import.meta.dirname, "..");
 Object.assign(process.env, { SITE_URL: "https://app.test", SUPABASE_SERVICE_ROLE_KEY: "k" });
 delete process.env.MCP_DISABLED; delete process.env.MCP_RATE_PER_MIN;
 const mcp = await import(path.join(root, "server/mcp.js"));
+const { mcpKey } = await import(path.join(root, "api/_mcpKey.js"));
+const member = "11111111-1111-4111-8111-111111111111", KEY = mcpKey(member);
+mcp._deps.access = async () => true;
 let passed = 0; const test = async (name, fn) => { mcp._resetLimits(); await fn(); passed++; console.log("ok  " + name); };
 
 // ---- fake backend
@@ -20,10 +23,10 @@ mcp._deps.fetch = async (url, opts) => {
 };
 mcp._deps.now = () => Date.parse("2026-11-23T12:00:00Z");
 
-const run = async (body, { method = "POST", headers = {} } = {}) => {
+const run = async (body, { method = "POST", headers = {}, key = KEY, query } = {}) => {
   const out = { headers: {} };
   const res = { setHeader(k, v) { out.headers[k] = v; }, status(c) { out.code = c; return this; }, json(b) { out.body = b; return this; }, end() { return this; } };
-  await mcp.default({ method, headers: { host: "x.test", ...headers }, body }, res);
+  await mcp.default({ method, headers: { host: "x.test", ...(key ? { authorization: "Bearer " + key } : {}), ...headers }, query, body }, res);
   return out;
 };
 const rpc = (method, params, id = 1) => ({ jsonrpc: "2.0", id, method, params });
@@ -53,6 +56,14 @@ await test("bad input: parse error, wrong version header, empty or huge batch, n
 await test("batches answer each request and skip notifications", async () => {
   const r = await run([rpc("ping", {}, 1), { jsonrpc: "2.0", method: "notifications/initialized" }, rpc("ping", {}, 2)]);
   assert.equal(r.body.length, 2); assert.deepEqual(r.body.map((x) => x.id), [1, 2]);
+});
+await test("only members with Pro or Pro Plus get in", async () => {
+  assert.equal((await run(rpc("ping"), { key: null })).code, 401);
+  assert.equal((await run(rpc("ping"), { key: KEY.slice(0, -2) + "xx" })).code, 401);
+  assert.equal((await run(rpc("ping"), { key: null, query: { key: KEY } })).code, 200);
+  mcp._deps.access = async () => false; assert.equal((await run(rpc("tools/list"))).code, 403);
+  mcp._deps.access = async () => { throw new Error("down"); }; assert.equal((await run(rpc("ping"))).code, 503);
+  mcp._deps.access = async () => true;
 });
 await test("only POST works; GET explains itself; OPTIONS is a CORS preflight; the kill switch answers 404", async () => {
   const g = await run(undefined, { method: "GET" }); assert.equal(g.code, 405); assert.equal(g.headers.Allow, "POST, OPTIONS");
@@ -168,14 +179,13 @@ await test("get_odds keeps the main markets, the 2.5 line only, and at most six 
   assert.equal(d.bookmakers.length, 6); assert.deepEqual(d.bookmakers[0].markets, { "Match Winner": { Home: 1.9, Draw: 3.5 }, "Goals Over/Under": { "Over 2.5": 1.8 } });
   backend = () => ({ status: 200, body: [] }); assert.match((await call("get_odds", { fixtureId: 5 })).text, /No odds/);
 });
-await test("get_predictions asks for the ids, forwards a sign-in only when there is one, and reports locked and missing", async () => {
+await test("get_predictions asks for the ids, forwards the member's key, and reports locked and missing", async () => {
   backend = () => ({ status: 200, body: { predictions: { 1: { pick: "home", pickProb: 0.6 } }, locked: { 2: { confidence: "high", order: 0 } }, enforced: true } });
   let d = data(await call("get_predictions", { fixtureIds: [1, 2, 3, 3] }));
   assert.equal(calls[0].url.pathname, "/api/predictions"); assert.equal(calls[0].url.searchParams.get("fixtures"), "1,2,3");
-  assert.equal(calls[0].headers.Authorization, undefined);
+  assert.equal(calls[0].headers.Authorization, "Bearer " + KEY);
   assert.deepEqual(d.missing, [3]); assert.equal(d.locked[2].confidence, "high"); assert.equal(d.enforced, true);
-  await call("get_predictions", { fixtureIds: [1] }, { authorization: "Bearer abc" }); assert.equal(calls[0].headers.Authorization, "Bearer abc");
-  await call("get_matches", {}, { authorization: "Bearer abc" }); assert.equal(calls[0].headers.Authorization, undefined, "other tools never forward a sign-in");
+  await call("get_matches", {}); assert.equal(calls[0].headers.Authorization, undefined, "other tools never forward the key");
 });
 await test("get_prediction_accuracy, get_news and get_app_status shape their answers", async () => {
   backend = () => ({ status: 200, body: { model: "v2", sample: 10, needed: 200, ready: false } });

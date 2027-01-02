@@ -128,9 +128,10 @@ export function MatchScreen({ fixtureId, matchTab = "summary", isFavorite, onBac
     const fx = view.fixture;
     if (!fx || !title) return;
     const score = scoreOf(fx);
-    title.textContent = scrolledPast
-      ? `${fx.teams?.home?.name || "Home"} ${score ? score.home + "\u2013" + score.away : "v"} ${fx.teams?.away?.name || "Away"}`
-      : fx.league?.name || "Match";
+    // Scrolled past the scoreboard: crest, score, crest.
+    const mini = (team, fallback) => (team?.logo ? h("img", { className: "match-mini-crest", src: team.logo, alt: team.name || fallback, width: "26", height: "26" }) : text("span", {}, team?.name || fallback));
+    title.textContent = scrolledPast ? "" : fx.league?.name || "Match";
+    if (scrolledPast) [mini(fx.teams?.home, "Home"), text("strong", { className: "match-mini-score mono" }, score ? score.home + " \u2013 " + score.away : "v"), mini(fx.teams?.away, "Away")].forEach((n) => title.appendChild(n));
     if (!scrolledPast) {
       teams.textContent = `${fx.teams?.home?.name || "Home"} v ${fx.teams?.away?.name || "Away"}`;
       title.appendChild(teams);
@@ -412,7 +413,7 @@ function scoreboard(fx, { pop = false, events = null, form = {}, clubs = { isFav
       teamCell(fx.teams?.home, false, { form: form.home, reds: reds.home, rankEl: badges.home, clubs }),
       showCountdown
         ? countdown(kickoff)
-        : scoreNode(fx, pop),
+        : h("div", { className: "match-score-stack" }, [scoreNode(fx, pop), Number.isFinite(fx.score?.halftime?.home) && status !== "1H" ? text("span", { className: "match-ht mono" }, `HT ${fx.score.halftime.home}-${fx.score.halftime.away}`) : null]),
       teamCell(fx.teams?.away, true, { form: form.away, reds: reds.away, rankEl: badges.away, clubs }),
     ]),
     scorersRow(fx, events),

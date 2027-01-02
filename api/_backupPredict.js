@@ -91,7 +91,7 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
         const prediction = predict({ homeId: home.id, awayId: away.id, rows: table, form, matches: null, now });
         if (!prediction) { if (model === MODEL_VERSION) break; continue; }
         const { matrix, exact, ...shown } = prediction;
-        Object.assign(shown, { fixtureId: fx.fixture.id, confidence: "low" });
+        Object.assign(shown, { fixtureId: fx.fixture.id, confidence: "low", logos: { league: fx.league.logo || "", home: home.logo || "", away: away.logo || "" } });
         rows.push({
           fixture_id: fx.fixture.id, model, made_at: new Date(now).toISOString(), kickoff: new Date(fx.fixture.date).toISOString(),
           league_id: fx.league.id, league_name: String(fx.league.name || "").slice(0, 80), season: fx.league.season,

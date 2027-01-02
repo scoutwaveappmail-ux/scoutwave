@@ -11,11 +11,11 @@
     }
     var dark = pref === "dark" || (pref === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    // An advanced theme that this phone already owns (Water needs Premium, the rest were bought with coins): switch it on
+    // An advanced theme that this phone already owns (Water needs Pro or Pro Plus, the rest were bought with coins): switch it on
     // before first paint so the page doesn't flash plain and then change. src/themeFxData.js stays the authority and
     // corrects this at once if the entitlement or the admin kill switch says otherwise.
     var fx = saved && saved.fxTheme;
-    var fxOn = (fx === "water" && saved.isVip === true) || ((fx === "fire" || fx === "ice" || fx === "bubbles") && Array.isArray(saved.unlockedThemes) && saved.unlockedThemes.indexOf(fx) !== -1);
+    var fxOn = (fx === "water" && saved.isVip === true && (saved.isPro === true || saved.isProPlus === true)) || ((fx === "fire" || fx === "ice" || fx === "bubbles") && Array.isArray(saved.unlockedThemes) && saved.unlockedThemes.indexOf(fx) !== -1);
     if (fxOn) document.documentElement.dataset.fx = fx;
     document.documentElement.dataset.themePref = pref;
     // Lighter mode for low-end phones, decided before first paint (same rules as src/perf.js).

@@ -78,6 +78,11 @@ function modelFeed(isUnlocked, isVip) {
       for (const b of e.currentTarget.parentNode.children) b.setAttribute("aria-pressed", String(b === e.currentTarget));
       draw();
     } }, label)));
+  // The chosen filter can start off-screen in the swipe row, so bring it into view once the page is shown.
+  requestAnimationFrame(() => {
+    const on = tabs.querySelector('[aria-pressed="true"]');
+    if (on) tabs.scrollLeft = on.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
+  });
   const load = () => loadModelFeed().then((found) => { items = found; draw(); }).catch((error) => {
     feed.replaceChildren(h("div", { className: "error-state", role: "alert" }, [text("p", {}, safeMessage(error, "Predictions couldn't be loaded. Try again shortly.")),
       h("button", { type: "button", className: "secondary-button", onClick: () => { feed.replaceChildren(...loading()); load(); } }, "Try again")]));
