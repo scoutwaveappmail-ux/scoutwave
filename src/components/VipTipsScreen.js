@@ -17,9 +17,9 @@ function loadModelFeed() {
   return listPredicted(3).then((all) => {
     const ahead = all.filter(({ fx }) => Date.parse(fx.fixture.date) > Date.now());
     const todays = ahead.filter(({ fx }) => new Date(fx.fixture.date).toDateString() === today);
-    return (todays.length ? todays : ahead) // nothing left today: show what is coming next
-    // Top leagues first. Inside a league, the server's confidence rank (it covers locked matches too).
-    .sort((a, b) => leaguePriority(a.fx.league) - leaguePriority(b.fx.league) || (a.prediction.order ?? 999) - (b.prediction.order ?? 999) || (b.prediction.pickProb ?? 0) - (a.prediction.pickProb ?? 0)).slice(0, MAX_PICKS);
+    return todays
+    // Top leagues first. Inside a league, by kick-off time, then the server's confidence rank.
+    .sort((a, b) => leaguePriority(a.fx.league) - leaguePriority(b.fx.league) || Date.parse(a.fx.fixture.date) - Date.parse(b.fx.fixture.date) || (a.prediction.order ?? 999) - (b.prediction.order ?? 999) || (b.prediction.pickProb ?? 0) - (a.prediction.pickProb ?? 0)).slice(0, MAX_PICKS);
   });
 }
 
@@ -37,6 +37,7 @@ function leagueGroups(shown, market, isLocked, closed) {
       h("summary", {}, [
         league.logo ? h("img", { src: league.logo, alt: "", width: 24, height: 24, loading: "lazy", decoding: "async" }) : null,
         text("strong", {}, league.name || "Other matches"),
+        text("span", { className: "vt-count" }, String(list.length)),
         h("i", { "data-lucide": "chevron-down" }),
       ]),
       ...list.map((i) => PredictionRow(i.prediction, i.fx, { locked: isLocked(i), market })),
@@ -50,17 +51,20 @@ function modelFeed(isUnlocked, isVip) {
   const upsell = h("div", { className: "vt-upsell" }, []);
   upsell.hidden = true;
   const closed = new Set();
+  const summary = h("div", { className: "vt-summary" }, []);
   let items = null, market = "1x2";
   const isLocked = ({ fx, prediction }) => prediction.locked === true || !isUnlocked(fx.fixture.id);
   const draw = () => {
     if (!items) return;
     const shown = market === "banker" ? items.filter((i) => !isLocked(i) && isBanker(i.prediction)) : market === "high" ? items.filter((i) => !isLocked(i) && isHighScoring(i.prediction)) : market === "top" ? items.filter((i) => !isLocked(i) && i.prediction.tip) : items;
-    const empty = !items.length ? "No predicted matches coming up yet. Check back soon."
+    const empty = !items.length ? "No more tips for today's matches. Check back tomorrow."
       : market === "high" ? (!isVip && items.some(isLocked) ? "No high-scoring match among your unlocked matches. Premium shows them all." : "No upcoming match has a 60% chance of over 2.5 goals right now.")
       : market === "top" ? (!isVip && items.some(isLocked) ? "No top pick among your unlocked matches. Premium shows them all." : "No match passes the top-pick filter right now.")
       : !isVip && items.some(isLocked) ? "No banker among your unlocked matches. Premium shows every banker."
       : `No pick reaches ${BANKER_MIN}% right now. Check back soon.`;
     feed.replaceChildren(...(shown.length ? leagueGroups(shown, market, isLocked, closed) : [h("div", { className: "empty-state" }, empty)]));
+    const day = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+    summary.replaceChildren(text("h2", {}, day), text("span", {}, shown.length + (shown.length === 1 ? " tip" : " tips")));
     const locked = items.filter(isLocked).length;
     upsell.hidden = isVip || !locked;
     upsell.replaceChildren(...(upsell.hidden ? [] : [
@@ -79,7 +83,7 @@ function modelFeed(isUnlocked, isVip) {
       h("button", { type: "button", className: "secondary-button", onClick: () => { feed.replaceChildren(...loading()); load(); } }, "Try again")]));
   });
   load();
-  return { feed, tabs, upsell };
+  return { summary, feed, tabs, upsell };
 }
 
 // Predictions | Slip Generator. The generator loads only when its tab is opened.
@@ -104,10 +108,11 @@ export function VipTipsScreen({ isUnlocked, isVip = false, onRequestUpgrade = ()
   if (slip) slip.slot.hidden = true;
   picksPanel.append(...(live ? [
     model.tabs,
+    model.summary,
     model.feed,
+    model.upsell,
     adSlot("rect"),
     adSlot("banner"),
-    model.upsell,
   ] : [h("div", { className: "empty-state" }, "Predictions are unavailable right now. Check back soon.")]).filter(Boolean));
 
   return h("main", { className: "screen vip-screen" }, [

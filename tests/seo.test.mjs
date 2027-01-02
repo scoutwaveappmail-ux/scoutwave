@@ -45,6 +45,7 @@ let outage = false;
 globalThis.fetch = async (url) => {
   const u = new URL(url);
   if (u.host === "sb.test") {
+    if (u.pathname.endsWith("/api_cache") && (u.searchParams.get("key") || "").includes("news:feed")) return json([{ fetched_at: new Date().toISOString(), data: { articles: [{ id: "123e4567-e89b-12d3-a456-426614174000", title: "Big win & <b>more</b>", description: "Summary here", url: "https://news.example/a", image: "https://i.example/a.jpg", source: "Paper", publishedAt: "2026-10-20T10:00:00.000Z" }] } }]);
     if (u.pathname.endsWith("/predictions")) { const ids = (u.searchParams.get("fixture_id") || "").replace(/[^\d,]/g, "").split(",");
       const mine = { 12: { home: 2, away: 1, pick: "home", safe: { market: "1x", prob: 81 } }, 21: { home: 0, away: 1, pick: "away", safe: null }, 11: { home: 0, away: 2, pick: "away", safe: null } };
       return json(ids.filter((i) => mine[i]).map((i) => ({ fixture_id: Number(i), made_at: "2026-10-30T06:00:00Z", prediction: { confidence: "high", pick: mine[i].pick, pickProb: 52, probs: mine[i].pick === "home" ? { home: 52, draw: 26, away: 22 } : { home: 21, draw: 27, away: 52 }, likelyScore: { home: mine[i].home, away: mine[i].away }, over25: 61, safe: mine[i].safe } }))); }
@@ -155,11 +156,13 @@ await test("sitemap: clubs only when switched on", async () => {
   process.env.SITEMAP_CLUBS = "1"; const c = await run(sitemap, { part: "clubs" }); assert.ok(c.body.includes("/club/")); assert.ok((await run(sitemap)).body.includes("sitemap-clubs.xml")); delete process.env.SITEMAP_CLUBS;
 });
 await test("news sitemap and RSS feed list our own story pages, drop unsafe stories, and escape their text", async () => {
+  Object.assign(process.env, { SUPABASE_SERVICE_ROLE_KEY: "k", SUPABASE_URL: "https://sb.test" });
   const n = await run(sitemap, { part: "news" }); assert.match(n.body, /<loc>https:\/\/scoutwave\.example\/news\/big-win-b-more-b-123e4567-e89b-12d3-a456-426614174000<\/loc><lastmod>2026-10-20<\/lastmod>/);
   assert.ok(!n.body.includes("javascript"));
   const feed = await run((await import("../server/feed.js")).default);
   assert.match(feed.headers["Content-Type"], /rss\+xml/); assert.ok(feed.body.includes("&lt;b&gt;more&lt;/b&gt;")); assert.ok(!feed.body.includes("<b>more")); assert.equal((feed.body.match(/<item>/g) || []).length, 1);
   assert.match(feed.body, /<guid isPermaLink="true">https:\/\/scoutwave\.example\/news\//);
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY; delete process.env.SUPABASE_URL;
 });
 await test("robots.txt: private areas closed, sitemap listed, AI crawler policy follows the setting", async () => {
   const { robotsText } = await import("../server/robots.js");

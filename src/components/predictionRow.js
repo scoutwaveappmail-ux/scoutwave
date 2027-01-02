@@ -1,6 +1,8 @@
 // Adds a match row's stored prediction under its team names. Loaded on demand by MatchRow, so the match list itself
 // starts without any of this. Only our own server is asked; rows without a stored prediction are left untouched.
 import { isFeatureOn } from "../features.js";
+import { h } from "../utils/h.js";
+import { predictionChips, decorative } from "./Skeleton.js";
 
 // Ask for a row's prediction only when it is about to be seen, so a long day's list doesn't ask about every match at once.
 let watcher = null;
@@ -21,6 +23,12 @@ function whenNear(el, run) {
 // getMarket: which market the list is sorted by. row.paintPrediction() redraws the strip after it changes.
 export function showPrediction(row, fx, label, main = row.children[0], getMarket = () => "1x2") { // main: the button the strip goes into
   if (!isFeatureOn("predictions")) return; // switched off: the row asks for nothing
+  // Placeholder chips until the prediction arrives. A match still to be played keeps them while there is none
+  // stored yet; one that has started will not get one, so they are taken away.
+  const waitingStrip = decorative(h("div", { className: "pred-strip" }, predictionChips()));
+  main.append(waitingStrip);
+  const upcoming = ["NS", "TBD"].includes(fx?.fixture?.status?.short);
+  const giveUp = () => { if (!upcoming) waitingStrip.remove(); };
   whenNear(row, () => {
     // the prediction code loads on first use, so the list itself starts without it
     Promise.all([import("../predictions/engine.js"), import("./PredictionStrip.js")]).then(async ([engine, ui]) => {
@@ -29,14 +37,14 @@ export function showPrediction(row, fx, label, main = row.children[0], getMarket
       const paint = () => {
         const market = getMarket(), next = ui.PredictionStrip(prediction, fx, market);
         if (!next) return;
-        if (strip) strip.replaceWith(next); else main.append(next);
+        (strip || waitingStrip).replaceWith(next);
         strip = next;
         main.setAttribute("aria-label", label + ". " + ui.predictionSummary(prediction, fx, market));
       };
       paint();
-      if (!strip) return;
+      if (!strip) return giveUp();
       row.paintPrediction = () => { paint(); };
-    }).catch(() => {}); // a missing prediction is never an error on the list
+    }).catch(giveUp); // a missing prediction is never an error on the list
   });
 }
 

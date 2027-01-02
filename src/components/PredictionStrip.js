@@ -3,6 +3,7 @@
 // sure the model is (never the pick or any number). Built from what the server has stored: nothing here asks the
 // football data service for anything.
 import { h, text } from "../utils/h.js";
+import { predictionChips } from "./Skeleton.js";
 import { isFinished } from "../utils/fixtures.js";
 import { marksFor } from "../predictions/metrics.js";
 import { MARKETS, marketView, marketHit } from "../predictions/markets.js";
@@ -58,7 +59,7 @@ function marketStrip(prediction, fx, market) {
   const view = marketView(prediction, market), hit = verdictOf(market, view, fx);
   const chips = view
     ? view.options.map((o) => chip(o.label, o.prob, o.key === view.pick, o.key === view.pick && hit !== null ? (hit ? " hit" : " miss") : ""))
-    : [text("span", { className: "ps-none" }, nameOf(market).none ? "No " + nameOf(market).label.toLowerCase() + " pick yet" : "Not ready")];
+    : nameOf(market).none ? [text("span", { className: "ps-none" }, "No " + nameOf(market).label.toLowerCase() + " pick yet")] : predictionChips();
   return h("div", { className: "pred-strip", "aria-hidden": "true" }, [
     view?.line ? text("span", { className: "ps-line", title: "Goals added to the home score" }, (view.line > 0 ? "+" : "\u2212") + Math.abs(view.line)) : null,
     ...chips,

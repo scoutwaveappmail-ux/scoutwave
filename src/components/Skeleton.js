@@ -86,6 +86,9 @@ export function SkeletonImage({ src, alt = "", size = 64, radius = "50%" }) {
 // ---------------------------------------------------------------------------
 export const decorative = (node) => { node.setAttribute("aria-hidden", "true"); return node; };
 
+// The chips of a match's prediction while it isn't ready: same size as the real ones, so nothing jumps.
+export const predictionChips = () => [1, 2, 3].map(() => block("ps-sk"));
+
 // One list row: avatar + text lines (+ trailing value).
 export function SkeletonRow({ avatar = "square", lines = 2, trailing = false } = {}) {
   const widths = ["58%", "36%", "44%"];

@@ -1,7 +1,8 @@
 // Run with:  node tests/prediction-strip.test.mjs   (a tiny fake DOM, no browser, no network)
 class N { constructor(t){this.tag=t;this.children=[];this.attrs={};this.style={};this.className="";this.textContent="";this.classList={add:()=>{},remove:()=>{}};}
   setAttribute(k,v){this.attrs[k]=String(v); if(k==="class")this.className=v;} getAttribute(k){return this.attrs[k]}
-  append(...c){this.children.push(...c.flat().filter(Boolean));} appendChild(c){this.children.push(c);return c;} replaceChildren(...c){this.children=c.flat().filter(Boolean);}
+  append(...c){for(const x of c.flat().filter(Boolean))this.appendChild(x);} appendChild(c){this.children.push(c);c.parent=this;return c;}
+  replaceWith(n){const p=this.parent;if(p){p.children[p.children.indexOf(this)]=n;n.parent=p;}} remove(){const p=this.parent;if(p)p.children.splice(p.children.indexOf(this),1);} replaceChildren(...c){this.children=c.flat().filter(Boolean);}
   get childNodes(){return []} cloneNode(){return new N(this.tag)} set innerHTML(v){} hasAttribute(k){return k in this.attrs} removeAttribute(k){delete this.attrs[k]} addEventListener(){} removeEventListener(){}
   text(){return (this.textContent||"")+this.children.map(c=>typeof c==="string"?c:c.text()).join(" ")} }
 globalThis.document={createElement:t=>new N(t),createElementNS:(n,t)=>new N(t),createTextNode:s=>{const n=new N("#t");n.textContent=s;return n},documentElement:{dataset:{}},addEventListener(){},body:new N("body"),querySelector:()=>null,querySelectorAll:()=>[]};
@@ -67,7 +68,12 @@ await test("a match row gets its stored prediction, with one request to our own 
   assert.ok(all(rowA).some((n) => n.className === "pred-strip"), "predicted: strip added");
   assert.match(mainOf(rowA).attrs["aria-label"], /^Arsenal vs Chelsea\. Prediction: Arsenal, 52 percent$/);
   assert.ok(all(rowB).some((n) => n.className === "pred-strip is-locked"), "locked for this person");
-  assert.ok(!all(rowC).some((n) => /pred-strip/.test(n.className)), "no stored prediction: the row is untouched");
+  assert.equal(all(rowC).filter((n) => /ps-sk/.test(n.className)).length, 3, "upcoming, not ready: skeleton chips");
+  assert.equal(all(rowA).filter((n) => /ps-sk/.test(n.className)).length, 0, "skeleton replaced");
+  const done = MatchRow({ ...fx("FT"), fixture: { id: 12, date: "2026-11-05T19:00:00Z", status: { short: "FT" } } }, { isFavorite: false, onOpen() {}, onToggleFavorite: () => false });
+  await tick();
+  assert.ok(!all(done).some((n) => /pred-strip/.test(n.className)), "finished with none: skeleton removed");
+  asked.splice(1);
   assert.equal(mainOf(rowC).attrs["aria-label"], "Arsenal vs Chelsea");
   assert.equal(asked.filter((u) => u.startsWith("/api/predictions?")).length, 1, "all three lookups went out as one request: " + asked.join(" | "));
   assert.ok(asked.every((u) => u.startsWith("/api/predict")), "only our own server was asked");
@@ -78,11 +84,11 @@ await test("with the predictions flag off, a row asks for nothing", async () => 
   await tick();
   assert.equal(asked.length, 0); assert.ok(!all(row).some((n) => /pred-strip/.test(n.className)));
 });
-await test("if our server can't be reached the row simply stays as it was", async () => {
+await test("if our server can't be reached an upcoming row keeps its skeleton", async () => {
   window.localStorage.setItem("scoutwave.flag.predictions", "on"); asked.length = 0;
   globalThis.fetch = async (url) => { asked.push(String(url)); throw new Error("offline"); };
   const row = MatchRow({ ...fx(), fixture: { id: 88, date: "2026-11-05T19:00:00Z", status: { short: "NS" } } }, { isFavorite: false, onOpen() {}, onToggleFavorite: () => false });
   await tick();
-  assert.ok(!all(row).some((n) => /pred-strip/.test(n.className))); assert.ok(asked.every((u) => u.startsWith("/api/predictions")));
+  assert.ok(all(row).some((n) => /ps-sk/.test(n.className))); assert.ok(asked.every((u) => u.startsWith("/api/predictions")));
 });
 console.log(`\n${passed} tests passed`);

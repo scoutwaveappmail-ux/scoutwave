@@ -128,7 +128,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://formspree.io; worker-src 'self'; manifest-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' https://formspree.io; frame-ancestors 'none'; upgrade-insecure-requests; report-uri /api/csp-report"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self' https://*.supabase.co https://formspree.io; worker-src 'self'; manifest-src 'self'; frame-src 'self' https://ads.myscoutwave.com; object-src 'none'; base-uri 'none'; form-action 'self' https://formspree.io; frame-ancestors 'none'; upgrade-insecure-requests; report-uri /api/csp-report"
         },
         {
           "key": "X-Frame-Options",
@@ -325,6 +325,43 @@
           "key": "Content-Security-Policy",
           "value": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'unsafe-inline' https:; img-src https: data: blob:; font-src https: data:; media-src https: data: blob:; connect-src https:; frame-src https: data: blob:; object-src 'none'; base-uri 'none'; form-action https:; frame-ancestors 'self' https://myscoutwave.com https://www.myscoutwave.com; upgrade-insecure-requests"
         }
+      ],
+      "missing": [
+        {
+          "type": "host",
+          "value": "ads.myscoutwave.com"
+        }
+      ]
+    },
+    {
+      "source": "/ads/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "sandbox allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'unsafe-inline' https:; img-src https: data: blob:; font-src https: data:; media-src https: data: blob:; connect-src https:; frame-src https: data: blob:; object-src 'none'; base-uri 'none'; form-action https:; frame-ancestors 'self' https://myscoutwave.com https://www.myscoutwave.com; upgrade-insecure-requests"
+        }
+      ],
+      "has": [
+        {
+          "type": "host",
+          "value": "ads.myscoutwave.com"
+        }
       ]
     },
     {
@@ -347,16 +384,49 @@
     }
   },
   "crons": [
-    { "path": "/api/cron?task=grade&slot=night", "schedule": "30 0 * * *" },
-    { "path": "/api/cron?task=grade&slot=morning", "schedule": "30 4 * * *" },
-    { "path": "/api/cron?task=predict", "schedule": "15 6 * * *" },
-    { "path": "/api/cron?task=ai&slot=5", "schedule": "45 5 * * *" },
-    { "path": "/api/cron?task=ai&slot=7", "schedule": "45 7 * * *" },
-    { "path": "/api/cron?task=ai&slot=9", "schedule": "45 9 * * *" },
-    { "path": "/api/cron?task=ai&slot=12", "schedule": "45 12 * * *" },
-    { "path": "/api/cron?task=ai&slot=15", "schedule": "45 15 * * *" },
-    { "path": "/api/cron?task=ai&slot=19", "schedule": "45 19 * * *" },
-    { "path": "/api/cron?task=grade&slot=evening", "schedule": "30 18 * * *" },
-    { "path": "/api/cron?task=grade&slot=late", "schedule": "30 21 * * *" }
+    {
+      "path": "/api/cron?task=grade&slot=night",
+      "schedule": "30 0 * * *"
+    },
+    {
+      "path": "/api/cron?task=grade&slot=morning",
+      "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/api/cron?task=predict",
+      "schedule": "15 6 * * *"
+    },
+    {
+      "path": "/api/cron?task=ai&slot=5",
+      "schedule": "45 5 * * *"
+    },
+    {
+      "path": "/api/cron?task=ai&slot=7",
+      "schedule": "45 7 * * *"
+    },
+    {
+      "path": "/api/cron?task=ai&slot=9",
+      "schedule": "45 9 * * *"
+    },
+    {
+      "path": "/api/cron?task=ai&slot=12",
+      "schedule": "45 12 * * *"
+    },
+    {
+      "path": "/api/cron?task=ai&slot=15",
+      "schedule": "45 15 * * *"
+    },
+    {
+      "path": "/api/cron?task=ai&slot=19",
+      "schedule": "45 19 * * *"
+    },
+    {
+      "path": "/api/cron?task=grade&slot=evening",
+      "schedule": "30 18 * * *"
+    },
+    {
+      "path": "/api/cron?task=grade&slot=late",
+      "schedule": "30 21 * * *"
+    }
   ]
 }

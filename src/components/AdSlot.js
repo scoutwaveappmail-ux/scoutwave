@@ -1,6 +1,5 @@
 // Adsterra ads. Each ad runs in its own sandboxed frame, because ad code is third-party code:
-//  - never allow-same-origin: the frame comes from the app's own domain, so without this limit ad code could
-//    read the sign-in token and change the page;
+//  - allow-same-origin is safe only because the frame is on ads.myscoutwave.com, a different origin from the app;
 //  - allow-popups(-to-escape-sandbox): so a tap on an ad can open the advertiser's page normally;
 //  - no top navigation is granted, which stops ordinary redirect ads.
 // An ad never shows for Premium members, or when the "ads" switch is off in the admin dashboard
@@ -8,15 +7,15 @@
 import { h, text } from "../utils/h.js";
 import { store } from "../store.js";
 import { isFeatureOn } from "../features.js";
-import { pickUnit, frameUrl, AD_UNITS } from "../ads.js";
+import { pickUnit, frameUrl, AD_UNITS, AD_ORIGIN } from "../ads.js";
 
-const SANDBOX = "allow-scripts allow-popups allow-popups-to-escape-sandbox";
+const SANDBOX = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox";
 
 export const adsAllowed = () => isFeatureOn("ads") && !store.getState().isVip;
 
 // An ad frame that could not load its ad asks for its space to be removed. Only a sandboxed ad frame of ours is believed.
 window.addEventListener?.("message", (event) => {
-  if (event.origin !== "null") return;
+  if (event.origin !== AD_ORIGIN) return;
   const sender = [...document.querySelectorAll("iframe.ad-frame")].find((node) => node.contentWindow === event.source);
   if (event.data === "scoutwave-ad-ready") sender?.setAttribute("data-ready", "");
   if (event.data === "scoutwave-ad-failed") sender?.closest(".ad-slot, .ad-rail")?.remove();

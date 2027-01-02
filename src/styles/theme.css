@@ -2278,6 +2278,75 @@ html[data-fx] .pred-badge{color:var(--text)}
   .ps-chip{padding:3px 7px}
 }
 
+/* Match card retouch: a divided time column, clearer names and scores, prediction chips in one even row. */
+.ios-match-time{align-self:stretch;margin-right:10px;border-right:1px solid var(--separator);padding-right:6px}
+.ios-match-main .ios-match-time{grid-row:1}
+.ios-match-row+.ios-match-row::before{left:12px;right:12px}
+.ios-match-row .team-name{font-size:14.5px;font-weight:600;letter-spacing:-.01em}
+.ios-match-row .ios-score{min-width:24px;text-align:center;font-size:15px;font-weight:800}
+.ios-match-row .pred-strip:not(.is-locked){gap:6px;margin-top:11px;padding-right:0;flex-wrap:nowrap}
+.ios-match-row .pred-strip .ps-chip,.ios-match-row .pred-strip .ps-sk{flex:1 1 0;min-width:0;justify-content:center;border-radius:8px;padding-inline:4px}
+.ios-match-row .pred-strip .ps-score{margin-left:2px}
+.ios-match-row .pred-strip:has(.ps-mark){flex-wrap:wrap}
+
+/* Slip generator: stepped sliders, a line with a dot on each choice. */
+.slip-steps{--pos:0}
+.slip-steps-rail{position:relative;height:44px}
+.slip-steps-rail::before,.slip-steps-rail::after{content:"";position:absolute;left:14px;top:20px;height:4px;border-radius:4px;background:var(--fill)}
+.slip-steps-rail::before{right:14px}
+.slip-steps-rail::after{width:calc((100% - 28px) * var(--pos));background:var(--accent)}
+.slip-steps-dots{position:absolute;inset:0 9px;display:flex;align-items:center;justify-content:space-between;z-index:1}
+.slip-steps-dots i{width:10px;height:10px;border-radius:50%;background:var(--text-muted)}
+.slip-steps-dots i.on{background:var(--accent)}
+.slip-steps-input{-webkit-appearance:none;appearance:none;position:relative;z-index:2;width:100%;height:44px;margin:0;padding:0;border:0;background:transparent;touch-action:pan-y}
+.slip-steps-input::-webkit-slider-runnable-track{height:28px;background:transparent}
+.slip-steps-input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border:6px solid #fff;border-radius:50%;background:var(--accent);box-shadow:0 1px 6px rgba(0,0,0,.4)}
+.slip-steps-input::-moz-range-track{background:transparent}
+.slip-steps-input::-moz-range-thumb{width:16px;height:16px;border:6px solid #fff;border-radius:50%;background:var(--accent)}
+.slip-steps-names{display:flex;justify-content:space-between;padding:0 4px;font-size:12px;font-weight:600;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.slip-steps-names span{width:20px;text-align:center}
+.slip-steps-names span.on{color:var(--accent-text);font-weight:800}
+
+.slip-steps-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.slip-steps-value{min-width:52px;padding:4px 12px;border-radius:10px;background:var(--accent-soft);color:var(--accent-text);font-size:18px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.slip-steps-names button{width:24px;min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit}
+.slip-steps-names button.on{color:var(--accent-text);font-weight:800}
+.slip-steps-names{padding:0 2px;margin-top:-6px}
+.slip-steps-input:active::-webkit-slider-thumb{box-shadow:0 0 0 8px var(--accent-glow)}
+.slip-steps-input:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:999px}
+@media (prefers-reduced-motion:no-preference){.slip-steps-rail::after{transition:width .15s}.slip-steps-input::-webkit-slider-thumb{transition:box-shadow .15s}}
+
+/* Slip generator selects: a pill inside a rounded track, and chips that show a tick when chosen. */
+.slip-generator .seg{gap:4px;padding:4px;border-radius:999px;background:var(--fill)}
+.slip-generator .seg button{min-height:42px;border-radius:999px;color:var(--text-muted);font-weight:600}
+.slip-generator .seg button.active{background:var(--accent);color:var(--on-accent);box-shadow:0 4px 12px var(--accent-glow)}
+.slip-generator .seg button.active small{color:inherit}
+.slip-generator .slip-chip{background:transparent;box-shadow:inset 0 0 0 1.5px var(--separator);color:var(--text-dim)}
+.slip-generator .slip-chip[aria-pressed="true"]{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent-text)}
+.slip-generator .slip-chip[aria-pressed="true"]::before{content:"\2713";margin-right:6px;font-weight:800}
+/* iOS activity indicator: eight spokes that fade in turn. */
+.ios-spinner{display:none;position:relative;width:20px;height:20px;flex:0 0 20px}
+.ios-spinner i{position:absolute;left:8.75px;top:0;width:2.5px;height:6px;border-radius:3px;background:currentColor;transform-origin:1.25px 10px;animation:ios-spoke .8s linear infinite}
+.ios-spinner i:nth-child(2){transform:rotate(45deg);animation-delay:-.7s}
+.ios-spinner i:nth-child(3){transform:rotate(90deg);animation-delay:-.6s}
+.ios-spinner i:nth-child(4){transform:rotate(135deg);animation-delay:-.5s}
+.ios-spinner i:nth-child(5){transform:rotate(180deg);animation-delay:-.4s}
+.ios-spinner i:nth-child(6){transform:rotate(225deg);animation-delay:-.3s}
+.ios-spinner i:nth-child(7){transform:rotate(270deg);animation-delay:-.2s}
+.ios-spinner i:nth-child(8){transform:rotate(315deg);animation-delay:-.1s}
+@keyframes ios-spoke{from{opacity:1}to{opacity:.2}}
+.slip-generate.is-loading .ios-spinner{display:inline-block}
+.slip-generator .slip-generate.is-loading:disabled{background:var(--accent);color:var(--on-accent);opacity:1}
+.slip-generate.is-loading>svg,.slip-generate.is-loading>i[data-lucide]{display:none}
+
+/* VIP tips: one swipeable filter row, the day and its total, then a card per league. */
+.vip-panel .vt-markets{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none}
+.vip-panel .vt-markets button{flex:0 0 auto;white-space:nowrap}
+.vt-summary{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:2px 4px}
+.vt-summary h2{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
+.vt-summary span{font-size:13px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.vt-league summary .vt-count{min-width:24px;padding:2px 8px;border-radius:999px;background:var(--fill);font-size:12px;font-weight:700;color:var(--text-muted);text-align:center}
+
 /* ============================================================================
    Club identity (src/clubs.js, src/clubTheme.js).
    The club's colours reach the whole app through the same tokens as the standard red (--accent, --accent-lift,
@@ -2739,7 +2808,7 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .ad-slot{display:grid;justify-items:center;gap:4px;margin:14px 16px;padding:0;max-width:100%;overflow:hidden}
 .ios-match-list + .ad-slot,.ios-league-section + .ad-slot{margin-top:6px}
 .ad-label{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted);opacity:.8}
-.ad-box{max-width:100%;overflow:hidden;border-radius:8px;background:var(--surface-2)}
+.ad-box{max-width:100%;overflow:hidden;border-radius:8px;background:transparent}
 .ad-frame{display:block;width:100%;height:100%;border:0;background:transparent;color-scheme:normal}
 /* Games list: ads sit between match rows, edge to edge like the rows */
 .ios-match-list>.ad-slot{margin:0;padding:10px 0 12px;border-top:.5px solid var(--separator);border-bottom:.5px solid var(--separator)}
@@ -2909,6 +2978,7 @@ html:not([data-fx]):has(.slip-generator) .page-header{background:var(--bg);-webk
 .market-filter{padding-top:4px}
 .market-note{margin:0;padding:0 16px 8px;font-size:12px;line-height:16px;color:var(--text-muted)}
 .ps-line{font-size:11px;font-weight:800;color:var(--text-dim);white-space:nowrap}
+.ps-sk{width:52px;height:22px;border-radius:9px}
 .ps-none{font-size:12px;line-height:22px;font-weight:600;color:var(--text-muted);white-space:nowrap}
 
 @media (max-width:359px){.match-page .match-countdown{min-width:104px}.match-page .match-countdown-value{font-size:22px}.match-page .match-side{font-size:13px}.match-page .match-hero{margin-left:10px;margin-right:10px}}

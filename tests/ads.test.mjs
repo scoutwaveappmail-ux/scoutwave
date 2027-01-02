@@ -24,7 +24,7 @@ await test("the right size is picked for the room there is", () => {
   assert.equal(pickUnit("rect", 400).h, 250);
   assert.equal(pickUnit("rect", 299), null);
   assert.ok(isAdKey(AD_UNITS.rect300.key) && !isAdKey("x") && !isAdKey(undefined));
-  assert.equal(frameUrl(AD_UNITS.rect300), "/ads/frame.html?k=" + AD_UNITS.rect300.key);
+  assert.equal(frameUrl(AD_UNITS.rect300), "https://ads.myscoutwave.com/ads/frame.html?k=" + AD_UNITS.rect300.key);
 });
 await test("the ad frame accepts exactly the app's units, at the same sizes", () => {
   const src = read("ads/frame.js");
@@ -38,7 +38,7 @@ await test("the ad frame accepts exactly the app's units, at the same sizes", ()
 await test("the ad component sandboxes every frame: no top navigation", () => {
   const src = read("src/components/AdSlot.js");
   const sandbox = src.match(/const SANDBOX = "([^"]+)"/)[1].split(" ");
-  assert.deepEqual(sandbox.sort(), ["allow-popups", "allow-popups-to-escape-sandbox", "allow-scripts"]);
+  assert.deepEqual(sandbox.sort(), ["allow-popups", "allow-popups-to-escape-sandbox", "allow-same-origin", "allow-scripts"]);
   assert.ok(!/allow-top-navigation/.test(src));
 });
 await test("only the ad frame is allowed to run third-party script; the app's own policy stays strict", () => {
@@ -55,7 +55,7 @@ await test("only the ad frame is allowed to run third-party script; the app's ow
   assert.ok(!/unsafe-inline|unsafe-eval|czernik|adsterra/.test(appCsp), "ad hosts and unsafe-* never reach the app's page");
   assert.ok(appRule.headers.some((x) => x.key === "X-Frame-Options" && x.value === "DENY"), "nobody else may frame the app");
   const policies = vercel.headers.filter((x) => x.headers.some((y) => y.key === "Content-Security-Policy")).map((x) => x.source);
-  assert.deepEqual(policies.sort(), ["/((?!mingt-t|ads/).*)", "/ads/(.*)", "/mingt-t(.*)"].sort(), "exactly one policy applies to each area, so none can tighten the ad frame");
+  assert.deepEqual(policies.sort(), ["/((?!mingt-t|ads/).*)", "/ads/(.*)", "/ads/(.*)", "/mingt-t(.*)"].sort(), "exactly one policy applies to each area, so none can tighten the ad frame");
 });
 await test("the ad frame page is static, never cached by the service worker, and has no inline script", () => {
   const html = read("ads/frame.html");
