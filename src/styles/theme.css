@@ -3151,12 +3151,12 @@ html .match-page .detail-tabs .detail-tab.active::before{display:none}
 .vip-screen .pred-crest img,.slip-team .pred-crest img{background:#fff}
 
 /* Fixed bottom banner. --dock-h is the room it takes, so nothing else sits underneath it. */
-.ad-dock{position:fixed;z-index:55;left:var(--rail-w,0px);right:0;margin:0 auto;bottom:calc(var(--tabbar-h) + var(--safe-bottom));width:min(100%,var(--app-w,480px));display:flex;justify-content:center;padding:6px 0;background:var(--surface);border-top:.5px solid var(--separator)}
+.ad-dock{position:fixed;z-index:55;left:var(--rail-w,0px);right:0;margin:0 auto;bottom:calc(var(--tabbar-h) + var(--safe-bottom));width:min(100%,var(--app-w,480px));display:flex;justify-content:center;padding:32px 0 6px;background:var(--surface);border-top:.5px solid var(--separator)}
 .ad-dock[hidden]{display:none}
-.ad-dock .ad-label{position:absolute;left:6px;top:-16px;padding:1px 5px;border-radius:4px;background:var(--surface)}
-.ad-dock-close{position:absolute;right:6px;top:-30px;width:30px;height:30px;border:.5px solid var(--separator);border-radius:50%;background:var(--surface);color:var(--text-muted);font-size:18px;line-height:1}
+.ad-dock .ad-label{position:absolute;left:6px;top:8px;padding:1px 5px;border-radius:4px;background:var(--surface)}
+.ad-dock-close{position:absolute;right:6px;top:2px;width:28px;height:28px;border:.5px solid var(--separator);border-radius:50%;background:var(--surface);color:var(--text-muted);font-size:18px;line-height:1}
 html[data-fx] .ad-dock{bottom:calc(var(--tabbar-h) + var(--safe-bottom) + 20px)}
-:root:has(.ad-dock:not([hidden])){--dock-h:64px}
+:root:has(.ad-dock:not([hidden])){--dock-h:90px}
 :root:has(.ad-dock:not([hidden])) #root{padding-bottom:var(--dock-h)}
 :root:has(.ad-dock:not([hidden])) .slip-bar{bottom:calc(var(--tabbar-h) + var(--safe-bottom) + var(--dock-h) + 10px)}
 :root:has(.ad-dock:not([hidden])) .vt-upsell{bottom:calc(var(--tabbar-h) + var(--safe-bottom) + var(--dock-h) + 8px)}
@@ -3165,15 +3165,19 @@ html[data-fx] .ad-dock{bottom:calc(var(--tabbar-h) + var(--safe-bottom) + 20px)}
 @media print{.ad-dock{display:none}}
 
 /* Prediction line in a match card: tip in words on the left, score or result on the right. */
-.pred-strip{grid-column:2;display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;margin-top:10px;padding:7px 10px;border-radius:10px;background:var(--fill);font-size:13px;line-height:18px}
-.ps-tip{display:flex;align-items:baseline;gap:6px;min-width:0;font-weight:600;color:var(--text)}
-.ps-tip span{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.ps-tip b{font-weight:800;font-variant-numeric:tabular-nums;color:var(--accent-text)}
-.ps-score,.ps-result{display:inline-flex;align-items:center;gap:5px;flex:none;white-space:nowrap;font-size:12px;font-weight:600;color:var(--text-muted)}
-.ps-score small{font-size:12px}
-.ps-score b{font-size:13px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums}
-.ps-result.hit{color:#1f9d48}
-:root[data-theme="dark"] .ps-result.hit{color:#5fdc86}
+.pred-strip{grid-column:2;display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;margin-top:10px}
+.ps-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.ps-chip,.ps-mark{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:10px;background:var(--fill);font-size:12px;line-height:18px;font-weight:600;color:var(--text-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ps-chip b{font-weight:800}
+.ps-chip.pick,.ps-mark.safe{color:var(--accent-text);box-shadow:inset 0 0 0 1px var(--accent)}
+.ps-chip.miss{text-decoration:line-through}
+.ps-chip.hit,.ps-mark.hit,.ps-score i.hit{color:#1f9d48}
+:root[data-theme="dark"] :is(.ps-chip.hit,.ps-mark.hit,.ps-score i.hit){color:#5fdc86}
+.ps-score{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--text-muted)}
+.ps-score b{font-size:14px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums}
+.ps-score i{display:inline-flex}
+.ps-line{font-size:12px;font-weight:700;color:var(--text-muted)}
+@media (max-width:359px){.ps-row{gap:4px}.ps-chip,.ps-mark{gap:3px;padding:3px 5px;font-size:11.5px}}
 .pred-strip.is-locked{justify-content:flex-start}
 .ps-lock{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--text-muted)}
 .fixture-card .pred-strip{grid-column:auto;margin-top:0}

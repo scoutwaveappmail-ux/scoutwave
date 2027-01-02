@@ -1,4 +1,8 @@
 # Changes: new logo and two fixes
+- Lite members can now upgrade to Pro or Pro Plus from the Premium page.
+- The bottom ad's close button sits inside the ad bar, no longer over page content.
+- On a free football data plan, a match with no result after two weeks is no longer left pending.
+- Match cards show prediction chips again (1, X, 2, predicted score, then how each call did), replacing the one-line tip.
 - Pro and Pro Plus cards show the ChatGPT, Claude, Gemini and Cursor logos beside MCP access.
 - New app icon, favicon, logo mark and link preview image.
 - A match with no prediction yet is asked about again after 30 seconds, not only after a reload.

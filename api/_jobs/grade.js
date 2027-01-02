@@ -130,9 +130,11 @@ export async function runGrade({ now = Date.now() } = {}) {
     });
   }
   await gradeFromBackups(byDate, done, save, summary);
-  // A backup match nobody has a result for after two weeks is left out, so it can't clog the queue.
+  // A match nobody has a result for after two weeks is left out, so it can't clog the queue. That is a backup match,
+  // or on a free plan any match: such a plan can no longer look up a date that old.
+  const freePlan = /free/i.test(budget.plan || "");
   for (const row of pending) {
-    if (Number(row.fixture_id) < BACKUP_IDS || done.has(Number(row.fixture_id)) || now - new Date(row.kickoff).getTime() <= 14 * DAY) continue;
+    if ((Number(row.fixture_id) < BACKUP_IDS && !freePlan) || done.has(Number(row.fixture_id)) || now - new Date(row.kickoff).getTime() <= 14 * DAY) continue;
     await patch(row, { status: "void", graded_at: new Date(now).toISOString() });
     summary.voided++;
   }

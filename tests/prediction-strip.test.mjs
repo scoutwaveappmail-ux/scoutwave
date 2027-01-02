@@ -17,16 +17,18 @@ const fx = (short = "NS", goals = {}, ft) => ({ fixture: { id: 9, date: "2026-11
 const pred = { confidence: "high", pick: "home", pickProb: 52, probs: { home: 52, draw: 26, away: 22 }, likelyScore: { home: 2, away: 1 } };
 const { PredictionStrip, predictionSummary, outcomeOf } = await import("../src/components/PredictionStrip.js");
 
-await test("an upcoming match reads: the tip in words, its chance, then the predicted score", () => {
+await test("an upcoming match reads: the three chances as chips, then the predicted score", () => {
   const s = PredictionStrip(pred, fx());
-  assert.equal(words(s).replace(/ /g, ""), "Arsenaltowin52%Predicted2\u20131");
+  assert.equal(words(s).replace(/ /g, ""), "152%X26%222%2\u20131");
+  assert.ok(all(s).some((n) => n.className === "ps-chip pick"));
   assert.equal(s.attrs["aria-hidden"], "true", "the row is one button: its label carries the words");
 });
 await test("a finished match says whether the pick was right (90-minute result)", () => {
   const hit = PredictionStrip(pred, fx("FT", { home: 2, away: 1 }, { home: 2, away: 1 }));
-  assert.ok(all(hit).some((n) => n.className === "ps-result hit"));
+  assert.ok(all(hit).some((n) => n.className === "ps-chip hit"));
+  assert.match(words(hit), /Score/);
   const miss = PredictionStrip(pred, fx("FT", { home: 0, away: 1 }, { home: 0, away: 1 }));
-  assert.ok(all(miss).some((n) => n.className === "ps-result miss"));
+  assert.ok(all(miss).some((n) => n.className === "ps-chip miss"));
   // went to extra time: the 90-minute score (a draw) counts, not the final goals
   assert.equal(outcomeOf(fx("AET", { home: 2, away: 1 }, { home: 1, away: 1 })), "draw");
   assert.ok(!all(PredictionStrip(pred, fx("1H", { home: 1, away: 0 }))).some((n) => /hit|miss/.test(n.className)), "no verdict while it is being played");

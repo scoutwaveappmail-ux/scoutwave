@@ -1,13 +1,14 @@
-// The prediction inside a match row: the tip in words with its chance, then the predicted score, or once the match
-// is over, whether the tip was right. For someone who hasn't unlocked it, a quiet lock with how
+// The prediction inside a match row: the chances as chips with the predicted score, and once the match is over, which
+// calls came in. For someone who hasn't unlocked it, a quiet lock with how
 // sure the model is (never the pick or any number). Built from what the server has stored: nothing here asks the
 // football data service for anything.
 import { h, text } from "../utils/h.js";
 import { predictionChips } from "./Skeleton.js";
 import { isFinished } from "../utils/fixtures.js";
-import { marksFor } from "../predictions/metrics.js";
+import { marksFor, fitsScore } from "../predictions/metrics.js";
 import { MARKETS, marketView, marketHit } from "../predictions/markets.js";
 
+const SAFE_LABEL = { "1x": "1X", x2: "X2", over15: "Over 1.5", under35: "Under 3.5" };
 const LEVEL = { high: 3, medium: 2, low: 1 };
 const WORD = { high: "high", medium: "medium", low: "low" };
 
@@ -49,41 +50,32 @@ function marketSummary(prediction, fx, market) {
   return `${label}${view.line ? ` ${view.line > 0 ? "+" : ""}${view.line}` : ""}: ${best.label}, ${best.prob} percent${hit === null ? "" : hit ? ", correct" : ", missed"}${score}`;
 }
 
-// One plain line: what is tipped and how likely, then the predicted score and, after the match, whether it came in.
-function tipText(prediction, fx, market, view) {
-  const home = fx?.teams?.home?.name || "Home", away = fx?.teams?.away?.name || "Away";
-  const side = (k) => (k === "1" ? home : k === "2" ? away : "Draw");
-  if (market === "1x2") return prediction.pick === "draw" ? "Draw" : (prediction.pick === "home" ? home : away) + " to win";
-  const k = view.pick;
-  if (market === "ou25") return (k === "over" ? "Over" : "Under") + " 2.5 goals";
-  if (market === "corners" || market === "cards") return view.options.find((o) => o.key === k).label + " " + market;
-  if (market === "btts") return k === "yes" ? "Both teams to score" : "Not both teams to score";
-  if (market === "ht") return k === "X" ? "Level at half time" : side(k) + " ahead at half time";
-  if (market === "htft") { const [half, full] = k.split("/"); return "Half time " + side(half) + ", full time " + side(full); }
-  if (market === "dc") return k === "12" ? "Either team to win" : side(k === "1X" ? "1" : "2") + " or draw";
-  const line = (view.line > 0 ? "+" : "\u2212") + Math.abs(view.line);
-  return (k === "X" ? "Draw" : side(k) + " to win") + " with " + line + " handicap";
-}
-
-const scoreTag = (score) => (score && Number.isFinite(score.home) ? h("span", { className: "ps-score" }, [text("small", {}, "Predicted"), text("b", {}, score.home + "\u2013" + score.away)]) : null);
-const resultTag = (hit) => (hit === null ? null : h("span", { className: "ps-result " + (hit ? "hit" : "miss") }, [h("i", { "data-lucide": hit ? "circle-check" : "x", style: { width: "14px", height: "14px" } }), text("span", {}, hit ? "Correct" : "Missed")]));
-
-const line = (tip, prob, score, hit) => h("div", { className: "pred-strip", "aria-hidden": "true" }, [
-  h("span", { className: "ps-tip" }, [text("span", {}, tip), prob == null ? null : text("b", {}, prob + "%")]),
-  // A finished match shows how the tip did; one still to be decided shows the predicted score.
-  hit === null ? scoreTag(score) : resultTag(hit),
-]);
+// Chips: every option with its chance, the tipped one marked, then the predicted score. After the match the tipped
+// chip is green if it came in and struck through if it didn't.
+const tone = (hit) => (hit === null ? " pick" : hit ? " hit" : " miss");
+const optionChip = (label, prob, picked, hit) => h("span", { className: "ps-chip" + (picked ? tone(hit) : "") }, [text("b", {}, label), text("span", {}, prob + "%")]);
+const scoreTag = (score, hit) => (score && Number.isFinite(score.home) ? h("span", { className: "ps-score" }, [
+  text("b", {}, score.home + "\u2013" + score.away),
+  hit === null ? null : h("i", { "data-lucide": hit ? "check" : "x", className: hit ? "hit" : "miss", style: { width: "14px", height: "14px" } }),
+]) : null);
+const strip = (...rows) => h("div", { className: "pred-strip", "aria-hidden": "true" }, rows.filter(Boolean));
+const row = (children) => h("div", { className: "ps-row" }, children.filter(Boolean));
 
 // Any market other than 1X2.
 function marketStrip(prediction, fx, market) {
   const view = marketView(prediction, market);
-  if (!view && !nameOf(market).none) return h("div", { className: "pred-strip", "aria-hidden": "true" }, predictionChips());
-  if (!view) return line("No " + nameOf(market).label.toLowerCase() + " tip yet", null, prediction.likelyScore, null);
-  return line(tipText(prediction, fx, market, view), view.options.find((o) => o.key === view.pick).prob, prediction.likelyScore, verdictOf(market, view, fx));
+  if (!view && !nameOf(market).none) return strip(...predictionChips());
+  if (!view) return strip(row([text("span", { className: "ps-none" }, "No " + nameOf(market).label.toLowerCase() + " tip yet"), scoreTag(prediction.likelyScore, null)]));
+  const hit = verdictOf(market, view, fx);
+  const line = view.line ? (view.line > 0 ? "+" : "\u2212") + Math.abs(view.line) : "";
+  return strip(row([
+    line ? text("span", { className: "ps-line" }, line) : null,
+    ...view.options.map((o) => optionChip(o.label, o.prob, o.key === view.pick, hit)),
+    scoreTag(prediction.likelyScore, hit),
+  ]));
 }
 
 const meter = (level) => h("span", { className: "pred-meter pred-conf-" + level, "aria-hidden": "true" }, [1, 2, 3].map((n) => h("i", { className: n <= LEVEL[level] ? "on" : "" })));
-
 export function PredictionStrip(prediction, fx, market = "1x2") {
   if (!prediction) return null;
   if (prediction.locked) {
@@ -96,5 +88,13 @@ export function PredictionStrip(prediction, fx, market = "1x2") {
   const probs = prediction.probs;
   if (!probs || !prediction.pick) return null;
   const actual = isFinished(fx?.fixture?.status?.short) ? outcomeOf(fx) : null;
-  return line(tipText(prediction, fx, "1x2"), probs[prediction.pick], prediction.likelyScore, actual ? actual === prediction.pick : null);
+  const hit = actual ? actual === prediction.pick : null;
+  // Once the match is over, how the other calls did. Before that, only the safer pick when there is one.
+  const marks = marksOf(prediction, fx).filter((m) => m.key !== "winner");
+  const safe = !isFinished(fx?.fixture?.status?.short) && prediction.safe?.market && fitsScore("safe", prediction.safe.market, prediction.likelyScore) ? SAFE_LABEL[prediction.safe.market] : null;
+  return strip(
+    row([...[["1", "home"], ["X", "draw"], ["2", "away"]].map(([label, k]) => optionChip(label, probs[k], k === prediction.pick, hit)), scoreTag(prediction.likelyScore, hit)]),
+    marks.length ? row(markChips(marks)) : null,
+    safe ? row([h("span", { className: "ps-mark safe" }, [text("span", {}, "Safer pick: " + safe + (prediction.safe.prob ? " " + prediction.safe.prob + "%" : ""))])]) : null,
+  );
 }
