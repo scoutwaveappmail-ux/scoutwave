@@ -4,6 +4,7 @@
 // club never gets another club's crest. Best effort: without the database it only remembers in memory.
 import { env, sb } from "./_admin.js";
 import { q } from "./_query.js";
+import { GOAL_ID_BASE } from "./_goalMap.js";
 
 const ROW = "crests:v1";
 const MAX = 4000;
@@ -36,11 +37,33 @@ export async function rememberCrests(rows) {
     keep(leagueKey(fx?.league), fx?.league?.logo);
     for (const side of ["home", "away"]) keep(teamKey(fx?.teams?.[side], fx?.league?.country), fx?.teams?.[side]?.logo);
   }
-  if (!added || !database()) return;
+  if (added) await save();
+}
+
+async function save() {
+  if (!database()) return;
   await quickly(sb("/rest/v1/api_cache?on_conflict=key", {
     method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
     body: [{ key: ROW, data: Object.fromEntries(known), fetched_at: new Date().toISOString() }],
   }));
+}
+
+// The backup providers number teams their own way, so their logos are remembered by that id. Without this, a stored
+// prediction (which keeps ids and names, no logos) has nothing to show for them.
+export const isBackupId = (id) => Number(id) >= GOAL_ID_BASE;
+
+export async function rememberBackupCrests(rows) {
+  if (!Array.isArray(rows) || !rows.length) return;
+  await load();
+  let added = 0;
+  for (const fx of rows) {
+    for (const item of [fx?.league, fx?.teams?.home, fx?.teams?.away]) {
+      const key = "i:" + item?.id, logo = item?.logo;
+      if (!isBackupId(item?.id) || !/^https:\/\//.test(logo || "") || known.get(key) === logo || (known.size >= MAX && !known.has(key))) continue;
+      known.set(key, logo); added++;
+    }
+  }
+  if (added) await save();
 }
 
 export async function withCrests(rows) {
@@ -54,7 +77,7 @@ export async function withCrests(rows) {
     byName.set(short, byName.has(short) && byName.get(short) !== logo ? null : logo);
   }
   const fill = (item, key) => {
-    const logo = known.get(key) || (key && key.split(":")[1] === "" ? byName.get(key) : null);
+    const logo = known.get(key) || (key && key.split(":")[1] === "" ? byName.get(key) : null) || (isBackupId(item?.id) ? known.get("i:" + item.id) : null);
     return item && logo ? { ...item, logo } : item;
   };
   return rows.map((fx) => (fx?.teams ? {

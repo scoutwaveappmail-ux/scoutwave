@@ -1,7 +1,7 @@
 // Applies per-page SEO in the browser: title, description, canonical, robots,
 // Open Graph / Twitter tags and JSON-LD. Pages with data (match, league) call
 // setPageSeo() once it loads; everything else gets sensible defaults from the URL.
-import { metaForPath, jsonLdSite, DEFAULT_DESCRIPTION, SITE_NAME } from "./seoCore.js";
+import { metaForPath, fitTitle, jsonLdSite, DEFAULT_DESCRIPTION, SITE_NAME } from "./seoCore.js";
 
 function upsertMeta(attr, key, content) {
   let el = document.head.querySelector(`meta[${attr}="${key}"]`);
@@ -34,10 +34,10 @@ function setJsonLd(id, data) {
 }
 
 // image: an https picture for link previews (a crest, a photo); type: "article" for news stories.
-export function setPageSeo({ title, description, noindex = false, jsonLd = null, image = "", type = "website" } = {}) {
+export function setPageSeo({ title, description, noindex = false, jsonLd = null, image = "", type = "website", canonicalPath = "" } = {}) {
   const origin = window.location.origin;
-  const url = origin + window.location.pathname.replace(/\/+$/, "");
-  const finalTitle = title || document.title;
+  const url = origin + (canonicalPath || window.location.pathname).replace(/\/+$/, "");
+  const finalTitle = fitTitle(title || document.title);
   const finalDescription = description || DEFAULT_DESCRIPTION;
   document.title = finalTitle;
   upsertMeta("name", "description", finalDescription);
@@ -62,5 +62,5 @@ export function setPageSeo({ title, description, noindex = false, jsonLd = null,
 // Called on every render: URL-derived defaults. Data-driven pages then refine it.
 export function applyRouteSeo() {
   const meta = metaForPath(window.location.pathname);
-  setPageSeo({ title: meta.title, description: meta.description, noindex: !!meta.noindex, jsonLd: meta.kind === "home" ? jsonLdSite(window.location.origin) : null });
+  setPageSeo({ title: meta.title, description: meta.description, noindex: !!meta.noindex, canonicalPath: meta.canonical, jsonLd: meta.kind === "home" ? jsonLdSite(window.location.origin) : null });
 }

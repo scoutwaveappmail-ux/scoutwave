@@ -37,6 +37,8 @@ const dayLabel = (iso) => {
 };
 const crest = (team) => (team?.logo ? h("img", { className: "pred-crest", src: team.logo, alt: "", width: 28, height: 28, loading: "lazy", decoding: "async" }) : h("span", { className: "pred-crest pred-crest-blank", "aria-hidden": "true" }));
 const fmt = (n) => n.toFixed(2);
+// The Generate button's own sparkle icon.
+const sparkles = () => h("svg", { viewBox: "0 0 24 24", width: "20", height: "20", "aria-hidden": "true" }, [h("path", { fill: "currentColor", d: "m14.04 9.137l-.886-3.099c-.332-1.16-1.976-1.16-2.308 0l-.885 3.099a1.2 1.2 0 0 1-.824.824l-3.099.885c-1.16.332-1.16 1.976 0 2.308l3.099.885a1.2 1.2 0 0 1 .824.824l.885 3.099c.332 1.16 1.976 1.16 2.308 0l.885-3.099a1.2 1.2 0 0 1 .824-.824l3.099-.885c1.16-.332 1.16-1.976 0-2.308l-3.099-.885a1.2 1.2 0 0 1-.824-.824m-8.143 7.37c-.289-.844-1.504-.844-1.792 0l-.025.087l-.297 1.188l-1.188.296c-.959.24-.96 1.603 0 1.843l1.188.297l.297 1.188c.24.959 1.602.959 1.842 0l.297-1.188l1.188-.297c.96-.24.96-1.603 0-1.843l-1.188-.296l-.297-1.188zM5 18.797a1 1 0 0 0 .204.202a1 1 0 0 0-.204.204a1 1 0 0 0-.203-.204A1 1 0 0 0 5 18.796m14.896-16.29c-.298-.871-1.585-.842-1.817.087l-.297 1.188l-1.188.297c-.959.24-.96 1.602 0 1.842l1.188.297l.297 1.188c.24.959 1.602.959 1.842 0l.297-1.188l1.188-.297c.96-.24.96-1.603 0-1.842l-1.188-.297l-.297-1.188zM19 4.797a1 1 0 0 0 .204.202a1 1 0 0 0-.204.204a1 1 0 0 0-.203-.204A1 1 0 0 0 19 4.796" })]);
 const TARGET_STOPS = [2, 3, 5, 7, 10, 15, 20, 30, 50, 100];
 
 // A slider that snaps to fixed stops, drawn as a line with a dot on each one.
@@ -97,6 +99,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
   // ---- controls -------------------------------------------------------------------------------------------
   const gameStops = Array.from({ length: MAX_GAMES - MIN_GAMES + 1 }, (_, i) => MIN_GAMES + i);
   const gameSlider = stepSlider("Number of games", gameStops, (n) => { state.games = n; if (state.mode === "target") clearSlip(); paintControls(); });
+  const gameInput = h("input", { type: "number", className: "slip-target-input", min: String(MIN_GAMES), max: String(MAX_GAMES), step: "1", inputMode: "numeric", "aria-label": "Your own number of games, " + MIN_GAMES + " to " + MAX_GAMES, onChange: (e) => { const v = Number(e.target.value); if (Number.isInteger(v) && v >= MIN_GAMES && v <= MAX_GAMES) { state.games = v; if (state.mode === "target") clearSlip(); } else showToast("Enter a number of games from " + MIN_GAMES + " to " + MAX_GAMES); paintControls(); } });
   const riskButtons = Object.entries(RISKS).map(([id, r]) => h("button", { type: "button", role: "radio", onClick: () => { state.risk = id; paintControls(); } }, r.label));
   const dayCounts = DAYS.map(() => text("small", {}, " "));
   const dayButtons = DAYS.map(([id, label], i) => h("button", { type: "button", role: "radio", "data-day": id, onClick: () => { if (state.day === id) return; state.day = id; state.leagues.clear(); clearSlip(); paintControls(); refreshLeagues(); } }, [text("strong", {}, label), dayCounts[i]]));
@@ -112,14 +115,14 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
   const chanceSlider = h("input", { type: "range", className: "slip-range", min: "35", max: "85", step: "5", value: String(Math.round((state.minChance ?? RISKS[state.risk].minP) * 100)), "aria-label": "Minimum chance per pick", onInput: (e) => { state.minChance = Number(e.target.value) / 100; chanceValue.textContent = e.target.value + "%"; paintRange(e.target); }, onChange: () => saveSettings(state) });
   const chanceAuto = h("button", { type: "button", className: "slip-link", onClick: () => { state.minChance = null; paintControls(); } }, "Use the risk level's own");
   const spreadInput = h("input", { type: "checkbox", role: "switch", className: "slip-switch-input", "aria-label": "Spread bet types", onChange: (e) => { state.spread = e.target.checked; paintControls(); } });
-  const gamesGroup = h("div", { className: "slip-group" }, [h("div", { className: "slip-steps-head" }, [text("h3", { className: "slip-label" }, "Number of games"), gameSlider.value]), gameSlider.node]);
+  const gamesGroup = h("div", { className: "slip-group" }, [h("div", { className: "slip-steps-head" }, [text("h3", { className: "slip-label" }, "Number of games"), gameSlider.value]), gameSlider.node, gameInput]);
   const targetGroup = h("div", { className: "slip-group" }, [h("div", { className: "slip-steps-head" }, [text("h3", { className: "slip-label" }, "Target total odds"), targetSlider.value]), targetSlider.node, targetInput, text("p", { className: "slip-hint" }, "Finds the most likely slip with your number of games and close to these total odds.")]);
   const oddsValue = h("output", { className: "slip-odds-value" }, fmt(state.minOdds));
   const slider = h("input", { type: "range", className: "slip-range", min: String(ODDS_RANGE.min), max: String(ODDS_RANGE.max), step: String(ODDS_RANGE.step), value: String(state.minOdds), "aria-label": "Minimum odds per match", onInput: (e) => { state.minOdds = Number(e.target.value); oddsValue.textContent = fmt(state.minOdds); paintRange(e.target); }, onChange: () => saveSettings(state) });
   const oddsGroup = h("div", { className: "slip-group" }, [text("h3", { className: "slip-label" }, "Minimum odds per match"), h("div", { className: "slip-odds-row" }, [text("span", { className: "slip-bound" }, fmt(ODDS_RANGE.min)), oddsValue, text("span", { className: "slip-bound" }, fmt(ODDS_RANGE.max))])]);
   const buttonLabel = text("span", {}, "Generate slip");
   const busy = (on) => { button.disabled = on; button.classList[on ? "add" : "remove"]("is-loading"); buttonLabel.textContent = on ? "Generating\u2026" : "Generate slip"; };
-  const button = h("button", { type: "button", className: "primary-button slip-generate", onClick: () => generate(false) }, [h("i", { "data-lucide": "zap", "aria-hidden": "true" }), h("span", { className: "ios-spinner", "aria-hidden": "true" }, Array.from({ length: 8 }, () => h("i", {}))), buttonLabel]);
+  const button = h("button", { type: "button", className: "primary-button slip-generate", onClick: () => generate(false) }, [sparkles(), h("span", { className: "ios-spinner", "aria-hidden": "true" }, Array.from({ length: 8 }, () => h("i", {}))), buttonLabel]);
   const result = h("div", { className: "slip-result", "aria-live": "polite" });
 
   // The filled part of a slider's track follows its value.
@@ -133,7 +136,7 @@ export function SlipGenerator({ isVip = false, onRequestUpgrade = () => {} } = {
     const floor = state.minChance ?? RISKS[state.risk].minP;
     chanceSlider.value = String(Math.round(floor * 100)); chanceValue.textContent = state.minChance === null ? "Auto, " + Math.round(floor * 100) + "%" : Math.round(floor * 100) + "%";
     chanceAuto.hidden = state.minChance === null; paintRange(chanceSlider); paintRange(slider); spreadInput.checked = state.spread;
-    gameSlider.set(state.games);
+    gameSlider.set(state.games); gameInput.value = String(state.games);
     riskButtons.forEach((b, i) => b.className = Object.keys(RISKS)[i] === state.risk ? "active" : "");
     riskButtons.forEach((b, i) => b.setAttribute("aria-checked", String(Object.keys(RISKS)[i] === state.risk)));
     dayButtons.forEach((b, i) => { const on = DAYS[i][0] === state.day; b.className = on ? "active" : ""; b.setAttribute("aria-checked", String(on)); });

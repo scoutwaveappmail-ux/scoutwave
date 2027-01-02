@@ -203,7 +203,7 @@ await test("/livescores: every match is a link, grouped by competition, with a s
 });
 await test("/predictions and dated pages: right title and canonical, links to the day before and after, no pick shown by default", async () => {
   const tomorrow = dayStr(1), r = await renderPage(`/predictions/${tomorrow}`, O); assert.equal(r.status, 200);
-  assert.match(r.html, /<title>Football Predictions for \d+ [A-Z][a-z]+ \d{4}: Tips &amp; Previews \| Scoutwave<\/title>/);
+  assert.match(r.html, /<title>Football Predictions for \d+ [A-Z][a-z]+ \d{4}: Tips &amp; Previews( \| Scoutwave)?<\/title>/);
   assert.ok(r.html.includes(`<link rel="canonical" href="${O}/predictions/${tomorrow}">`));
   assert.ok(r.html.includes(`href="/predictions"`) && r.html.includes(`href="/predictions/${dayStr(2)}"`)); // back to today, on to the day after
   assert.ok(r.html.includes(`href="/livescores/${tomorrow}"`));

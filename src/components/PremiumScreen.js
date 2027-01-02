@@ -1,12 +1,13 @@
 import { h, text } from "../utils/h.js";
 import { PLANS, naira, YEARLY_DISCOUNT } from "../plans.js";
 import { PageHeader } from "./PageHeader.js";
-import { VerifiedBadge } from "../utils/ui.js";
+import { VerifiedBadge, badgeTier } from "./VerifiedBadge.js";
 
-// Every plan unlocks the same features; only the badge colour differs (Pro Plus is red).
+// Every plan unlocks the same features; only the badge colour differs.
+const PLAN_BADGE={lite:["blue","Blue"],pro:["red","Red"],plus:["gold","Gold"]};
 const FEATURES=["Every match prediction","Slip Generator","Full odds comparison","Water theme"];
-const featuresOf=p=>[...FEATURES,p.id==="plus"?"Red verified badge":"Blue verified badge"];
-export function PremiumScreen({isVip,live,onSubscribe,onOpenThemes,onBack}){
+const badgeLine=p=>{const[tier,colour]=PLAN_BADGE[p.id];return h("li",{className:"plan-badge-line"},[text("span",{},colour+" verification tick"),h("span",{className:"plan-badge"},[VerifiedBadge({size:18,tier})])]);};
+export function PremiumScreen({isVip,isPro,isProPlus,live,onSubscribe,onOpenThemes,onBack}){
  if(isVip)return h("main",{className:"screen premium-screen"},[
   PageHeader({title:"Premium",onBack}),
   h("section",{className:"premium-success"},[
@@ -17,8 +18,8 @@ export function PremiumScreen({isVip,live,onSubscribe,onOpenThemes,onBack}){
   ]),
   h("section",{className:"settings-list card premium-perks"},[
    h("div",{className:"settings-row"},[
-    h("div",{className:"settings-icon verified-icon"},[h("i",{"data-lucide":"badge-check"})]),
-    h("div",{className:"settings-copy"},[h("strong",{className:"premium-perk-title"},[text("span",{},"Verified badge"),VerifiedBadge({size:16})]),text("span",{},"Shown next to your name on your profile.")])
+    h("div",{className:"settings-icon verified-icon tier-"+badgeTier({isPro,isProPlus})},[h("i",{"data-lucide":"badge-check"})]),
+    h("div",{className:"settings-copy"},[h("strong",{className:"premium-perk-title"},[text("span",{},"Verified badge"),VerifiedBadge({size:16,tier:badgeTier({isPro,isProPlus})})]),text("span",{},"Shown next to your name on your profile.")])
    ]),
    h("button",{type:"button",className:"settings-row premium-perk-link",onClick:onOpenThemes},[
     h("div",{className:"settings-icon water-icon"},[h("i",{"data-lucide":"droplet"})]),
@@ -36,7 +37,7 @@ export function PremiumScreen({isVip,live,onSubscribe,onOpenThemes,onBack}){
   text("h2",{className:"plan-name"},p.name),
   h("div",{className:"plan-price"},[text("strong",{},naira(p[period])),text("small",{},"per "+period)]),
   period==="year"?text("small",{className:"plan-save"},"Save "+naira(YEARLY_DISCOUNT)+", about "+naira(Math.round(p.year/12))+" a month"):null,
-  h("ul",{className:"plan-features"},featuresOf(p).map(f=>text("li",{},f))),
+  h("ul",{className:"plan-features"},[...FEATURES.map(f=>text("li",{},f)),badgeLine(p)]),
   h("button",{type:"button",className:"plan-choose",onClick:()=>onSubscribe(p.id+({week:":1w",month:":1m",year:":1y"})[period])},[document.createTextNode("Choose "+p.name.replace("Scoutwave ",""))])
  ])));list.scrollLeft=left;};
  const tabs=["week","month","year"].map(id=>h("button",{type:"button",role:"radio","aria-checked":String(id===period),className:id===period?"active":"",onClick:()=>{period=id;tabs.forEach((b,i)=>{const on=["week","month","year"][i]===id;b.className=on?"active":"";b.setAttribute("aria-checked",String(on));});paint();}},({week:"Weekly",month:"Monthly",year:"Yearly"})[id]));

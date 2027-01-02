@@ -1,7 +1,7 @@
 import { h, text } from "../utils/h.js";
 import { SkeletonImage } from "./Skeleton.js";
 import { displayNameOf } from "./EditProfileScreen.js";
-import { VerifiedBadge } from "../utils/ui.js";
+import { VerifiedBadge, badgeTier } from "./VerifiedBadge.js";
 import { isAdminAccount } from "../adminAccess.js";
 
 const icon = (name, cls) => h("i", { "data-lucide": name, className: cls || "", "aria-hidden": "true" });
@@ -41,7 +41,7 @@ function adminSlot(authUser) {
 
 const THEME_LABEL = { system: "System", light: "Light", dark: "Dark" };
 
-export function ProfileScreen({ isVip, isProPlus, coins, favoritesCount, onOpenFavorites, onRequestUpgrade, onOpenCoins, theme, fxThemeName, onNavigate, avatarSrc, authUser, onOpenAuth, onSignOut }) {
+export function ProfileScreen({ isVip, isPro, isProPlus, coins, favoritesCount, onOpenFavorites, onRequestUpgrade, onOpenCoins, theme, fxThemeName, onNavigate, avatarSrc, authUser, onOpenAuth, onSignOut }) {
  const status = isVip ? "VIP member" : authUser ? "Signed in" : "Guest";
  return h("main", { className: "screen profile-screen" }, [
   h("header", { className: "pf-hero" }, [
@@ -50,7 +50,7 @@ export function ProfileScreen({ isVip, isProPlus, coins, favoritesCount, onOpenF
     authUser ? h("button", { className: "pf-avatar-edit", onClick: () => onNavigate("edit-profile"), "aria-label": "Edit profile" }, [icon("pencil")]) : null
    ]),
    h("div", { className: "pf-id" }, [
-    h("strong", { className: "profile-name pf-name" }, [text("span", { className: "profile-name-text" }, displayNameOf(authUser)), isVip ? VerifiedBadge({ size: 18, proPlus: isProPlus }) : null]),
+    h("strong", { className: "profile-name pf-name" }, [text("span", { className: "profile-name-text" }, displayNameOf(authUser)), isVip ? VerifiedBadge({ size: 18, tier: badgeTier({ isPro, isProPlus }) }) : null]),
     authUser?.email ? text("span", { className: "pf-email" }, authUser.email) : null,
     h("span", { className: "pf-chips" }, [text("span", { className: "profile-plan" + (isVip ? " vip" : "") }, status)])
    ])

@@ -49,6 +49,7 @@ export function applyEntitlements(e) {
   const next = {
     isVip: e.isVip === true,
     isProPlus: e.isVip === true && (typeof e.proPlus === "boolean" ? e.proPlus : store.getState().isProPlus === true),
+    isPro: e.isVip === true && (typeof e.pro === "boolean" ? e.pro : store.getState().isPro === true),
     coins: Number.isFinite(e.coins) ? Math.max(0, Math.floor(e.coins)) : store.getState().coins,
     unlockedThemes: (Array.isArray(e.unlockedThemes) ? e.unlockedThemes : []).filter((id) => COIN_THEME_IDS.includes(id)),
     unlockedMatchIds: (Array.isArray(e.unlockedTips) ? e.unlockedTips : []).map(Number).filter(Number.isFinite),
@@ -56,7 +57,7 @@ export function applyEntitlements(e) {
   const now = store.getState();
   const changedAccess = now.isVip !== next.isVip || now.unlockedMatchIds.join() !== next.unlockedMatchIds.join();
   if (changedAccess) window.dispatchEvent(new Event("scoutwave:entitlements-changed")); // before the screen rebuilds, so it asks again
-  const same = now.isVip === next.isVip && now.isProPlus === next.isProPlus && now.coins === next.coins
+  const same = now.isVip === next.isVip && now.isProPlus === next.isProPlus && now.isPro === next.isPro && now.coins === next.coins
     && JSON.stringify(now.unlockedThemes) === JSON.stringify(next.unlockedThemes)
     && JSON.stringify(now.unlockedMatchIds) === JSON.stringify(next.unlockedMatchIds);
   if (!same) store.setState(next);
@@ -73,7 +74,7 @@ export function clearIfSignedOut() {
   const state = store.getState();
   if (state.authUser || !(marked() || (state.isVip && isFeatureOn("serverEntitlements")))) return;
   mark(false);
-  store.setState({ isVip: false, isProPlus: false, coins: 8, unlockedThemes: [], unlockedMatchIds: [], fxTheme: null });
+  store.setState({ isVip: false, isProPlus: false, isPro: false, coins: 8, unlockedThemes: [], unlockedMatchIds: [], fxTheme: null });
 }
 
 export async function syncEntitlements() {

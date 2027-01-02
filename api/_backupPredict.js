@@ -6,6 +6,7 @@ import { ALL_MODELS } from "./_models.js";
 import { MODEL_VERSION } from "../src/predictions/model.js";
 import { q } from "./_query.js";
 import { stampHalf } from "./_halves.js";
+import { rememberBackupCrests } from "./_crests.js";
 
 const DAY = 86400000;
 const day = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -44,6 +45,7 @@ export async function predictFromBackups({ now, deadline, storedGet, storedPut, 
     }
     if (!upcoming.length) continue; // try the next provider
     if (out.source && Date.now() > deadline - 8000) break; // no time for another one this run
+    await rememberBackupCrests(upcoming);
     out.source ||= id;
     out.historyDays = history;
     out.fixtures += upcoming.length;

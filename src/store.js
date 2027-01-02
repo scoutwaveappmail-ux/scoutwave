@@ -2,7 +2,7 @@
 const STORAGE_KEY = "scoutwave.app.state.v2";
 const CLEARED_KEY = "scoutwave.prototype.cleared";
 const PERSISTED_KEYS = [
-  "isVip", "isProPlus", "coins", "unlockedMatchIds", "favorites",
+  "isVip", "isProPlus", "isPro", "coins", "unlockedMatchIds", "favorites",
   "avatarId", "notificationPrefs", "theme",
   "unlockedThemes", "fxTheme"
 ];
@@ -47,7 +47,7 @@ function readPersisted() {
     if (!parsed || typeof parsed !== "object") return {};
     // Once per device: forget what the old free prototype checkout handed out. Paid accounts get theirs back from the server.
     if (!localStorage.getItem(CLEARED_KEY)) {
-      for (const key of ["isVip", "isProPlus", "coins", "unlockedMatchIds", "unlockedThemes", "fxTheme"]) delete parsed[key];
+      for (const key of ["isVip", "isProPlus", "isPro", "coins", "unlockedMatchIds", "unlockedThemes", "fxTheme"]) delete parsed[key];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
       localStorage.setItem(CLEARED_KEY, "1");
     }
@@ -55,6 +55,7 @@ function readPersisted() {
     const safe = {};
     if (typeof parsed.isVip === "boolean") safe.isVip = parsed.isVip;
     if (typeof parsed.isProPlus === "boolean") safe.isProPlus = parsed.isProPlus;
+    if (typeof parsed.isPro === "boolean") safe.isPro = parsed.isPro;
     if (Number.isFinite(parsed.coins)) safe.coins = Math.max(0, Math.floor(parsed.coins));
     if (Array.isArray(parsed.unlockedMatchIds)) {
       safe.unlockedMatchIds = parsed.unlockedMatchIds.filter((id) => Number.isInteger(id) && id >= MIN_REAL_FIXTURE_ID);
@@ -146,6 +147,7 @@ export const store = createStore({
   matchTab: "summary",
   isVip: false,
   isProPlus: false,
+  isPro: false,
   modal: null,
   coins: 8,
   unlockedMatchIds: [],

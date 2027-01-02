@@ -6,10 +6,10 @@
 //   { redirect: "/club/42-right-name" }        a 301 to the one correct address,
 //   null                                       "no data right now": the generic page is served and cached briefly.
 import { alignScore, fitsScore } from "../src/predictions/metrics.js";
-import { metaForPath, metaForFixture, metaForLeague, jsonLdSite, jsonLdFixture, normalizePath, SITE_NAME } from "../src/seoCore.js";
+import { fitTitle, metaForPath, metaForFixture, metaForLeague, jsonLdSite, jsonLdFixture, normalizePath, SITE_NAME } from "../src/seoCore.js";
 import { jsonLdTeam, jsonLdPerson, jsonLdVenue, jsonLdItemList, isKnownPath, breadcrumbs, isDaySlug, dayInWindow, prettyDay, shiftDay, metaForDay, metaForLeaguePredictions } from "../src/seoEntities.js";
 import { siteOrigin, esc, footballData, slugOf, currentSeasonYear, TOP_LEAGUES } from "./_site.js";
-import { env, sb, supabaseConfigured } from "./_admin.js";
+import { env, sb, supabaseConfigured, readConfig } from "./_admin.js";
 import { q } from "./_query.js";
 import { ALL_NAMES } from "./_models.js";
 import { firstRows } from "../server/predictions.js";
@@ -96,7 +96,10 @@ async function storedPredictions(ids) {
 // What the public sees of a prediction. By default the whole of it, laid out like a prediction table (chances, pick,
 // likely score, goals), because a page that only says "confidence: high" gives searchers and search engines nothing.
 // SEO_SHOW_PICKS=0 turns it back to confidence only, if you would rather keep the picks for Premium.
-const showPicks = () => env("SEO_SHOW_PICKS") !== "0";
+// When Premium is enforced, picks are not printed either: anyone can call themselves a search engine and read these
+// pages. SEO_SHOW_PICKS=1 publishes them anyway.
+let paywalled = false; // set for each page in renderPage()
+const showPicks = () => env("SEO_SHOW_PICKS") === "1" || (env("SEO_SHOW_PICKS") !== "0" && !paywalled);
 const SIGN = { home: "1", draw: "X", away: "2" };
 const SAFE_SHORT = { "1x": "1X", x2: "X2", over15: "Over 1.5", under35: "Under 3.5" };
 const DASH = "\u2013";
@@ -397,6 +400,7 @@ const NAV = [["Livescores", "/livescores"], ["Predictions", "/predictions"], ["L
 const navLd = (origin) => ({ "@context": "https://schema.org", "@graph": NAV.map(([name, path]) => ({ "@type": "SiteNavigationElement", name, url: origin + path })) });
 
 function shell({ meta, heading, body, jsonLd, origin, path, status = 200 }) {
+  meta = { ...meta, title: fitTitle(meta.title) };
   const url = origin + (path === "/" ? "/" : path);
   const hasImage = meta.image && /^https:\/\//.test(meta.image);
   const image = hasImage ? meta.image : origin + "/icons/og-image.png";
@@ -435,6 +439,7 @@ export async function renderPage(rawPath, origin) {
   const path = normalizePath(rawPath || "/");
   const [, kind, slug] = path.split("/");
   const html = (args) => shell({ origin, path, ...args });
+  try { paywalled = (await readConfig()).flags.serverEntitlements === true; } catch { paywalled = true; } // unsure: keep picks private
 
   if (!isKnownPath(path)) {
     const meta = { title: `Page not found | ${SITE_NAME}`, description: "That page doesn't exist. Try live scores, leagues or football news.", noindex: true, path, kind: "page" };

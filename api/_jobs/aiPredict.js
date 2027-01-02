@@ -5,6 +5,7 @@ import { env, sb } from "../_admin.js";
 import { q } from "../_query.js";
 import { stampHalf } from "../_halves.js";
 import { providerSettings, providerOrder, SECONDARY } from "../_providers.js";
+import { rememberBackupCrests } from "../_crests.js";
 import { AI_MODEL } from "../_models.js";
 import { scoreMatrix, summarize } from "../../src/predictions/model.js";
 import { safePickFromMatrix, scoreForPick } from "../../src/predictions/metrics.js";
@@ -57,6 +58,7 @@ export async function listMatches(now, days, summary, first = now) {
             body = (await SECONDARY[id]("fixtures", new URLSearchParams({ date }), { allowEmpty: true }))?.body;
             if (body) await storedPut(key, body, 360);
           }
+          await rememberBackupCrests(body);
           add(body, id);
         }
       } catch { summary.sourceErrors.push(`${id} ${date}`); }

@@ -60,8 +60,11 @@ export function proPlusActive(orders, now = Date.now()) {
   return end > now;
 }
 
-export async function hasProPlus(userId) {
-  return proPlusActive(await sb(`/rest/v1/payment_events?user_id=eq.${q.uuid(userId)}&item=like.premium:plus:*&refunded_at=is.null&select=at,grant_days`));
+// Which paid tiers are still running: Pro (red tick) and Pro Plus (gold tick).
+export async function paidTiers(userId) {
+  const base = `/rest/v1/payment_events?user_id=eq.${q.uuid(userId)}&refunded_at=is.null&select=at,grant_days&item=like.premium:`;
+  const [pro, plus] = await Promise.all([sb(base + "pro:*"), sb(base + "plus:*")]);
+  return { pro: proPlusActive(pro), proPlus: proPlusActive(plus) }; // the same day-counting serves both tiers
 }
 
 export async function getRow(userId) {

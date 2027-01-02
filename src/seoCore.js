@@ -6,10 +6,15 @@ export const DEFAULT_TITLE = "Scoutwave: Live Football Scores, Predictions & Foo
 export const DEFAULT_DESCRIPTION =
   "Live football scores, fixtures, tables, lineups and odds, plus match predictions from our own model with every result tracked.";
 
+// Search results cut titles at about 60 characters. The site name goes first when a title is too long (search
+// engines show it separately), so the words people search for are the ones that survive.
+export const TITLE_MAX = 65;
+export const fitTitle = (title) => (String(title).length > TITLE_MAX ? String(title).replace(/ \| Scoutwave$/, "") : String(title));
+
 export const PAGES = {
   "/": { title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION },
   "/leagues": {
-    title: "Football Leagues & Competitions: Tables, Fixtures, Results | Scoutwave",
+    title: "Football Leagues: Tables, Fixtures & Results | Scoutwave",
     description: "Tables, fixtures, results and top scorers for football leagues and cups around the world.",
   },
   "/news": {
@@ -17,15 +22,16 @@ export const PAGES = {
     description: "Football headlines and transfer news. Every story links to the original article.",
   },
   "/vip": {
+    canonical: "/predictions", // the same content: crawlers are already redirected there
     title: "Football Predictions & VIP Tips | Scoutwave",
     description: "Football predictions from Scoutwave's own model, with every result tracked and odds compared.",
   },
   "/livescores": {
-    title: "Livescores: Live Football Scores, Results & Fixtures | Scoutwave",
+    title: "Livescores: Live Football Scores & Results | Scoutwave",
     description: "Live football scores, today's results and fixtures from the Premier League, La Liga, Serie A, the Champions League and more.",
   },
   "/predictions": {
-    title: "Football Predictions Today: Match Previews & Tips | Scoutwave",
+    title: "Football Predictions Today & Match Tips | Scoutwave",
     description: "Predictions for today's football matches from our own model, checked against the final score after every game.",
   },
   "/search": {
@@ -112,7 +118,7 @@ export function metaForFixture(fx, path) {
     title = `${home} vs ${away} Prediction, Kick-off Time & Lineups | ${SITE_NAME}`;
     description = `${home} vs ${away} prediction and preview for the ${league}${when ? `, ${when}` : ""}. Kick-off time, form, lineups, head to head and odds.`;
   }
-  return { path, kind: "match", title: trim(title, 70), description: trim(description, 300) };
+  return { path, kind: "match", title: trim(fitTitle(title), 70), description: trim(description, 300) };
 }
 
 export function metaForLeague(entry, path) {

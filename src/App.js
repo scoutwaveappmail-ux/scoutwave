@@ -273,12 +273,13 @@ function App(state) {
       onBack,
     });
   } else if (state.tab === "premium") {
-    content = lazyScreen("PremiumScreen", () => import("./components/PremiumScreen.js"), { isVip: state.isVip, live: serverMode(), onSubscribe: actions.subscribe, onOpenThemes: () => actions.goTo("themes"), onBack });
+    content = lazyScreen("PremiumScreen", () => import("./components/PremiumScreen.js"), { isVip: state.isVip, isPro: state.isPro, isProPlus: state.isProPlus, live: serverMode(), onSubscribe: actions.subscribe, onOpenThemes: () => actions.goTo("themes"), onBack });
   } else if (state.tab === "coins") {
     content = lazyScreen("CoinsScreen", () => import("./components/CoinsScreen.js"), { coins: state.coins, live: serverMode(), onBuy: actions.buyCoins, onBack });
   } else {
     content = lazyScreen("ProfileScreen", () => import("./components/ProfileScreen.js"), {
       isVip: state.isVip,
+      isPro: state.isPro,
       isProPlus: state.isProPlus,
       coins: state.coins,
       favoritesCount: Object.values(state.favorites).reduce((sum, list) => sum + list.length, 0),

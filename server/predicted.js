@@ -4,7 +4,7 @@
 // Premium (or who unlocked that match) gets the prediction; everyone else gets the match and a teaser, never the pick.
 import { HttpError, readConfig, sb } from "../api/_admin.js";
 import { confidenceFor } from "../src/predictions/level.js";
-import { withCrests } from "../api/_crests.js";
+import { isBackupId, withCrests } from "../api/_crests.js";
 import { ALL_NAMES, AI_MODEL } from "../api/_models.js";
 import { matchBackup } from "../api/_jobs/grade.js";
 import { q } from "../api/_query.js";
@@ -15,14 +15,23 @@ const START_BUFFER_MS = 5 * 60000; // a match about to start is no longer offere
 const MAX_DAYS = 7, DEFAULT_DAYS = 3;
 const CREST = "https://media.api-sports.io/football/";
 
+// API-Football's image address only works for its own ids; a backup provider's logo is filled in by withCrests().
+const crestUrl = (kind, id) => (id && !isBackupId(id) ? CREST + kind + "/" + id + ".png" : "");
+
 export const asMatch = (r, shown, locked) => ({
   id: Number(r.fixture_id),
   kickoff: new Date(r.kickoff).toISOString(),
-  league: { id: r.league_id, name: r.league_name || "", logo: CREST + "leagues/" + r.league_id + ".png" },
-  home: { id: r.home_id, name: r.home_name || "", logo: CREST + "teams/" + r.home_id + ".png" },
-  away: { id: r.away_id, name: r.away_name || "", logo: CREST + "teams/" + r.away_id + ".png" },
+  league: { id: r.league_id, name: r.league_name || "", logo: crestUrl("leagues", r.league_id) },
+  home: { id: r.home_id, name: r.home_name || "", logo: crestUrl("teams", r.home_id) },
+  away: { id: r.away_id, name: r.away_name || "", logo: crestUrl("teams", r.away_id) },
   ...(locked ? { locked } : { prediction: shown }),
 });
+
+// withCrests() works on fixtures ({ league, teams }), so the matches are handed to it in that shape.
+export async function crested(matches) {
+  const filled = await withCrests(matches.map((m) => ({ league: m.league, teams: { home: m.home, away: m.away } })));
+  return matches.map((m, i) => ({ ...m, league: filled[i].league, home: filled[i].teams.home, away: filled[i].teams.away }));
+}
 
 // A "Correct score" tip must name the same score the card shows.
 export function withTip(shown, tip) {
@@ -70,7 +79,7 @@ export default async function handler(req, res) {
     });
     if (enforce) { res.setHeader("Cache-Control", "private, no-store"); res.setHeader("Vary", "Authorization"); }
     else { res.setHeader("Vercel-CDN-Cache-Control", "max-age=60, stale-while-revalidate=300"); res.setHeader("Cache-Control", "public, max-age=0, must-revalidate"); }
-    return res.status(200).json({ matches: await withCrests(matches), enforced: enforce, days });
+    return res.status(200).json({ matches: await crested(matches), enforced: enforce, days });
   } catch (error) {
     if (error instanceof HttpError) return res.status(error.status === 503 ? 503 : 502).json({ error: "Predictions are unavailable right now." });
     console.error("predicted failed:", error?.message || error);
