@@ -35,9 +35,11 @@ export async function entitlementCheck(req, enforce) {
 }
 
 // The earliest row for each match (see the top of this file), from rows that may hold several models per match.
-export function firstRows(found, since = Date.parse(process.env.PREDICT_STATISTICAL_SINCE || "")) {
+// PREDICT_SERVE_MODEL ("ratings-v4" or "blend-v1") with PREDICT_SERVE_SINCE (ISO time): rows of that model made from
+// then on are shown ahead of everything else. Set neither until it has won the comparison on graded matches.
+export function firstRows(found, since = Date.parse(process.env.PREDICT_STATISTICAL_SINCE || ""), serve = { model: process.env.PREDICT_SERVE_MODEL, since: Date.parse(process.env.PREDICT_SERVE_SINCE || "") }) {
   // 2: DeepSeek while it leads. 1: a statistical model. 0: DeepSeek recorded after the switch to statistical.
-  const rank = (r) => (r.model !== AI_MODEL ? 1 : Date.parse(r.made_at) >= since ? 0 : 2);
+  const rank = (r) => (serve.model && r.model === serve.model && Date.parse(r.made_at) >= serve.since ? 3 : r.model !== AI_MODEL ? 1 : Date.parse(r.made_at) >= since ? 0 : 2);
   const first = new Map();
   for (const r of found) {
     const id = Number(r.fixture_id), have = first.get(id);

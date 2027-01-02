@@ -1,3 +1,7 @@
+# Changes: 1X2 and correct score
+- New ratings-v4 model (shadow) and blend-v1 (model + market + outside tips), outside full-time tip import, RPS and shown-score grading.
+- Off until set: PREDICT_SERVE_MODEL, PREDICT_PICK_SCORE_SINCE. Details and backtest: docs/MODEL_V4.md.
+
 # Changes: Scoutwave Confidence
 - The match page shows a branded "Scoutwave Confidence" call beside the predicted score: the model's real chance for a market that agrees with the score (the strongest one, 56% or higher).
 - The exact score chance stays, as a small line under the predicted score.

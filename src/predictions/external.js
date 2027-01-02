@@ -69,3 +69,41 @@ export function blend(ours, theirs, weight = 0.2) {
   const w = Math.max(0, Math.min(1, weight));
   return Object.fromEntries(Object.keys(ours).map((k) => [k, (1 - w) * ours[k] + w * (theirs[k] ?? ours[k])]));
 }
+
+// ---------------------------------------------------------------------------
+// Full-time tips from any number of sites. One line per match and site:
+//   source,date,home,away,p1,pX,p2,over25,scores
+// Percentages (1X2 adding to about 100, over 2.5 optional); scores best first, split by "|", e.g. 2-1|1-0|1-1.
+// A JSON array of { source, date, home, away, p1, px, p2, over25, scores: [] } is accepted too, so a licensed feed
+// only needs a few lines to convert. Only enter figures you are allowed to use.
+// ---------------------------------------------------------------------------
+export function parseFullTimeTips(input, { max = 500 } = {}) {
+  let list = input;
+  if (typeof input === "string") {
+    const text = input.trim();
+    if (text.startsWith("[")) { try { list = JSON.parse(text); } catch { return { tips: [], problems: ["Not valid JSON"] }; } }
+    else list = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^source\b/i.test(l)).map((l) => {
+      const [source, date, home, away, p1, px, p2, over25, scores] = l.split(",").map((x) => x.trim());
+      return { source, date, home, away, p1, px, p2, over25, scores: scores ? scores.split("|") : [] };
+    });
+  }
+  const tips = [], problems = [];
+  const num = (v) => (v === undefined || v === null || v === "" ? NaN : Number(v));
+  (Array.isArray(list) ? list : []).slice(0, max).forEach((t, i) => {
+    const bad = (why) => problems.push(`Entry ${i + 1}: ${why}`);
+    const source = String(t?.source || "").toLowerCase(), date = String(t?.date || "");
+    if (!/^[a-z0-9_-]{2,30}$/.test(source)) return bad("bad source name");
+    if (!/^\d{4}-\d{2}-\d{2}/.test(date) || !Number.isFinite(Date.parse(date)) || !t.home || !t.away) return bad("needs date, home and away");
+    const v = [t.p1, t.px, t.p2].map(num), total = v[0] + v[1] + v[2], markets = {};
+    if (v.some(Number.isFinite)) {
+      if (!v.every((x) => x >= 0) || !(total >= 95 && total <= 105)) return bad("1X2 percentages must add up to about 100");
+      Object.assign(markets, { home: v[0] / total, draw: v[1] / total, away: v[2] / total });
+    }
+    const over = num(t.over25);
+    if (over > 0 && over < 100) markets.over25 = over / 100;
+    const scores = (Array.isArray(t.scores) ? t.scores : []).map((s) => String(s).trim()).filter((s) => /^\d{1,2}-\d{1,2}$/.test(s)).slice(0, 5);
+    if (!Object.keys(markets).length && !scores.length) return bad("no percentages and no score");
+    tips.push({ source, date, home: String(t.home), away: String(t.away), markets, scores });
+  });
+  return { tips, problems };
+}

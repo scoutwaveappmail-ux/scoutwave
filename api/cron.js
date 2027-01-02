@@ -4,9 +4,10 @@
 //   /api/cron?task=predict   record predictions for the next 3 days (PREDICT_DAYS)
 //   /api/cron?task=ai        DeepSeek predicts every listed match not yet predicted
 //   /api/cron?task=grade     grade matches that have finished
-//   /api/cron?task=all       grade, then predict
+//   /api/cron?task=blend     blend the model with market odds and outside tips for matches kicking off soon
+//   /api/cron?task=all       grade, predict, then blend
 import { HttpError, safeEqual, env } from "./_admin.js";
-import { runScheduledPredict, runGrade, runAiPredict, runTallies } from "./_predict.js";
+import { runScheduledPredict, runGrade, runAiPredict, runTallies, runBlend } from "./_predict.js";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -15,11 +16,11 @@ export default async function handler(req, res) {
   const header = String(req.headers?.authorization || "");
   if (!safeEqual(header.startsWith("Bearer ") ? header.slice(7) : "", secret)) return res.status(401).json({ error: "Unauthorized" });
   const task = String(req.query?.task || "all");
-  if (!["ai", "predict", "grade", "all"].includes(task)) return res.status(400).json({ error: "Unknown task" });
+  if (!["ai", "predict", "grade", "blend", "all"].includes(task)) return res.status(400).json({ error: "Unknown task" });
   try {
     const out = [], started = Date.now();
     let failed = null; // one job failing must not stop the other
-    for (const [name, run] of [["grade", runGrade], ["ai", runAiPredict], ["predict", runScheduledPredict]]) {
+    for (const [name, run] of [["grade", runGrade], ["ai", runAiPredict], ["predict", runScheduledPredict], ["blend", runBlend]]) {
       // "all" leaves out DeepSeek, which needs a whole 60-second run to itself.
       if (task !== name && !(task === "all" && name !== "ai")) continue;
       try { out.push(await run()); } catch (e) { failed ||= e; console.error("cron", name, "failed:", e?.message || e); }

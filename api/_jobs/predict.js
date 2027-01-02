@@ -14,6 +14,7 @@ import { matchBackup } from "./grade.js";
 import { stampHalf } from "../_halves.js";
 
 const FINISHED = "FT-AET-PEN";
+const HISTORY_SEASONS = 2;
 const DAY = 86400000;
 const num = (name, fallback) => { const v = Number(env(name)); return Number.isFinite(v) && env(name) !== "" ? v : fallback; };
 const utcDate = (ms) => new Date(ms).toISOString().slice(0, 10);
@@ -191,7 +192,7 @@ async function predictFromApiFootball({ now }) {
   let tablesRead = 0;
 
   // Turn one fixture + the team rows that cover it into prediction rows (one per model still missing).
-  const makeRows = (fx, table, matches, odds, rows, benchmarks) => {
+  const makeRows = (fx, table, matches, odds, rows, benchmarks, history = null) => {
     const homeId = fx.teams.home.id, awayId = fx.teams.away.id;
     // The last five results ("WDLWW", newest last) come with each team's row: free recent form.
     const formOf = (id) => String(table?.find((r) => r.team?.id === id)?.form || "").toUpperCase().replace(/[^WDL]/g, "").split("");
@@ -199,7 +200,7 @@ async function predictFromApiFootball({ now }) {
     for (const { model, predict, needsMatches } of lacking(fx)) {
       const primary = model === MODEL_VERSION;
       if (needsMatches && !matches) continue; // no season results this run: try again next run
-      const prediction = predict({ homeId, awayId, rows: table, form, matches, now });
+      const prediction = predict({ homeId, awayId, rows: table, form, matches, history, now });
       // No current forecast means no comparison rows either: the app would show one of them as the pick.
       if (!prediction) { if (primary) { summary.noTable++; break; } continue; }
       const { matrix, exact, ...shown } = prediction;
@@ -258,6 +259,16 @@ async function predictFromApiFootball({ now }) {
       matches = done ? matchesFrom(done.response) : null;
     }
 
+    // Earlier seasons for ratings-v4. A finished season never changes, so each is bought once and kept for 30 days.
+    let history = null;
+    if (matches && lg.fixtures.some((fx) => lacking(fx).some((m) => m.needsHistory))) {
+      history = [...matches];
+      for (let back = 1; back <= HISTORY_SEASONS; back++) {
+        const old = await football(spare() ? budget : { calls: 0, spent: 0 }, "fixtures", { league: lg.id, season: lg.season - back, status: FINISHED }, "cron", { cacheMinutes: 43200 });
+        if (old) history.push(...matchesFrom(old.response));
+      }
+    }
+
     const oddsByFixture = new Map();
     if (wantOdds) {
       for (const date of [...new Set(lg.fixtures.map((f) => utcDate(new Date(f.fixture.date).getTime())))]) {
@@ -269,7 +280,7 @@ async function predictFromApiFootball({ now }) {
       }
     }
     const rows = [], benchmarks = [];
-    for (const fx of lg.fixtures) makeRows(fx, tableFor(standings.response, fx.teams.home.id, fx.teams.away.id), matches, oddsByFixture.get(fx.fixture.id) || null, rows, benchmarks);
+    for (const fx of lg.fixtures) makeRows(fx, tableFor(standings.response, fx.teams.home.id, fx.teams.away.id), matches, oddsByFixture.get(fx.fixture.id) || null, rows, benchmarks, history);
     await saveRows(rows, benchmarks, lg.fixtures.length);
     doneLeagues.add(`${lg.id}:${lg.season}`);
     return "saved";

@@ -8,7 +8,7 @@ import { allowedAdminEmails, adminEmails,
 import { adminSet, effective, isUuid } from "./_account.js";
 import { APP_VERSION } from "../src/config.js";
 import { runAiPredict, runGrade } from "./_predict.js";
-import { adminReport, importForebet, importHalfTips } from "./_report.js";
+import { adminReport, importForebet, importHalfTips, importTips } from "./_report.js";
 import { goalConfigured, goalMode, goalGet } from "./_goalapi.js";
 import { kickoffConfigured, kickoffServes } from "./_kickoff.js";
 import { highlightlyConfigured, highlightlyServes } from "./_highlightly.js";
@@ -374,6 +374,13 @@ const ACTIONS = {
     if (text.length > 60000) throw new HttpError(400, "That is too much at once (up to 300 lines).");
     const result = await importHalfTips(text);
     await audit(ctx.actor, "benchmark.half_tips", { saved: result.saved, late: result.late, problems: result.problems.length }, ctx.ip);
+    return result;
+  },
+  tips_import: async (body, ctx) => {
+    const text = String(body.text || "");
+    if (text.length > 60000) throw new HttpError(400, "That is too much at once.");
+    const result = await importTips(text);
+    await audit(ctx.actor, "benchmark.tips", { saved: result.saved, late: result.late, problems: result.problems.length }, ctx.ip);
     return result;
   },
   me: async (_body, ctx) => ({ ok: true, expiresAt: ctx.token.exp, version: APP_VERSION }),

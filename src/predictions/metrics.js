@@ -10,6 +10,9 @@ export const outcomeOf = (h, a) => (h > a ? "home" : h < a ? "away" : "draw");
 // probs: fractions { home, draw, away }
 export const brier1x2 = (probs, outcome) =>
   ["home", "draw", "away"].reduce((s, k) => s + ((probs[k] ?? 0) - (k === outcome ? 1 : 0)) ** 2, 0);
+// Ranked probability score: like Brier, but calling a draw when the home side won is less wrong than calling an away win.
+export const rps1x2 = (probs, outcome) =>
+  ((probs.home - (outcome === "home" ? 1 : 0)) ** 2 + (probs.away - (outcome === "away" ? 1 : 0)) ** 2) / 2;
 export const logLoss1x2 = (probs, outcome) => -Math.log(clampP(probs[outcome] ?? 0));
 export const binaryBrier = (p, hit) => (p - (hit ? 1 : 0)) ** 2;
 export const binaryLogLoss = (p, hit) => -Math.log(clampP(hit ? p : 1 - p));
@@ -42,9 +45,17 @@ export function consistentScore(prediction, scores, detail) {
 }
 
 // Repairs a stored prediction whose score contradicts its pick. Uses only what was recorded before kick-off.
-export function alignScore(prediction, matrix, kickoff) {
+// PREDICT_PICK_SCORE_SINCE (ISO time): from that kick-off on, show the likeliest score that agrees with the pick and stop
+// bending it to the goal figures. In backtest this lifts the shown score's hit rate from 8.7% to 11.1% (docs/MODEL_V4.md).
+const pickScoreSince = () => Date.parse(globalThis.process?.env?.PREDICT_PICK_SCORE_SINCE || "");
+
+export function alignScore(prediction, matrix, kickoff, since = pickScoreSince()) {
   const { pick, likelyScore: s } = prediction || {};
-  if (pick && s && Date.parse(kickoff) >= CONSISTENT_FROM) {
+  if (pick && s && Date.parse(kickoff) >= since) {
+    const best = scoreForPick(pick, gridScores(matrix));
+    if (best) return { ...prediction, likelyScore: { home: best.home, away: best.away }, likelyScoreProb: Math.round(best.p * 1000) / 10 };
+  }
+  if (pick && s && !(Date.parse(kickoff) >= since) && Date.parse(kickoff) >= CONSISTENT_FROM) {
     const grid = gridScores(matrix).map((x) => ({ ...x, p: Math.round(x.p * 1000) / 10 }));
     const found = consistentScore(prediction, grid.length ? grid : [...(prediction.top5 || []), ...(prediction.topScores || [])], detailFromMatrix(matrix, prediction.xg));
     if (found) return { ...prediction, likelyScore: { home: found.home, away: found.away }, likelyScoreProb: found.p };
@@ -166,7 +177,7 @@ export function gradeOne({ probs, matrix }, h, a) {
   return {
     safe: safe ? { ...safe, hit: safeHit(safe.market, h, a) } : null,
     outcome, pick, pickCorrect: pick === outcome,
-    brier: round(brier1x2(p, outcome), 4), logLoss: round(logLoss1x2(p, outcome), 4),
+    brier: round(brier1x2(p, outcome), 4), rps: round(rps1x2(p, outcome), 4), logLoss: round(logLoss1x2(p, outcome), 4),
     overCorrect: (probs.over25 >= 0.5) === over, bttsCorrect: (probs.btts >= 0.5) === btts,
     ouLogLoss: round(binaryLogLoss(probs.over25, over), 4), bttsLogLoss: round(binaryLogLoss(probs.btts, btts), 4),
     scoreRank: rank, exact: rank === 1, top3: rank !== null && rank <= 3, top5: rank !== null && rank <= 5,
@@ -189,6 +200,8 @@ export function summarizeGrades(grades) {
     safeN: g.filter((x) => x.safe).length, safeAccuracy: round(share(g.filter((x) => x.safe).map((x) => x.safe.hit))),
     brier: round(avg(g.map((x) => x.brier)), 4),
     logLoss: round(avg(g.map((x) => x.logLoss)), 4),
+    rps: round(avg(g.filter((x) => x.rps != null).map((x) => x.rps)), 4),
+    shownExact: round(share(g.filter((x) => x.shownExact != null).map((x) => x.shownExact))),
     exactScore: round(share(g.map((x) => x.exact))),
     top3Score: round(share(g.map((x) => x.top3))),
     top5Score: round(share(g.map((x) => x.top5))),

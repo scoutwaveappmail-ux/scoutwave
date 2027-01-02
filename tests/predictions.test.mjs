@@ -293,7 +293,7 @@ await test("grade job: grades on the 90-minute score and is idempotent", async (
 await test("report: the current model is compared with the older one on the matches both predicted", async () => {
   const { adminReport } = await import("../api/_report.js");
   const r = await adminReport();
-  assert.equal(r.model, "poisson-v2"); assert.deepEqual(r.modelCompare.map((m) => m.model), ["poisson-v1", "ratings-v3"]);
+  assert.equal(r.model, "poisson-v2"); assert.deepEqual(r.modelCompare.map((m) => m.model), ["poisson-v1", "ratings-v3", "ratings-v4", "blend-v1", "deepseek-v1"]);
   assert.equal(r.modelCompare[1].n, 0); // v3 needs a season of results: the fake league has one match
   const c = r.modelCompare[0]; assert.equal(c.model, "poisson-v1"); assert.equal(c.n, 1);
   assert.equal(c.current.n, 1); assert.equal(c.other.n, 1); assert.ok(c.current.logLoss > 0 && c.other.logLoss > 0);

@@ -5,10 +5,10 @@ import { env, sb } from "./_admin.js";
 import { MODEL_VERSION } from "../src/predictions/model.js";
 import { summarizeGrades, calibration, gradeBenchmark, alignScore, fitsScore } from "../src/predictions/metrics.js";
 import { q } from "./_query.js";
-import { SHADOW_NAMES } from "./_models.js";
+import { SHADOW_NAMES, AI_MODEL, BLEND_MODEL } from "./_models.js";
 import { halfJoint, gradeHalf, summarizeHalves, DEFAULT_HALF } from "../src/predictions/halves.js";
 import { marketView, marketHit } from "../src/predictions/markets.js";
-import { parseTips, matchTips, consensus } from "../src/predictions/external.js";
+import { parseTips, parseFullTimeTips, matchTips, consensus } from "../src/predictions/external.js";
 
 const PAGE = 1000;
 
@@ -32,7 +32,7 @@ export function asShown(r) {
   if (!r.grade || !Number.isFinite(s?.home) || !Number.isFinite(r.home_goals)) return r;
   const real = { home: r.home_goals, away: r.away_goals };
   const came = (market, yes, no) => fitsScore(market, fitsScore(market, yes, s) ? yes : no, real);
-  return { ...r, grade: { ...r.grade, overCorrect: came("ou25", "over", "under"), bttsCorrect: came("btts", "yes", "no") } };
+  return { ...r, grade: { ...r.grade, shownExact: s.home === real.home && s.away === real.away, overCorrect: came("ou25", "over", "under"), bttsCorrect: came("btts", "yes", "no") } };
 }
 
 export async function gradedRows(model = MODEL_VERSION) {
@@ -95,7 +95,7 @@ export async function adminReport() {
 
   // The current model against the older versions kept running beside it, on the matches BOTH predicted.
   const modelCompare = [];
-  for (const other of SHADOW_NAMES) {
+  for (const other of [...SHADOW_NAMES, BLEND_MODEL, AI_MODEL]) {
     const theirRows = await gradedRows(other);
     const theirs = new Map(theirRows.map((r) => [Number(r.fixture_id), r]));
     const both = rows.filter((r) => theirs.has(Number(r.fixture_id)));
@@ -225,6 +225,28 @@ export async function importForebet(text, { now = Date.now() } = {}) {
     if (late) result.late++;
     toSave.push({ fixture_id: hit[0].fixture_id, source: "forebet", made_at: new Date(now).toISOString(), late, probs, top_scores: top.length ? top : null });
   }
+  if (toSave.length) {
+    await sb("/rest/v1/prediction_benchmarks?on_conflict=fixture_id,source", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: toSave });
+    result.saved = toSave.length;
+  }
+  return result;
+}
+
+// Full-time tips from outside sites (format in src/predictions/external.js), stored as source "ft:<site>"
+// (needs migration 017). The first entry per match and site is kept; entries after kick-off never count.
+export async function importTips(input, { now = Date.now() } = {}) {
+  const { tips, problems } = parseFullTimeTips(input);
+  const result = { saved: 0, late: 0, problems };
+  if (!tips.length) return result;
+  const times = tips.map((t) => Date.parse(t.date));
+  const stored = await all(`/rest/v1/predictions?kickoff=gte.${q.iso(Math.min(...times) - 86400000)}&kickoff=lt.${q.iso(Math.max(...times) + 2 * 86400000)}&select=fixture_id,kickoff,home_name,away_name&order=fixture_id.asc,model.asc`, 20000);
+  const { matched, unmatched } = matchTips(tips, stored);
+  result.problems.push(...unmatched);
+  const toSave = matched.map(({ tip, fixture_id, kickoff }) => {
+    const late = Date.parse(kickoff) <= now;
+    if (late) result.late++;
+    return { fixture_id, source: `ft:${tip.source}`, made_at: new Date(now).toISOString(), late, probs: Object.keys(tip.markets).length ? tip.markets : null, top_scores: tip.scores.length ? tip.scores : null };
+  });
   if (toSave.length) {
     await sb("/rest/v1/prediction_benchmarks?on_conflict=fixture_id,source", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=minimal" }, body: toSave });
     result.saved = toSave.length;

@@ -30,6 +30,25 @@ export function selectTips(rows, rules = RULES) {
     .slice(0, rules.maxPerDay);
 }
 
+// High-confidence 1X2 and correct-score picks. Thresholds and their backtest hit rates (36,900 matches, 2020-2026,
+// blended probabilities): 1X2 >= 0.70: 80% hit on 6% of matches; >= 0.60: 73% on 16%. Likeliest score >= 0.14: 15.6%
+// against 13.6% across all matches. No exact score is ever "safe": show that tier as a best guess, not a banker.
+export const MARKET_RULES = { winnerStrong: 0.70, winnerMin: 0.60, scoreMin: 0.14, maxPerDay: 6 };
+
+// rows: predictions rows for one day { fixture_id, probs (fractions), matrix }.
+export function selectMarketTips(rows, rules = MARKET_RULES) {
+  const winner = [], score = [];
+  for (const r of rows) {
+    const [pick, prob] = Object.entries({ home: r.probs?.home, draw: r.probs?.draw, away: r.probs?.away }).sort((a, b) => (b[1] || 0) - (a[1] || 0))[0];
+    if (prob >= rules.winnerMin) winner.push({ fixtureId: r.fixture_id, tier: prob >= rules.winnerStrong ? "strong" : "solid", market: pick, prob });
+    let best = { prob: 0 };
+    (r.matrix || []).forEach((row, h) => row.forEach((p, a) => { if (p > best.prob) best = { h, a, prob: p }; }));
+    if (best.prob >= rules.scoreMin) score.push({ fixtureId: r.fixture_id, market: `${best.h}-${best.a}`, prob: best.prob });
+  }
+  const top = (list) => list.sort((a, b) => b.prob - a.prob).slice(0, rules.maxPerDay);
+  return { winner: top(winner), score: top(score) };
+}
+
 // graded: [{ matrix, home, away }] with the 90-minute result. Exact, top-2 and top-3 score hit rates.
 export function scoreHitRates(graded) {
   const hits = { exact: 0, top2: 0, top3: 0 };

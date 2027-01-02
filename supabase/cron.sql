@@ -22,3 +22,6 @@ select cron.schedule('scoutwave-predict', '15 5-23 * * *', $$select public.call_
 -- DeepSeek: every 10 minutes, until every listed match has a prediction (finished ones are skipped).
 select cron.schedule('scoutwave-ai', '*/10 * * * *', $$select public.call_scoutwave_job('ai')$$);
 -- Push alerts were removed. If the old every-minute job exists, run once: select cron.unschedule('scoutwave-push');
+
+-- Blend the model with market odds and outside tips shortly before kick-off (no football API requests).
+select cron.schedule('scoutwave-blend', '*/30 * * * *', $$select public.call_scoutwave_job('blend')$$);

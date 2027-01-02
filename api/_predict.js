@@ -14,4 +14,5 @@ export { runPredict, runComplete, runScheduledPredict, explainNothing } from "./
 export { matchBackup, runGrade } from "./_jobs/grade.js";
 export { runTallies } from "./_jobs/tallies.js";
 export { runAiPredict } from "./_jobs/aiPredict.js";
+export { runBlend } from "./_jobs/blend.js";
 export { classifyError } from "./_errors.js";
